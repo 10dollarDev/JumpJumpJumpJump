@@ -1,0 +1,66 @@
+PASS: Refuse to overwrite an existing stage scene
+PASS: URP 2D unlit shader and 1-unit square sprite available
+PASS: Built-in annotation font available
+PASS: Reusable square + BoxCollider2D prefab saved
+PASS: Stage scene saved by Unity
+PASS: Exactly eight terrain blocks P0-P7; P4 is not duplicated
+PASS: Four terrain sections A-D
+PASS: Six recommended jump anchors
+PASS: 8 solid BoxCollider2D + 5 fall triggers + 1 goal trigger
+PASS: No missing components after save/reopen
+PASS: No 3D colliders or character/rigidbody simulation added
+PASS: Only existing URP camera metadata; no gameplay scripts
+PASS: All sprite and material references resolve
+PASS: P0 is a saved prefab instance
+PASS: P0 bounds match provisional layout
+PASS: P0 top responds to a real 2D raycast
+PASS: P1 is a saved prefab instance
+PASS: P1 bounds match provisional layout
+PASS: P1 top responds to a real 2D raycast
+PASS: P2 is a saved prefab instance
+PASS: P2 bounds match provisional layout
+PASS: P2 top responds to a real 2D raycast
+PASS: P3 is a saved prefab instance
+PASS: P3 bounds match provisional layout
+PASS: P3 top responds to a real 2D raycast
+PASS: P4 is a saved prefab instance
+PASS: P4 bounds match provisional layout
+PASS: P4 top responds to a real 2D raycast
+PASS: P5 is a saved prefab instance
+PASS: P5 bounds match provisional layout
+PASS: P5 top responds to a real 2D raycast
+PASS: P6 is a saved prefab instance
+PASS: P6 bounds match provisional layout
+PASS: P6 top responds to a real 2D raycast
+PASS: P7 is a saved prefab instance
+PASS: P7 bounds match provisional layout
+PASS: P7 top responds to a real 2D raycast
+PASS: Gap P1-P2 has no hidden ground collider
+PASS: Gap P1-P2 has an unconnected fall volume
+PASS: Gap P4-P5 has no hidden ground collider
+PASS: Gap P4-P5 has an unconnected fall volume
+PASS: Gap P5-P6 has no hidden ground collider
+PASS: Gap P5-P6 has an unconnected fall volume
+PASS: Gap P6-P7 has no hidden ground collider
+PASS: Gap P6-P7 has an unconnected fall volume
+PASS: P0 rising step is contiguous
+PASS: Step P0-P1 exposes wall normal, not landing normal
+PASS: P2 rising step is contiguous
+PASS: Step P2-P3 exposes wall normal, not landing normal
+PASS: P3-P4 is a contiguous drop without a pit
+PASS: Walk-off drop reaches P4 collision surface
+PASS: C level/raised gaps and D level gap match plan
+PASS: D final gap is shorter than both C gaps
+PASS: Start feet anchor lies on P0
+PASS: Goal trigger inside P7, away from landing edge
+PASS: Global fall catch spans course and outer edges
+Unity 6000.3.28f1; serialized scene reopened: Assets/1.Scenes/Stage01_01.unity
+Actual Unity render captures: overview + front + back (not play sessions).
+NOT VERIFIED: player traversal, tap/hold reachability, wall reversal behavior, authority rotation, death/respawn, clear, multiplayer, camera follow.
+All generated scene assets saved and reopened successfully.
+Handoff verification:
+PASS: All 10 new Unity asset/meta files copied into the real project with matching SHA256.
+PASS: All 57 initially existing project files retain their initial SHA256 (including both existing scenes, modified settings and untracked teammate work).
+PASS: Overview and revised detail renders visually inspected.
+No gameplay or multiplayer playthrough was performed. The original open Unity scene was not switched or saved by this task.
+PASS: All five non-built-in GUID dependencies resolve in the real project Assets/PackageCache.
