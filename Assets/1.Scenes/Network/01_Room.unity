@@ -1832,8 +1832,8 @@ MonoBehaviour:
   leaveButton: {fileID: 958692360}
   quitButton: {fileID: 1914526497}
   copyButton: {fileID: 1233365163}
-  startButton: {fileID: 0}
-  gameSceneName: SampleScene
+  startButton: {fileID: 305528271}
+  gameSceneName: 02_Game
 --- !u!4 &1040510161
 Transform:
   m_ObjectHideFlags: 0

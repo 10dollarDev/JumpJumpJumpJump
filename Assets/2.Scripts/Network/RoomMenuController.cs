@@ -30,7 +30,7 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("방 화면에서 호스트만 사용할 게임 시작 버튼")]
         private Button startButton;
         [SerializeField, Tooltip("Build Profiles의 Scene List에 등록한 게임 씬 이름 또는 경로")]
-        private string gameSceneName = "SampleScene";
+        private string gameSceneName = "02_Game";
 
         private void OnEnable()
         {
