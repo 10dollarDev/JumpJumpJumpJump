@@ -162,8 +162,8 @@ namespace JumpJumpJumpJump.Networking
                         continue;
                     }
                     RoomPlayer player = connection.Players[i];
-                    string name = player.IsHost ? "방장" : $"참가자 {i}";
-                    playerNameTexts[i].text = name + (player.IsLocal ? " (나)" : string.Empty);
+                    string name = player.IsHost ? "Host" : $"Client {i}";
+                    playerNameTexts[i].text = name + (player.IsLocal ? " (me)" : string.Empty);
                 }
             }
             if (statusText) statusText.text = connection ? connection.Status : "Assign a room connection component.";

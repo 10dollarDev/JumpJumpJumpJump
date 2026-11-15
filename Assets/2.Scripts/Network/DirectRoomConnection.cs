@@ -30,6 +30,7 @@ namespace JumpJumpJumpJump.Networking
         private bool destroyed;
         private bool stopping;
         private string connectionError;
+        // 이전 연결 흐름의 비동기 결과를 무효화하는 현재 세대 번호입니다.
         private int roomVersion;
         private UnityWebRequest publicIpRequest;
 
@@ -37,6 +38,7 @@ namespace JumpJumpJumpJump.Networking
         public override bool CanStartGame => base.CanStartGame && manager && manager.IsHost
             && manager.IsListening && admittedClients.IsSubsetOf(connectedPlayers);
 
+        // 네트워크 컴포넌트를 확보하고 연결 설정과 SDK 알림 함수를 등록합니다.
         private void Awake()
         {
             manager = GetComponent<NetworkManager>();
@@ -53,8 +55,10 @@ namespace JumpJumpJumpJump.Networking
             manager.OnServerStopped += OnStopped;
         }
 
+        // 접속 대상 없이 공통 연결 함수를 호출해 호스트로 방을 엽니다.
         public override Task CreateRoomAsync() => ConnectAsync(null);
 
+        // 입력한 IPv4와 포트를 검사한 뒤 해당 호스트에 참가를 요청합니다.
         public override Task JoinRoomAsync(string connectionInfo)
         {
             if (IsBusy || IsInRoom || destroyed) return Task.CompletedTask;
@@ -67,6 +71,7 @@ namespace JumpJumpJumpJump.Networking
             return ConnectAsync(target);
         }
 
+        // 호스트 또는 참가자를 시작하고 실제 연결 완료를 기다리며 실패를 정리합니다.
         private async Task ConnectAsync(IPEndPoint target)
         {
             if (IsBusy || IsInRoom || destroyed) return;
@@ -84,6 +89,7 @@ namespace JumpJumpJumpJump.Networking
             bool isHost = target == null;
             ushort port = isHost ? (ushort)hostPort : (ushort)target.Port;
             int version = ++roomVersion;
+            // 새 연결 전에 이전 공인 IP 조회만 취소하며 게임 연결 요청을 취소하지는 않습니다.
             CancelPublicIpLookup();
             SetState(RoomState.Connecting, "Connecting...");
             connectionError = null;
@@ -92,13 +98,16 @@ namespace JumpJumpJumpJump.Networking
             SetPlayers(Array.Empty<RoomPlayer>());
             try
             {
-                // 직접 UDP 통신을 사용하고 참가자의 송신 포트는 자동 배정합니다.
+                // 웹소켓 대신 UDP로 게임 데이터를 통신합니다.
                 transport.UseWebSockets = false;
+                // 개발용 직접 연결에서는 전송 계층 암호화를 사용하지 않습니다.
                 transport.UseEncryption = false;
+                // 접속 설정을 복사해 참가자의 로컬 포트를 자동 배정하도록 변경합니다.
                 var data = transport.ConnectionData;
                 data.ClientBindPort = 0;
                 transport.ConnectionData = data;
                 // 호스트는 모든 IPv4 인터페이스에서 수신하고 입력한 주소·포트를 우선합니다.
+                // 첫 true는 실행 인자의 -ip·-port보다 이 함수에 전달한 값을 우선한다는 뜻입니다.
                 transport.SetConnectionData(true, isHost ? "127.0.0.1" : target.Address.ToString(),
                     port, "0.0.0.0");
                 bool started = isHost ? manager.StartHost() : manager.StartClient();
@@ -128,6 +137,7 @@ namespace JumpJumpJumpJump.Networking
             }
         }
 
+        // 열린 호스트의 공인 IPv4를 조회해 접속 주소를 표시하며 조회 실패 시 방은 유지합니다.
         private async Task ResolvePublicConnectionInfoAsync(int version, ushort port)
         {
             if (!IsCurrentHost(version)) return;
@@ -174,9 +184,11 @@ namespace JumpJumpJumpJump.Networking
             }
         }
 
+        // 조회를 시작한 세대와 현재 상태가 일치하는 호스트인지 확인합니다.
         private bool IsCurrentHost(int version) => !destroyed && version == roomVersion
             && State == RoomState.Hosting;
 
+        // 진행 중인 공인 IP 확인용 HTTP 요청만 중단합니다.
         private void CancelPublicIpLookup()
         {
             // 이전 방의 늦은 응답이 새 방의 주소를 덮어쓰지 않도록 요청을 중단합니다.
@@ -185,6 +197,7 @@ namespace JumpJumpJumpJump.Networking
             request?.Abort();
         }
 
+        // 실제 연결 완료·실패를 확인하며 최대 20초 동안 기다립니다.
         private async Task WaitForConnectionAsync(bool isHost)
         {
             double deadline = Time.realtimeSinceStartupAsDouble + 20;
@@ -198,11 +211,13 @@ namespace JumpJumpJumpJump.Networking
             }
         }
 
+        // 호스트가 입장 요청을 받으면 방 상태와 예약된 자리를 검사해 승인 여부를 정합니다.
         private void ApproveConnection(NetworkManager.ConnectionApprovalRequest request,
             NetworkManager.ConnectionApprovalResponse response)
         {
             // 접속 완료 전에도 자리를 예약해 동시 참여로 정원을 넘지 않게 합니다.
             bool accepting = State == RoomState.Connecting || State == RoomState.Hosting;
+            // 입장 가능한 단계이면서, 이미 예약한 참가자이거나 새 자리가 남아 있으면 승인합니다.
             response.Approved = accepting && (admittedClients.Contains(request.ClientNetworkId)
                 || admittedClients.Count < MaxPlayers);
             response.CreatePlayerObject = false;
@@ -211,6 +226,7 @@ namespace JumpJumpJumpJump.Networking
             if (response.Approved && admittedClients.Add(request.ClientNetworkId)) NotifyChanged();
         }
 
+        // 시작 가능한 호스트만 게임 씬을 검사하고 전체 참가자의 네트워크 씬 전환을 요청합니다.
         public override Task StartGameAsync(string sceneName)
         {
             // UI를 우회한 호출도 호스트만 처리하며 중복 시작과 입장 중 시작을 차단합니다.
@@ -247,6 +263,7 @@ namespace JumpJumpJumpJump.Networking
             return Task.CompletedTask;
         }
 
+        // NGO의 씬 시작·전체 완료 알림을 받아 로딩 상태와 결과 문구를 갱신합니다.
         private void OnSceneEvent(SceneEvent sceneEvent)
         {
             if (destroyed || stopping || !IsInRoom || sceneEvent.LoadSceneMode != LoadSceneMode.Single) return;
@@ -268,6 +285,7 @@ namespace JumpJumpJumpJump.Networking
             }
         }
 
+        // 현재 네트워크 씬 관리자의 알림 구독과 로딩 중 씬 정보를 정리합니다.
         private void UnsubscribeSceneEvents()
         {
             // 종료된 세션의 씬 알림이 다음 방 상태를 바꾸지 않게 구독을 정리합니다.
@@ -276,12 +294,14 @@ namespace JumpJumpJumpJump.Networking
             loadingSceneName = null;
         }
 
+        // 나갈 수 있는 상태에서 사용자 요청에 따른 정상 종료 흐름을 시작합니다.
         public override Task LeaveRoomAsync()
         {
             if (IsBusy || destroyed || State == RoomState.Idle) return Task.CompletedTask;
             return CloseAsync(false);
         }
 
+        // 조회 취소·나가기 표시·통신 종료를 묶어 처리한 뒤 대기 또는 실패 상태로 전환합니다.
         private async Task CloseAsync(bool failed)
         {
             roomVersion++;
@@ -294,6 +314,7 @@ namespace JumpJumpJumpJump.Networking
                 : failed ? "Disconnected from the room. Create or join a room to reconnect." : "You left the room.");
         }
 
+        // SDK의 네트워크를 종료하고 최대 5초 기다린 뒤 내부 참가자 집합을 정리합니다.
         private async Task<bool> StopNetworkAsync()
         {
             stopping = true;
@@ -314,6 +335,7 @@ namespace JumpJumpJumpJump.Networking
             finally { stopping = false; admittedClients.Clear(); connectedPlayers.Clear(); }
         }
 
+        // NGO의 참가·퇴장 알림으로 실제 연결된 플레이어 목록과 본인·방장 표시를 갱신합니다.
         private void OnConnectionChanged(NetworkManager source, ConnectionEventData data)
         {
             if (stopping || destroyed || (!IsInRoom && State != RoomState.Connecting)) return;
@@ -335,6 +357,7 @@ namespace JumpJumpJumpJump.Networking
             SetPlayers(players);
         }
 
+        // 연결이 끊긴 참가자의 예약 자리를 반환하고 본인 연결이 끊겼으면 방을 정리합니다.
         private void OnDisconnected(ulong clientId)
         {
             bool released = admittedClients.Remove(clientId);
@@ -347,6 +370,7 @@ namespace JumpJumpJumpJump.Networking
             if (IsInRoom) _ = CloseAsync(true);
         }
 
+        // 전송 계층의 실패를 기록하고 입장한 방의 비정상 종료를 요청합니다.
         private void OnTransportFailure()
         {
             if (stopping || destroyed) return;
@@ -354,6 +378,7 @@ namespace JumpJumpJumpJump.Networking
             if (IsInRoom) _ = CloseAsync(true);
         }
 
+        // 현재 PC의 서버·참가자 역할이 종료됐다는 SDK 알림으로 남아 있는 방 상태를 정리합니다.
         private void OnStopped(bool wasHost)
         {
             // 외부에서 NetworkManager가 종료된 경우에도 UI가 연결 상태로 남지 않게 합니다.
@@ -362,6 +387,7 @@ namespace JumpJumpJumpJump.Networking
             if (IsInRoom) _ = CloseAsync(true);
         }
 
+        // 숫자 IPv4와 선택 입력된 포트를 검증해 접속 대상 주소로 변환합니다.
         private static bool TryParseAddress(string value, out IPEndPoint target)
         {
             target = null;
@@ -381,6 +407,7 @@ namespace JumpJumpJumpJump.Networking
             return true;
         }
 
+        // 오브젝트가 파괴될 때 조회와 모든 SDK 알림 구독을 해제하고 남은 통신을 종료합니다.
         private void OnDestroy()
         {
             destroyed = true;
