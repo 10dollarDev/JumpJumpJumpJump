@@ -1,0 +1,172 @@
+using System;
+using System.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+namespace JumpJumpJumpJump.Networking
+{
+    // 직접 만든 Canvas의 버튼·입력창·문구만 연결하는 UI 어댑터입니다.
+    public sealed class RoomMenuController : MonoBehaviour
+    {
+        [SerializeField, Tooltip("현재 사용할 직접 연결 또는 Steam 방 연결 컴포넌트")]
+        private RoomConnection connection;
+        [SerializeField, Tooltip("이 스크립트가 붙은 오브젝트는 타이틀·방 패널 밖에 둡니다")]
+        private GameObject titlePanel;
+        [SerializeField] private GameObject roomPanel;
+        [SerializeField, Tooltip("타이틀에서 방장의 IPv4:포트를 입력")]
+        private TMP_InputField connectionInput;
+        [SerializeField, Tooltip("방 화면에 자동 확인한 접속 주소를 표시")]
+        private TMP_Text connectionInfoText;
+        [SerializeField, Tooltip("PlayerListPanel의 이름 Text 4개를 위에서부터 순서대로 연결")]
+        private TMP_Text[] playerNameTexts = new TMP_Text[4];
+        [SerializeField] private TMP_Text statusText;
+        [SerializeField] private Button createButton;
+        [SerializeField] private Button joinButton;
+        [SerializeField] private Button leaveButton;
+        [SerializeField] private Button quitButton;
+        [SerializeField] private Button copyButton;
+        [SerializeField, Tooltip("방 화면에서 호스트만 사용할 게임 시작 버튼")]
+        private Button startButton;
+        [SerializeField, Tooltip("Build Profiles의 Scene List에 등록한 게임 씬 이름 또는 경로")]
+        private string gameSceneName = "02_Game";
+
+        private void OnEnable()
+        {
+            // Inspector에는 버튼 참조만 지정하고 클릭 함수는 코드에서 연결합니다.
+            BindButton(createButton, OnCreateRoomClicked);
+            BindButton(joinButton, OnJoinRoomClicked);
+            BindButton(leaveButton, OnLeaveRoomClicked);
+            BindButton(quitButton, OnQuitClicked);
+            BindButton(copyButton, OnCopyConnectionInfoClicked);
+            BindButton(startButton, OnStartGameClicked);
+            if (connection) connection.Changed += Refresh;
+            Refresh();
+        }
+
+        private void OnDisable()
+        {
+            // 비활성화할 때 이 컨트롤러가 등록한 실행 중 이벤트만 해제합니다.
+            if (createButton) createButton.onClick.RemoveListener(OnCreateRoomClicked);
+            if (joinButton) joinButton.onClick.RemoveListener(OnJoinRoomClicked);
+            if (leaveButton) leaveButton.onClick.RemoveListener(OnLeaveRoomClicked);
+            if (quitButton) quitButton.onClick.RemoveListener(OnQuitClicked);
+            if (copyButton) copyButton.onClick.RemoveListener(OnCopyConnectionInfoClicked);
+            if (startButton) startButton.onClick.RemoveListener(OnStartGameClicked);
+            if (connection) connection.Changed -= Refresh;
+        }
+
+        private void BindButton(Button button, UnityAction callback)
+        {
+            if (!button) return;
+
+            // 다시 활성화되어도 같은 실행 중 이벤트를 중복 등록하지 않습니다.
+            button.onClick.RemoveListener(callback);
+            for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+            {
+                // 이전에 Inspector로 연결한 같은 함수가 켜져 있으면 그대로 사용합니다.
+                if (button.onClick.GetPersistentTarget(i) == this
+                    && button.onClick.GetPersistentMethodName(i) == callback.Method.Name
+                    && button.onClick.GetPersistentListenerState(i) != UnityEventCallState.Off)
+                    return;
+            }
+            button.onClick.AddListener(callback);
+        }
+
+        public async void OnCreateRoomClicked() => await ExecuteAsync(() => connection.CreateRoomAsync());
+
+        public async void OnJoinRoomClicked()
+        {
+            // 타이틀에서 Join을 누른 시점의 입력값으로 참여합니다.
+            string address = connectionInput ? connectionInput.text : string.Empty;
+            await ExecuteAsync(() => connection.JoinRoomAsync(address));
+        }
+        public async void OnLeaveRoomClicked() => await ExecuteAsync(() => connection.LeaveRoomAsync());
+        public async void OnStartGameClicked() => await ExecuteAsync(() => connection.StartGameAsync(gameSceneName));
+
+        public void OnQuitClicked()
+        {
+            // 에디터에서는 플레이를 멈추고 실행 파일에서는 게임을 종료합니다.
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        public void OnCopyConnectionInfoClicked()
+        {
+            if (!connection || !connection.IsInRoom) return;
+            // 조회를 마친 접속 주소 자체만 클립보드에 복사합니다.
+            if (!connection.CanCopyConnectionInfo)
+            {
+                ShowMessage("No connection address is available to copy.");
+                return;
+            }
+            GUIUtility.systemCopyBuffer = connection.ConnectionInfo;
+            ShowMessage("Connection address copied.");
+        }
+
+        private void ShowMessage(string message)
+        {
+            if (statusText) statusText.text = message;
+        }
+
+        private async Task ExecuteAsync(Func<Task> action)
+        {
+            if (!connection) { Refresh(); return; }
+            try { await action(); }
+            catch (Exception exception)
+            {
+                // UI 이벤트에서 처리되지 않은 예외가 밖으로 전파되지 않게 합니다.
+                if (this && statusText) statusText.text = "Unable to process the room request.";
+                _ = exception;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.LogException(exception);
+#endif
+            }
+        }
+
+        private void Refresh()
+        {
+            bool inRoom = connection && (connection.IsInRoom || connection.State == RoomState.Leaving);
+            bool busy = connection && connection.IsBusy;
+            // 실제 입장 완료 후 방 화면을 열고, 나가기 완료 후 타이틀로 돌아갑니다.
+            if (titlePanel) titlePanel.SetActive(!inRoom);
+            if (roomPanel) roomPanel.SetActive(inRoom);
+            bool canEnter = connection && !busy && !inRoom;
+            if (createButton) createButton.interactable = canEnter;
+            if (joinButton) joinButton.interactable = canEnter;
+            if (quitButton) quitButton.interactable = !busy;
+            if (connectionInput) connectionInput.interactable = canEnter;
+            if (leaveButton) leaveButton.interactable = connection && !connection.IsBusy && connection.IsInRoom;
+            if (copyButton) copyButton.interactable = connection && connection.CanCopyConnectionInfo;
+            if (startButton)
+            {
+                // 참가자에게는 시작 버튼을 숨기고, 실제 시작 권한도 연결 제공자가 검사합니다.
+                startButton.gameObject.SetActive(connection && connection.State == RoomState.Hosting);
+                startButton.interactable = connection && connection.CanStartGame;
+            }
+            if (connectionInfoText) connectionInfoText.text = !connection ? string.Empty
+                : connection.CanCopyConnectionInfo ? connection.ConnectionInfo : "접속 주소 미확인";
+            if (playerNameTexts != null)
+            {
+                // 한 Text에 한 사람만 표시하고 비어 있는 자리는 이전 이름을 지웁니다.
+                for (int i = 0; i < playerNameTexts.Length; i++)
+                {
+                    if (!playerNameTexts[i]) continue;
+                    if (!connection || i >= connection.Players.Count)
+                    {
+                        playerNameTexts[i].text = string.Empty;
+                        continue;
+                    }
+                    RoomPlayer player = connection.Players[i];
+                    string name = player.IsHost ? "Host" : $"Client {i}";
+                    playerNameTexts[i].text = name + (player.IsLocal ? " (me)" : string.Empty);
+                }
+            }
+            if (statusText) statusText.text = connection ? connection.Status : "Assign a room connection component.";
+        }
+    }
+}

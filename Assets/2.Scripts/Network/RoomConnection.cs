@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace JumpJumpJumpJump.Networking
+{
+    // UI와 게임 로직이 통신 방식에 관계없이 확인하는 방 상태입니다.
+    public enum RoomState { Idle, Connecting, Hosting, Joined, Leaving, Failed, LoadingGame, Playing }
+
+    // 연결 식별자는 내부 처리에 쓰고 UI에는 방장·참가자·본인 여부를 표시합니다.
+    public readonly struct RoomPlayer
+    {
+        public ulong ClientId { get; }
+        public bool IsHost { get; }
+        public bool IsLocal { get; }
+
+        public RoomPlayer(ulong clientId, bool isHost, bool isLocal)
+        {
+            ClientId = clientId;
+            IsHost = isHost;
+            IsLocal = isLocal;
+        }
+    }
+
+    // 직접 연결과 Steam 구현이 공유할 방 생성·참여·종료 규격입니다.
+    public abstract class RoomConnection : MonoBehaviour
+    {
+        public RoomState State { get; private set; } = RoomState.Idle;
+        public string Status { get; private set; } = "Create a room or enter a host address to join.";
+        public string ConnectionInfo { get; private set; } = string.Empty;
+        public bool IsBusy => State == RoomState.Connecting || State == RoomState.Leaving
+            || State == RoomState.LoadingGame;
+        public bool IsInRoom => State == RoomState.Hosting || State == RoomState.Joined
+            || State == RoomState.LoadingGame || State == RoomState.Playing;
+        public virtual bool CanStartGame => State == RoomState.Hosting;
+        private RoomPlayer[] players = Array.Empty<RoomPlayer>();
+        public IReadOnlyList<RoomPlayer> Players => players;
+        public bool CanCopyConnectionInfo => IsInRoom && !IsBusy && !string.IsNullOrWhiteSpace(ConnectionInfo);
+
+        // UI는 초기 상태를 먼저 읽고, 이후 변경 알림을 구독합니다.
+        public event Action Changed;
+        public abstract Task CreateRoomAsync();
+        public abstract Task JoinRoomAsync(string connectionInfo);
+        public abstract Task LeaveRoomAsync();
+        // 통신 제공자가 호스트 권한을 확인한 뒤 전체 참가자의 씬 전환을 요청합니다.
+        public abstract Task StartGameAsync(string sceneName);
+
+        // 입장 승인 대기처럼 상태 값이 같아도 버튼 권한이 달라지면 UI를 갱신합니다.
+        protected void NotifyChanged() => Changed?.Invoke();
+
+        protected void SetPlayers(RoomPlayer[] value)
+        {
+            players = value ?? Array.Empty<RoomPlayer>();
+            NotifyChanged();
+        }
+
+        // 접속 정보는 연결된 방에서 표시하고 실패·종료 시 지웁니다.
+        protected void SetState(RoomState state, string status, string connectionInfo = "")
+        {
+            State = state;
+            Status = status;
+            ConnectionInfo = connectionInfo;
+            if (state == RoomState.Idle || state == RoomState.Failed)
+                players = Array.Empty<RoomPlayer>();
+            NotifyChanged();
+        }
+    }
+}
