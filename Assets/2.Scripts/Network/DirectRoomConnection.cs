@@ -280,8 +280,9 @@ namespace JumpJumpJumpJump.Networking
             {
                 // 호스트 한 명의 로딩 완료와 전체 참가자의 로딩 완료를 구분합니다.
                 bool timedOut = sceneEvent.ClientsThatTimedOut != null && sceneEvent.ClientsThatTimedOut.Count > 0;
-                SetState(RoomState.Playing, timedOut ? "Game scene loaded, but some players timed out."
+                SetState(RoomState.Playing, timedOut ? "Some players could not load the scene. Gameplay is paused."
                     : "All players loaded the game scene.", ConnectionInfo);
+                SetGameReady(!timedOut);
             }
         }
 

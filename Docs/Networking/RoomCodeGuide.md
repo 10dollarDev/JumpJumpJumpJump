@@ -4,7 +4,7 @@
 
 ## 1. 전체 구조
 
-직접 작성한 네트워크 스크립트는 네 개다.
+이 문서에서 설명하는 방 연결 스크립트는 네 개다. 추가된 공유 캐릭터 조작 스크립트와 사용법은 [OnlineJumpSetup.md](OnlineJumpSetup.md)를 참고한다.
 
 | 스크립트 | 담당하는 일 | 배치 |
 | --- | --- | --- |
@@ -59,6 +59,7 @@ State는 프로그램이 판단할 값이고, Status는 사용자에게 보여�
 | State / Status | 현재 단계와 표시 문구 |
 | ConnectionInfo | 표시·복사할 접속 주소 |
 | Players | 실제 연결된 참가자 목록을 UI에 읽기용으로 제공 |
+| IsGameReady | 해당 게임 씬의 전체 로딩 성공 여부. 실제 이동·입력 시작 조건 |
 | IsBusy | 연결·종료·게임 씬 로딩 중인지 검사 |
 | IsInRoom | 방장·참가자·게임 로딩·게임 상태인지 검사 |
 | CanStartGame | 시작 가능 여부. 자식 클래스가 실제 조건을 추가한다. |
@@ -211,14 +212,14 @@ NetworkSystem을 최상위 오브젝트로 배치하면 같은 오브젝트의 N
 
 | 함수·속성 | 처리 내용 |
 | --- | --- |
-| CanStartGame | Hosting이며 실제 호스트이고 승인 대기자가 모두 입장 완료했는지 확인 |
+| CanStartGame | Hosting이며 최소 2명이고 실제 호스트이며 승인 대기자가 모두 입장 완료했는지 확인 |
 | StartGameAsync | 권한·씬 목록·이미 로드된 씬 검사 후 LoadingGame 적용, NGO의 LoadScene 요청 |
 | OnSceneEvent | 호스트의 로딩 시작 알림으로 UI 조작 잠금. 해당 씬의 LoadEventCompleted를 받아 Playing 적용 |
 | UnsubscribeSceneEvents | 종료된 세션의 씬 알림 구독 정리 |
 
 StartGameAsync의 Task는 씬 전환 요청을 처리하면 완료된다. 전원 로딩 완료를 await로 기다리는 함수는 아니다. 실제 로딩 종료 알림은 OnSceneEvent에서 별도로 받는다.
 
-현재 코드는 일부 참가자의 로딩 시간 초과가 있어도 Playing 상태에 경고 문구를 넣는다. 따라서 Playing만으로 전원 성공을 보장한다고 해석하면 안 된다. 전원 준비 후 실제 캐릭터 이동·입력을 허용하는 게임플레이 연결과 실패 정책은 다음 통합 작업이다.
+일부 참가자의 로딩 시간 초과가 있어도 Playing 상태에 경고 문구를 넣으므로 Playing만으로 전원 성공을 보장하지 않는다. 추가한 IsGameReady는 전원 로딩 성공 때만 true가 된다. SharedCharacterNetworkController가 이 값을 확인하고 실제 이동·입력을 허용한다.
 
 ## 5. DirectTestBuildGuard: 테스트 빌드 보호
 
@@ -300,9 +301,9 @@ UI 클릭 진입점은 Unity 버튼 이벤트에 맞춰 async void로 작성했�
 - 이름이 갱신되지 않음: OnConnectionChanged → SetPlayers → Refresh.
 - Copy 비활성화: ConnectionInfo, IsBusy, 공인 IP 조회 결과.
 - 나가기 뒤 화면이 남음: StopNetworkAsync의 ShutdownInProgress와 CloseAsync의 최종 상태.
-- Start 버튼이 비활성화됨: CanStartGame의 호스트 여부와 승인·연결 완료 집합.
+- Start 버튼이 비활성화됨: CanStartGame의 최소 2명 조건, 호스트 여부와 승인·연결 완료 집합.
 
-이 문서를 읽는 동안 공유 캐릭터·점프 입력 전달·고정 입장 슬롯·색상 배정은 기존 방 연결 기능과 구분해서 보면 된다. 현재 방 연결 코드를 이해한 뒤 다음 통합 작업으로 이어간다.
+이 문서는 방 연결 흐름을 설명한다. 공유 캐릭터·점프 입력 전달·현재 명단 순서의 슬롯 배정은 OnlineJumpSetup.md로 이어서 읽는다. 색상 배정은 후속 범위다.
 
 ## 9. roomVersion과 공인 IP 조회 취소
 

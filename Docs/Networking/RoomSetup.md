@@ -6,7 +6,7 @@
 - VPN, Unity Cloud, 익명 인증, Steam 초기화, 별도 게임 중계 서비스를 사용하지 않는다. 방장은 HTTPS로 ipify에 공인 IPv4를 조회한다.
 - 방 생성·참여·나가기, 최대 4명 제한, 연결 실패·끊김 안내를 제공한다.
 - 동시 참여도 호스트가 자리를 예약해 정원 초과를 막는다. 참가자 이탈 시 자리를 반환한다.
-- 실제 연결된 플레이어 목록과 본인·방장 표시를 제공한다. 닉네임·색상·공유 캐릭터는 이후 구현한다.
+- 실제 연결된 플레이어 목록과 본인·방장 표시를 제공한다. 공유 캐릭터 온라인 조작은 [OnlineJumpSetup.md](OnlineJumpSetup.md)에 정리했다. 닉네임·색상은 후속 범위다.
 - 방장 전용 Start 버튼으로 NGO의 네트워크 씬 전환을 요청한다. 참가자 전원이 같은 게임 씬으로 이동하며 기존 네트워크 연결을 유지한다.
 - 한 씬과 Canvas 안에서 타이틀·방 패널을 전환한다. 타이틀 Join 아래에 접속 주소 입력창을 둔다. Quit은 게임 종료, Leave는 방 나가기다.
 - StatusText의 상태·오류·복사 안내는 영어로 표시한다. 코드 주석과 Inspector 안내는 한국어를 유지한다.
@@ -37,7 +37,7 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 4. 실행 파일은 Development Build로 만든다. DirectTestBuildGuard가 직접 연결 기호를 켠 일반 빌드를 차단한다.
 5. Player Settings에서 Run In Background를 켜고 에디터의 백그라운드 실행 설정도 확인한다.
 
-씬 전환을 위해 공용 Scene List에 01_Room을 첫 씬, SampleScene을 다음 씬으로 등록했다. 01_Room의 Enable Scene Management도 켰다. UI는 사용자가 직접 추가·배치한다.
+씬 전환을 위해 공용 Scene List에 01_Room을 첫 씬, 02_Game을 다음 씬으로 등록했다. 01_Room의 Enable Scene Management도 켰다. UI는 사용자가 직접 추가·배치한다.
 
 ## 씬과 UI 연결
 
@@ -77,7 +77,7 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 - 타이틀 Join: 버튼을 누르는 시점의 입력 주소를 읽어 바로 연결한다. 성공하면 RoomPanel, 실패하면 타이틀에서 오류와 재시도를 제공한다.
 - 타이틀 Quit: 실행 파일을 종료한다. 에디터에서는 Play 모드만 종료한다.
 - 방 Leave: 연결 종료 완료 후 타이틀로 복귀한다. 종료 중에는 방 화면을 유지하며 중복 조작을 막는다.
-- 방 Start: 방장만 사용할 수 있다. 승인 후 입장 완료 전인 참가자가 있으면 시작을 기다리고, 시작 후에는 추가 입장을 거절한다. 씬 이동 중에는 시작·복사·나가기 버튼을 잠근다.
+- 방 Start: 최소 2명이 입장한 방장만 사용할 수 있다. 승인 후 입장 완료 전인 참가자가 있으면 시작을 기다리고, 시작 후에는 추가 입장을 거절한다. 씬 이동 중에는 시작·복사·나가기 버튼을 잠근다.
 - 방 플레이어 목록: 호스트·기존 참가자·새 참가자의 NGO 연결 이벤트로 갱신한다. 방장과 본인을 구분한다. 현재 참가자 이름은 기본 표시명이며 슬롯 색상과 닉네임은 후속 범위다.
 
 ### NetworkSystem
@@ -107,11 +107,11 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 | Copy Button | RoomPanel의 CopyButton |
 | Leave Button | RoomPanel의 LeaveButton |
 | Start Button | RoomPanel에 직접 추가한 StartButton |
-| Game Scene Name | Scene List에 등록한 게임 씬 이름 또는 경로. 기본값은 SampleScene |
+| Game Scene Name | Scene List에 등록한 게임 씬 이름 또는 경로. 기본값은 02_Game |
 
 타이틀의 ConnectionInput만 한 줄의 Standard 형식으로 둔다. Placeholder는 `참가할 호스트 IPv4:포트`로 설정한다. 방 화면에는 Input이 필요 없다. 기존 ShareAddressInput 오브젝트와 On End Edit 이벤트는 제거한다. 한글을 표시할 TMP Font Asset을 텍스트에 지정한다.
 
-PlayerListPanel은 이름 Text를 묶는 배치용 부모다. 스크립트에는 패널 대신 Text 4개를 순서대로 연결한다. 현재 표시명은 방장·참가자 1~3이며 본인에는 (나)를 붙인다. 빈 자리의 Text는 빈 문자열로 지워 이전 이름이 남지 않게 한다. 닉네임과 Steam 이름은 이후 구현한다.
+PlayerListPanel은 이름 Text를 묶는 배치용 부모다. 스크립트에는 패널 대신 Text 4개를 순서대로 연결한다. 현재 표시명은 Host·Client 1~3이며 본인에는 (me)를 붙인다. 빈 자리의 Text는 빈 문자열로 지워 이전 이름이 남지 않게 한다. 닉네임과 Steam 이름은 이후 구현한다.
 
 편집 중에는 패널들을 필요에 따라 열어 배치한다. 실행 시 컨트롤러가 알맞은 패널만 활성화한다. Controller와 StatusText를 패널 안으로 넣지 않는다.
 
@@ -134,11 +134,11 @@ OnGUI와 자동 Canvas 생성은 사용하지 않는다. 패널·UI는 직접 �
 
 1. Play 모드를 종료한 뒤 RoomPanel 아래에 UI Button을 만들고 이름을 StartButton, 표시 문구를 Start Game으로 지정한다.
 2. RoomMenuController의 Start Button에 이 Button을 연결한다. Button의 On Click은 비워 둔다.
-3. Game Scene Name을 이동할 게임 씬 이름으로 지정한다. 현재 별도 게임 씬이 없으므로 기존 SampleScene을 기본 테스트 대상으로 사용한다.
-4. File > Build Profiles > Scene List에서 01_Room과 게임 씬이 모두 활성화되어 있는지 확인한다. 공용 Scene List는 이미 01_Room → SampleScene 순서로 변경했다. 활성 Build Profile이 별도의 Scene List를 사용한다면 그 목록에도 두 씬을 넣는다. 이름이 중복되는 씬은 전체 Assets 경로로 지정한다.
+3. Game Scene Name을 이동할 게임 씬 이름으로 지정한다. 현재 공유 캐릭터를 배치한 02_Game을 사용한다.
+4. File > Build Profiles > Scene List에서 01_Room과 게임 씬이 모두 활성화되어 있는지 확인한다. 공용 Scene List는 01_Room → 02_Game 순서다. 활성 Build Profile이 별도의 Scene List를 사용한다면 그 목록에도 두 씬을 넣는다. 이름이 중복되는 씬은 전체 Assets 경로로 지정한다.
 5. 실제 게임 씬을 새로 만들었다면 저장하고 Scene List에 추가한 뒤 Game Scene Name도 맞춘다. NetworkSystem과 RoomMenu, 기존 대기방 Canvas를 게임 씬에 추가하지 않는다.
 6. Multiplayer Play Mode에서 한 플레이어는 Create, 다른 플레이어는 127.0.0.1:7777로 Join한다. 두 이름이 표시된 뒤 방장에게만 Start가 보이는지 확인한다.
-7. 방장이 Start를 누르면 두 플레이어 모두 SampleScene으로 전환되어야 한다. 각 플레이어의 Hierarchy에서 DontDestroyOnLoad 아래 NetworkSystem이 남고 NetworkManager가 계속 연결 상태인지 확인한다.
+7. 방장이 Start를 누르면 두 플레이어 모두 02_Game으로 전환되어야 한다. 각 플레이어의 Hierarchy에서 DontDestroyOnLoad 아래 NetworkSystem이 남고 NetworkManager가 계속 연결 상태인지 확인한다.
 
 씬 전환은 RoomConnection.StartGameAsync 규격을 통해 요청한다. 이후 Steam 제공자도 같은 규격을 구현하므로 버튼과 UI의 통신 방식별 분기는 필요 없다. 실제 전환은 호스트의 NetworkManager.SceneManager.LoadScene(..., LoadSceneMode.Single)이 담당한다.
 
@@ -215,7 +215,7 @@ ConnectionInfoText는 다른 사람이 참여할 때 사용할 `IP:포트`를 �
 - 총 4명 연결, 여러 명 동시 참여, 5번째 참여 거절, 한 명 퇴장 후 새 참가자 참여를 확인한다.
 - 빈 입력, 잘못된 IPv4·포트, 열리지 않은 포트, 방화벽 차단, 호스트 종료, 통신 끊김, 실패 뒤 재시도를 확인한다.
 - Unity·NGO·Transport 버전, 실행 환경, 인원수, 재현 절차와 결과를 기록한다.
-- 호스트 이전, 자동 재접속, 진행 중 합류 정책과 공동 씬 전환은 아직 구현하지 않았다.
+- 공동 씬 전환은 구현했다. 호스트 이전·완전히 종료된 연결의 자동 재접속·진행 중 합류는 구현하지 않았다. 기존 연결 회복과 최종 이탈 후 스테이지 초기화는 온라인 조작 안내를 따른다.
 
 ## 이번 변경 기록
 
@@ -224,7 +224,7 @@ ConnectionInfoText는 다른 사람이 참여할 때 사용할 `IP:포트`를 �
 - TitlePanel의 Join 아래에 ConnectionInput을 배치한다. Join 클릭 시 입력한 주소로 연결한다.
 - RoomMenuController가 버튼 클릭 이벤트를 자동 등록·해제한다. Button의 On Click에 함수를 수동 연결할 필요가 없다.
 - Start Button과 Game Scene Name 필드를 추가했다. 호스트의 시작 요청은 NGO 네트워크 씬 전환으로 전체 참가자에게 전달한다.
-- 01_Room의 네트워크 씬 관리를 켜고 공용 Scene List를 01_Room → SampleScene 순서로 등록했다. NetworkSystem은 씬 이동 후에도 유지한다.
+- 01_Room의 네트워크 씬 관리를 켜고 공용 Scene List를 01_Room → 02_Game 순서로 등록했다. NetworkSystem은 씬 이동 후에도 유지한다.
 - 방 화면은 PlayerListPanel의 이름 Text 4개, 자동 조회 ConnectionInfoText, Copy, Leave로 구성한다. ShareAddressInput과 주소 편집 코드는 제거했다.
 - 방 생성 시 ipify HTTPS 조회로 공인 IPv4를 표시하며 조회 실패로 방을 닫지 않는다.
 - NGO 입장·퇴장 이벤트를 공통 RoomPlayer 목록으로 제공한다. 목록 표시에는 방장·본인 구분을 반영한다.
@@ -232,9 +232,11 @@ ConnectionInfoText는 다른 사람이 참여할 때 사용할 `IP:포트`를 �
 - Multiplayer Services와 해당 SDK만 요구하는 의존성을 정리하고 설치된 Transport 버전을 명시했다.
 - UI·추가 게임 씬·공유기·방화벽은 사용자가 직접 설정한다. 실제 외부 PC 연결은 설정 이후 검수해야 한다.
 
-## 이번 작업에서 확인한 결과
+## 방 연결 구현 당시 검증 기록
 
 - 설치된 Unity 6000.3.28f1, NGO 2.14.0, Transport 2.7.4의 실제 DLL을 참조해 에디터·개발·일반 빌드 조건의 C# 컴파일을 통과했다. Unity 전체 플레이어 빌드를 생성한 결과는 아니다.
 - 입력·정원·연결 종료, 참가자 이름 네 칸, 패널 전환, Quit·Copy, 공인 IP 조회, 호스트 시작 권한·로딩 완료·중복 요청·실패 복구·시작 버튼 이벤트를 포함한 130개 대역 검증을 통과했다.
 - 시작 버튼은 사용자가 RoomPanel에 배치하고 참조를 지정한 뒤 실제 Multiplayer Play Mode에서 동반 씬 전환을 확인해야 한다. 대역 검증과 DLL 컴파일은 실제 Unity 씬 로딩을 대신하지 않는다.
 - 대역 검증은 실제 UDP 송수신과 외부 PC 통신을 대체하지 않는다. 실제 연결은 위 절차로 별도 검수해야 한다.
+
+이후 추가한 최소 2명 시작 조건·전체 로딩 성공 판정·공유 캐릭터 조작의 현재 검증 결과는 [OnlineJumpSetup.md](OnlineJumpSetup.md)에 정리했다.
