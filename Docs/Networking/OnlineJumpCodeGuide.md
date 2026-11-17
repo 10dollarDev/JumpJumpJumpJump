@@ -1,6 +1,6 @@
 # 공유 캐릭터 온라인 연동 코드 읽기
 
-기준: 2026-11-16 현재 작업 폴더. 방 생성·참가·게임 씬 이동까지 구현된 기존 코드와 비교해, 공유 캐릭터의 온라인 조작을 연결하면서 바뀐 부분을 설명한다. 코드 자체는 이 문서 작성 중에 변경하지 않았다.
+기준: 2026-11-17 develop 충돌 통합 후. 팀원의 가변 점프·코요테 타임·기본/일회성 권한 규칙에 기존 온라인 조작 연동을 결합한 현재 코드를 설명한다. 이전 고정 점프·전체 권한 4개 순환 배분을 기준으로 읽지 않는다.
 
 ## 1. 이번 변경의 범위
 
@@ -10,15 +10,15 @@
 | 신규 | Assets/2.Scripts/Network/SharedJumpInputGate.cs | 호스트에서 입력 발신자·순번·누른 상태·입력 구간을 검사 |
 | 수정 | Assets/2.Scripts/Network/RoomConnection.cs | 최소 2명 시작 조건과 전체 로딩 성공 여부 제공 |
 | 수정 | Assets/2.Scripts/Network/DirectRoomConnection.cs | 전체 로딩 결과에 따라 게임 준비 여부 설정 |
-| 수정 | Assets/2.Scripts/Player/JumpPermissionManager.cs | 실제 인원 초기화, 진행 잠금, 인원·보충 순서 동기화 |
+| 수정 | Assets/2.Scripts/Player/JumpPermissionManager.cs | 팀원 권한 규칙, 실제 인원 초기화·동기화, 진행 잠금, 권한 갱신 이벤트 |
 | 수정 | Assets/2.Scripts/Player/PlayerMove.cs | 물리 일시 정지·재개와 방향·속도 초기화 |
 | 수정 | Assets/2.Scripts/Player/PlayerJump.cs | 점프·착지 처리 잠금과 이전 점프 상태 초기화 |
 
-기존 NetworkBehaviour 상속, IsServer 검사, NetworkTransform·NetworkRigidbody2D 사용, A/B/C/D 권한 NetworkVariable는 팀원 코드에 이미 있었다. 이번에 처음 추가한 네트워크 기능으로 해석하지 않는다.
+NetworkBehaviour 상속, IsServer 검사, NetworkTransform·NetworkRigidbody2D 사용과 팀원 최신 코드의 기본/일회성 NetworkList는 팀원이 작성한 기능이다. 온라인 연동에서는 방의 실제 참가 인원과 안전한 입력 전달·진행 상태를 연결한다.
 
-기존 자동 이동 속도, 벽 반사, 고정 점프 속도, 지면 검사, 최초 권한 분배·착지 보충 규칙, 개인 권한 상한, 한 프레임에 한 번만 점프에 성공하는 조건은 유지했다.
+자동 이동과 벽 반사, 팀원의 가변 점프·코요테 타임·낙하 중력 계산, 참가자당 기본 권한 하나, 첫 점프 후 아이템으로만 공중 점프하는 규칙과 한 프레임 한 번의 점프 성공 조건을 유지했다.
 
-RoomMenuController와 DirectTestBuildGuard, 단독 테스트 UI·부트스트랩·원본 테스트 씬은 이번 연동 작업에서 수정하지 않았다. 새 패키지는 설치하지 않았다.
+팀원이 수정한 단독 테스트 UI·원본 테스트 씬과 새 JumpPermissionPickup도 받아들였다. 온라인 씬에 테스트 OnGUI를 추가하지 않았다. RoomMenuController와 DirectTestBuildGuard는 변경하지 않았고 새 패키지를 설치하지 않았다.
 
 ## 2. 데이터가 담당하는 일
 
@@ -42,7 +42,9 @@ SharedGamePhase는 Loading, Playing, WaitingForConnection, WaitingForPlayers, Lo
 | 슬롯 0/1/2/3 | 현재 참가자 목록 순서에 대응하는 A/B/C/D |
 | roster | 호스트가 이번 시작·재시작에 적용한 참가자 ID 순서의 보관본 |
 | synchronizedPlayerCount | 게임 권한 배분에 적용한 인원. NetworkVariable |
-| nextRefillPlayer | 다음 보충 시작 슬롯. 일반 int에서 NetworkVariable로 변경 |
+| basicPermissions | 참가자별 기본 권한의 소유자와 사용 여부를 담는 NetworkList |
+| oneTimePermissions | 아이템으로 획득한 권한의 소유자·원본 아이템 ID를 담는 NetworkList |
+| hasPerformedFirstJump / initialJumpLocked | 첫 점프 여부와 지면 조건 잠금을 동기화하는 NetworkVariable |
 | LocalPlayerSlot | 현재 PC가 기존 Players 목록에서 차지하는 슬롯. 없으면 -1 |
 
 ClientId와 슬롯은 다르다. ClientId가 2인 참가자가 이탈 후 재배분을 거쳐 B 슬롯인 1번을 담당할 수 있다. 새로운 참가자 목록 전송 체계를 만든 것은 아니다. 기존 Players를 읽어 게임에 사용할 순서를 보관하고 비교한다.
@@ -53,7 +55,7 @@ ClientId와 슬롯은 다르다. ClientId가 2인 참가자가 이탈 후 재배
 
 | 데이터 | 의미 |
 | --- | --- |
-| localSequence / sequences | 각 PC가 보내는 누르기·떼기의 순번과 호스트가 마지막으로 처리한 순번 |
+| localSequence / sequences | 각 PC가 보내는 누르기·떼기의 순번과 호스트가 참가자별로 마지막 기록한 순번 |
 | inputWindow | 권한 보충·통신 대기·재시작 전의 늦은 입력을 구별하는 구간 번호. NetworkVariable |
 | localPressed / pressedClients | 현재 누른 상태인지 기록. 키를 떼지 않은 반복 누르기 처리 방지 |
 | heartbeats | 호스트가 각 참가자의 확인 요청을 마지막으로 받은 시각 |
@@ -62,7 +64,7 @@ ClientId와 슬롯은 다르다. ClientId가 2인 참가자가 이탈 후 재배
 
 sequence는 입력의 순서이고, inputWindow는 입력이 발생한 권한·진행 구간이다. 예를 들어 권한 보충 전 구간 10에서 누른 입력이 보충 후 구간 11에 도착하면 새 권한을 소비시키지 않고 거절한다. 다음 보충까지 입력을 예약하는 방식이 아니다.
 
-누르기와 떼기를 보내는 것은 입력 상태를 정리하기 위한 것이다. 가변 점프나 누른 시간에 따른 높이 변경은 구현하지 않았다.
+누르기는 권한 사용, 떼기는 가변 점프 종료로 전달한다. 입력 구간이 바뀌어도 기존 누르기의 떼기는 전달한다. 실제 상승을 끝낼 수 있는지는 PlayerJump가 현재 jumpButtonOwner와 발신 슬롯을 비교해 결정한다.
 
 ## 3. RoomConnection.cs
 
@@ -88,12 +90,11 @@ Players, Changed, SetPlayers는 기존 기능이다. 이번에는 게임 컨트�
 | 항목 | 기능 |
 | --- | --- |
 | synchronizedPlayerCount | 실제 게임 인원을 참가자들에게 동기화 |
-| nextRefillPlayer | 다음 보충 순서를 동기화. 기존 일반 int를 교체 |
 | onlineManaged | 온라인 컨트롤러가 초기화·입력을 담당하는지 표시 |
 | gameplayEnabled | 권한 사용과 착지 보충 허용 여부 |
-| PermissionsGranted | 최초 배분·착지 보충 후 발생하는 C# 이벤트 |
+| PermissionsGranted | 최초 배분·착지 복원·일회성 아이템 획득 후 발생하는 C# 이벤트 |
 | PrepareOnlineGame() | 온라인 모드를 설정하고 권한 사용을 잠금 |
-| InitializeOnlineGame(count) | 스폰된 호스트에서 2~4명을 검사하고 인원·마지막 점프 프레임·최초 권한 초기화 |
+| InitializeOnlineGame(count) | 스폰된 호스트에서 2~4명을 검사하고 인원 적용 후 ResetForStageRestart 호출 |
 | SetGameplayEnabled(bool) | 권한 소비·착지 보충 허용 여부 변경 |
 
 PermissionsGranted 자체가 네트워크로 전송되는 이벤트는 아니다. 호스트 컨트롤러가 이 이벤트를 받아 inputWindow를 갱신하고, 갱신된 NetworkVariable 값이 참가자들에게 전달된다.
@@ -103,18 +104,23 @@ PermissionsGranted 자체가 네트워크로 전송되는 이벤트는 아니다
 | 메서드·속성 | 변경 내용 |
 | --- | --- |
 | PlayerCount | 네트워크 스폰 후 동기화된 인원 반환. 스폰 전에는 Inspector 값 반환 |
-| NextRefillPlayerIndex | NetworkVariable.Value 반환 |
+| StageJumpCount | 동기화된 참가 인원과 같은 기본 권한 수 반환 |
 | OnNetworkSpawn() | 단독 테스트만 즉시 배분. 온라인은 전체 로딩 완료 후 InitializeOnlineGame 호출을 기다림 |
 | Update() | 온라인에서는 Q/W/E/R 차단. 에디터·Development Build에서만 컴파일 |
-| TryUsePermission() | 기존 검사에 gameplayEnabled 조건 추가 |
-| OnPlayerLanded() | 대기 중 보충 금지. 동기화된 보충 순서 사용, 보충 후 PermissionsGranted 알림 |
-| ResetPermissions() | 동기화된 보충 순서 사용, 배분 후 PermissionsGranted 알림 |
-| GetTotalPermissions() | 동기화된 PlayerCount 기준으로 합산 |
+| TryUsePermission() | 진행 잠금 확인 후 첫 점프는 기본 권한, 공중 점프는 일회성 권한 사용. 성공한 참가자를 가변 점프 소유자로 전달 |
+| TryGrantOneTimePermission() | 진행 잠금·중복 아이템 검사 후 일회성 권한 추가, PermissionsGranted 알림 |
+| OnPlayerLanded() | 진행 잠금 확인 후 기본 권한의 사용 상태 해제·입장 순 정렬, 첫 점프 상태 초기화, PermissionsGranted 알림 |
+| ResetForStageRestart() | 남은 일회성 아이템 복원·두 권한 목록 초기화·참가자별 기본 권한 하나 배분·점프 상태 초기화 후 알림 |
+| FixedUpdate() | 호스트가 플레이 중 첫 점프의 지면·코요테 타임 조건을 검사하여 잠금 동기화 |
+| GetBasicPermissionOwner / IsBasicPermissionReserved | 기본 권한 표시 슬롯의 소유자·사용 상태 조회 |
+| GetBasicOwnedCount / GetBasicActiveCount / GetBasicReservedCount | 참가자별 기본 권한 전체·미사용·사용 수 조회 |
+| GetOneTimeCount / CanPlayerJumpNow | 참가자별 일회성 권한 수·현재 사용 가능 여부 조회 |
+| FindActiveBasicPermission / FindOneTimePermission | 권한 소비 시 해당 참가자 권한의 목록 위치 검색 |
+| RestoreAllOneTimePickups / RestorePickup | 재시작·일회성 권한 소비 시 원본 네트워크 아이템 복원 |
 | ConfigurePlayerCount() | 온라인에서는 수동 변경 차단. 단독 호스트 인원 변경 시 동기화 값도 갱신 |
 | SetTwoPlayers / SetThreePlayers / SetFourPlayers | 기존 테스트 메뉴. 관련 구현을 에디터에서만 컴파일 |
-| FormatPermissions / GetPlayerLetter | 개발 로그용 함수. 에디터·Development Build에서만 컴파일 |
 
-Awake, GetPermissionCount, SetPermissionCount, OnValidate는 기능을 유지하고 한글 주석을 추가했다. 기존 분배·보충 계산을 읽을 때는 ResetPermissions → TryUsePermission → OnPlayerLanded 순서가 좋다.
+기본 권한에는 소유자와 IsReserved, 일회성 권한에는 소유자와 PickupNetworkObjectId가 있다. 두 구조체는 INetworkSerializable과 값 비교를 구현한다. ResetForStageRestart → TryUsePermission → OnPlayerLanded를 따라 읽고, 아이템은 JumpPermissionPickup.OnTriggerEnter2D → TryGrantOneTimePermission → RestorePickup을 이어 읽는다. 이전 GetPermissionCount·NextRefillPlayerIndex·ResetPermissions는 제거된 규칙의 API다.
 
 ## 6. PlayerMove.cs
 
@@ -138,13 +144,15 @@ Awake, GetPermissionCount, SetPermissionCount, OnValidate는 기능을 유지하
 | 항목 | 구분 | 변경 내용 |
 | --- | --- | --- |
 | gameplayEnabled | 추가 필드 | 점프와 착지 처리 허용 여부 |
-| SetGameplayEnabled(bool) | 추가 메서드 | 허용 여부만 변경. 기존 점프 상태는 보관 |
-| ResetJumpState() | 추가 메서드 | 호스트에서 hasJumpedSinceLanding=false로 이전 점프 상태 제거 |
-| FixedUpdate() | 수정 메서드 | 대기 중 착지 판정·권한 보충 중지 |
-| TryJumpFromPermission() | 수정 메서드 | 대기 중 새 점프 금지 |
-| Awake / IsGrounded | 주석 추가 | 기존 컴포넌트 확보와 지면 검사 로직 유지 |
+| SetGameplayEnabled(bool) | 통합 함수 | 허용 여부 변경. 대기 진입 시 StopJumpHold(false)로 상승 속도를 자르지 않고 누르기 유지 해제 |
+| ResetForStageRestart() | 팀원 함수 유지 | 누르기 소유자·세로 속도·접지 시간·중력 초기화 |
+| FixedUpdate() | 통합 함수 | 대기 중에는 팀원의 접지·가변 점프·중력 갱신 중지 |
+| TryJumpFromPermission(playerIndex) | 통합 함수 | 진행 잠금 확인 후 팀원의 점프 속도 적용·누르기 소유자 기록 |
+| ReleaseJumpForPlayer(playerIndex) | 팀원 함수 유지 | 현재 소유자의 떼기만 허용하고 상승 종료 |
+| CanStartInitialJump / IsGrounded | 팀원 함수 유지 | 지면·코요테 타임 검사와 상승 중 접지 제외 |
+| UpdateGroundState / UpdateJumpHold / StopJumpHold / UpdateGravity | 팀원 함수 유지 | 접지 전환·유지 가속·누르기 종료·낙하 중력 처리 |
 
-일시 정지와 재시작을 구분해서 읽는다. 일시 정지는 점프 상태를 유지한다. 재시작은 ResetJumpState로 이전 점프의 착지 보충이 나중에 발생하지 않게 한다. 고정 세로 속도를 적용하는 점프 계산은 기존 그대로다.
+일시 정지는 위치·속도·착지 주기·남은 권한을 유지하되 누르기 유지 상태는 해제한다. 재시작에서는 권한 관리자의 ResetForStageRestart가 점프의 같은 이름 함수를 호출한다. 온라인 컨트롤러에 별도 ResetJumpState 호출은 남겨두지 않는다.
 
 ## 8. SharedJumpInputGate.cs: 새 입력 검사 클래스
 
@@ -156,7 +164,7 @@ Awake, GetPermissionCount, SetPermissionCount, OnValidate는 기능을 유지하
 | ClearPressed() | 통신 대기 진입 시 누른 상태 정리. 순번 기록은 유지 |
 | TryAccept(...) | 참가자 확인 → 중복·역순 순번 검사 → 떼기 처리 → 현재 구간 검사 → 새 누르기 확인 → 슬롯 반환 |
 
-TryAccept의 true는 게임에 전달할 새 누르기가 있다는 뜻이다. 정상적인 떼기 입력도 누른 상태를 지운 뒤 false를 반환한다. false를 모두 오류나 잘못된 패킷으로 해석하지 않는다.
+TryAccept의 true는 게임에 전달할 누르기 또는 떼기가 있다는 뜻이다. 떼기는 실제 누르기 기록을 제거한 경우에만 true와 발신 슬롯을 반환하며 입력 구간 일치는 요구하지 않는다. 새 누르기는 현재 구간 일치와 중복 누르기 여부를 모두 검사한다.
 
 ## 9. SharedCharacterNetworkController.cs: 새 연결 중심 클래스
 
@@ -170,7 +178,7 @@ TryAccept의 true는 게임에 전달할 새 누르기가 있다는 뜻이다. �
 | OnNetworkSpawn() | NGO 스폰. 기존 RoomConnection 확보, 방·진행 단계·권한 보충 이벤트 구독, 현재 상태 반영 |
 | Update() | 참가자 확인 요청, 호스트의 통신 상태 판단, 실행 허용 적용, 선택 Text 갱신, Space 누르기·떼기 확인 |
 | SendLocalInput(pressed) | 로컬 순번을 올리고 현재 inputWindow와 입력 상태를 호스트 RPC로 전달 |
-| SubmitJumpInputRpc(...) | 호스트에서 실제 SenderClientId와 진행·통신·입력을 검사하고 해당 슬롯의 TryUsePermission 호출 |
+| SubmitJumpInputRpc(...) | 호스트에서 실제 SenderClientId와 진행·통신·입력을 검사하고 누르기는 TryUsePermission, 떼기는 ReleaseJumpForPlayer 호출 |
 | ReportHeartbeatRpc(canHearHost) | 참가자 → 호스트. 요청 도착 시각과 참가자의 호스트 응답 수신 여부 기록, 해당 참가자에게 확인 응답 |
 | HostHeartbeatRpc(...) | 호스트 → 요청 참가자. 참가자가 마지막 호스트 응답 시각 갱신 |
 | OnRoomChanged() | 기존 방 Changed 콜백. 종료·로딩 실패·최초 시작·명단 변경을 판단 |
@@ -209,9 +217,9 @@ TryAccept의 true는 게임에 전달할 새 누르기가 있다는 뜻이다. �
 3. 이전 입력 구간을 무효화한다.
 4. 2명 미만이면 WaitingForPlayers로 바꾸고 반환한다. 이 경우 1인용 배분·위치 초기화를 진행하지 않는다.
 5. 현재 참가자의 통신 확인 기록을 준비한다.
-6. ResetMovement와 ResetJumpState를 호출한다.
+6. ResetMovement로 이동 방향과 속도를 초기화한다.
 7. Rigidbody2D 위치·회전을 복원하고 NetworkTransform.Teleport로 초기 Transform을 적용한다.
-8. InitializeOnlineGame으로 현재 인원에게 권한을 재배분한다.
+8. InitializeOnlineGame → ResetForStageRestart로 현재 인원에게 기본 권한 하나씩 배분하고 일회성 권한·아이템·점프 상태를 초기화한다.
 9. 통신 상태에 따라 Playing 또는 WaitingForConnection을 적용한다.
 
 이 함수는 처음 시작할 때도 사용한다. 현재 정적인 테스트 맵에서는 캐릭터를 초기화하며 씬을 다시 로딩하지 않는다. 이후 타이머·체크포인트·움직이는 장애물을 추가하면 그 초기화도 재시작 흐름에 연결해야 한다.
@@ -225,7 +233,7 @@ TryAccept의 true는 게임에 전달할 새 누르기가 있다는 뜻이다. �
 캐릭터 OnNetworkSpawn → 방 Changed 구독
 DirectRoomConnection.OnSceneEvent → SetGameReady(true)
 RoomConnection.Changed → SharedCharacterNetworkController.OnRoomChanged
-RestartStage → InitializeOnlineGame → ResetPermissions
+RestartStage → InitializeOnlineGame → ResetForStageRestart
 SetPhase(Playing) → ApplyGameplayState → 각 SetGameplayEnabled(true)
 ```
 
@@ -234,12 +242,13 @@ SetPhase(Playing) → ApplyGameplayState → 각 SetGameplayEnabled(true)
 ### 두 번째: Space 한 번
 
 ```text
-현재 PC의 Update → FindLocalSlot → 로컬 권한 확인
+현재 PC의 Update → FindLocalSlot → 누르기 전송
 SendLocalInput → SubmitJumpInputRpc(호스트)
 실제 SenderClientId 확인 → SharedJumpInputGate.TryAccept
 JumpPermissionManager.TryUsePermission(slot)
-PlayerJump.TryJumpFromPermission → 성공 시 해당 권한 1개 소비
-NetworkTransform으로 위치 전달, NetworkVariable로 권한 전달
+PlayerJump.TryJumpFromPermission(slot) → 성공 시 기본 권한 사용 기록 또는 일회성 권한 소비
+Space 떼기 → 같은 RPC와 입력 검사 → PlayerJump.ReleaseJumpForPlayer(slot)
+NetworkTransform으로 위치 전달, NetworkList·NetworkVariable로 권한과 상태 전달
 ```
 
 마지막 위치·권한 전송은 SDK가 담당한다. 컨트롤러가 매번 직접 참가자 위치를 계산해 전송하는 메서드를 새로 만든 것은 아니다. 호스트 자신의 입력도 같은 RPC 검사 경로로 처리한다.
@@ -291,10 +300,12 @@ NetworkVariable.Value는 네트워크로 전달할 상태이고, Dictionary·Lis
 - OnlineJumpSetup.md를 새로 작성하고 RoomCodeGuide.md·RoomSetup.md의 로딩 판정·인원 조건·게임 씬 안내를 갱신했다.
 - 이 읽기 문서를 새로 작성했다. 임시 씬 준비·자동 검증 스크립트는 Assets에서 제거했고 Library의 검증 자료는 게임 빌드에 포함되지 않는다.
 
-일반 게임 로직인 온라인 컨트롤러와 입력 검사는 이후 Steam에서도 사용할 부분이다. JJJJ_DIRECT_TEST로 제외되는 직접 연결 구현과 구분한다. Q/W/E/R 입력·상세 로그는 UNITY_EDITOR 또는 DEVELOPMENT_BUILD 조건이며, Inspector 인원 변경 메뉴는 UNITY_EDITOR 조건이다.
+일반 게임 로직인 온라인 컨트롤러와 입력 검사는 이후 Steam에서도 사용할 부분이다. JJJJ_DIRECT_TEST로 제외되는 직접 연결 구현과 구분한다. Q/W/E/R 입력은 UNITY_EDITOR 또는 DEVELOPMENT_BUILD 조건이며, Inspector 인원 변경 메뉴는 UNITY_EDITOR 조건이다.
 
 ## 13. 검증 기록을 읽는 범위
 
-온라인 연동 구현 당시 실제 SDK를 참조한 C# 컴파일, Unity의 NGO RPC 생성, 166개 온라인 상태 대역 검사와 10개 로딩 준비 대역 검사를 확인했다. MPPM 2·3인으로 씬 전환, Input System Space 이벤트를 통한 실제 RPC와 권한 소비·착지 보충, 확인 요청 중단·회복, 3→2 재배분, 2→1 대기를 확인했다.
+2026-11-17 통합 후 실제 SDK를 참조한 에디터·개발·출시 조건 C# 컴파일과 Unity 에디터 로그의 최신 소스 재컴파일·NGO 코드 생성 성공을 확인했다. 새 규칙을 적용한 Library/NetworkingValidation/MergeChecks 대역 검증 81개가 통과했다. 실제 MPPM 여러 인스턴스·WAN·Steam은 이번 통합 후 재실행하지 않았다.
+
+이전 고정 점프 구현 당시에는 166개 온라인 상태 대역 검사와 10개 로딩 준비 대역 검사, MPPM 2·3인 확인을 수행했다. 그때의 전체 권한 4개 배분 수치와 고정 점프 결과는 현재 팀원 규칙의 검증 기록으로 사용하지 않는다.
 
 이후 저장된 Tick Rate 50·Position Lerp Smoothing 꺼짐에 대한 FPS·RTT·체감 지연 개선 수치를 확인한 기록은 아니다. 실제 WAN 패킷 손실, Steam 경로, 최종 출시 플레이어 빌드는 별도 검수 대상이다.

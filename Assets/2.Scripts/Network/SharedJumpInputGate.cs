@@ -23,7 +23,7 @@ namespace JumpJumpJumpJump.Networking
         // 통신 대기 전부터 눌려 있던 입력이 회복 후 이어지지 않게 정리합니다.
         public void ClearPressed() => pressedClients.Clear();
 
-        // 떼기는 기록만 정리하고, 현재 구간의 새로운 누르기만 게임플레이에 전달합니다.
+        // 새 누르기와 실제 눌렀던 참가자의 떼기를 검증해 해당 슬롯으로 전달합니다.
         public bool TryAccept(ulong sender, uint sequence, uint window, uint currentWindow,
             bool pressed, out int slot)
         {
@@ -34,8 +34,10 @@ namespace JumpJumpJumpJump.Networking
             sequences[sender] = sequence;
             if (!pressed)
             {
-                pressedClients.Remove(sender);
-                return false;
+                // 권한 구간이 바뀌어도 이전에 시작한 가변 점프의 떼기는 전달합니다.
+                if (!pressedClients.Remove(sender)) return false;
+                slot = senderSlot;
+                return true;
             }
             if (window != currentWindow || !pressedClients.Add(sender)) return false;
             slot = senderSlot;

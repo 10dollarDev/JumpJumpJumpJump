@@ -12,7 +12,7 @@ namespace JumpJumpJumpJump.Networking
         Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected
     }
 
-    // 기존 방 정보와 팀원의 이동·권한 기능을 연결하며 고정 점프의 입력만 호스트에 전달합니다.
+    // 기존 방 정보와 팀원의 이동·권한 기능을 연결하며 점프 누르기·떼기를 호스트에 전달합니다.
     [RequireComponent(typeof(NetworkObject), typeof(PlayerMove), typeof(JumpPermissionManager))]
     public sealed class SharedCharacterNetworkController : NetworkBehaviour
     {
@@ -94,8 +94,8 @@ namespace JumpJumpJumpJump.Networking
             if (Keyboard.current.spaceKey.wasPressedThisFrame)
             {
                 int slot = FindLocalSlot();
-                // 권한이 없을 때의 입력을 보관하거나 다음 보충 후 재사용하지 않습니다.
-                if (slot >= 0 && permissions.GetPermissionCount(slot) > 0)
+                // 기본·일회성 권한과 접지 판정은 호스트에서 검사하며 입력을 예약하지 않습니다.
+                if (slot >= 0)
                 {
                     localPressed = true;
                     SendLocalInput(true);
@@ -118,8 +118,10 @@ namespace JumpJumpJumpJump.Networking
         {
             if (!IsServer || phase.Value != SharedGamePhase.Playing || !connection || !connection.IsGameReady
                 || !AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)) return;
-            if (inputGate.TryAccept(rpcParams.Receive.SenderClientId, sequence, window,
-                inputWindow.Value, pressed, out int slot)) permissions.TryUsePermission(slot);
+            if (!inputGate.TryAccept(rpcParams.Receive.SenderClientId, sequence, window,
+                inputWindow.Value, pressed, out int slot)) return;
+            if (pressed) permissions.TryUsePermission(slot);
+            else jump.ReleaseJumpForPlayer(slot);
         }
 
         // 게임 입력이 잠긴 동안에도 참가자의 생존과 호스트 수신 상태를 확인합니다.
@@ -180,7 +182,6 @@ namespace JumpJumpJumpJump.Networking
                 if (!hostReachable.ContainsKey(clientId)) hostReachable[clientId] = true;
             }
             movement.ResetMovement();
-            jump.ResetJumpState();
             body.position = initialPosition;
             body.rotation = initialRotation.eulerAngles.z;
             networkTransform.Teleport(initialPosition, initialRotation, initialScale);
@@ -252,7 +253,7 @@ namespace JumpJumpJumpJump.Networking
         // 클라이언트도 호스트의 마지막 응답이 오래되면 자신의 입력을 즉시 잠급니다.
         private bool IsHostResponsive(double now) => IsServer || now - lastHostHeartbeat <= connectionWaitSeconds;
 
-        // 로컬 창 포커스를 잃으면 누른 키 상태만 해제하며 가변 점프는 구현하지 않습니다.
+        // 로컬 창 포커스를 잃으면 호스트에 떼기를 보내 가변 점프의 누르기 유지를 끝냅니다.
         private void OnApplicationFocus(bool focused)
         {
             if (focused || !localPressed) return;
