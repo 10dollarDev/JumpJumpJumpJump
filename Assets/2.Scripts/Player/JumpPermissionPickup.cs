@@ -1,4 +1,4 @@
-﻿using Unity.Netcode;
+using Unity.Netcode;
 using UnityEngine;
 
 [RequireComponent(typeof(NetworkObject))]
@@ -86,4 +86,3 @@ public class JumpPermissionPickup : NetworkBehaviour
         playerIndex = Mathf.Clamp(playerIndex, 0, 3);
     }
 }
-

@@ -29,11 +29,12 @@ namespace JumpJumpJumpJump.Networking
         public RoomState State { get; private set; } = RoomState.Idle;
         public string Status { get; private set; } = "Create a room or enter a host address to join.";
         public string ConnectionInfo { get; private set; } = string.Empty;
+        public bool IsGameReady { get; private set; }
         public bool IsBusy => State == RoomState.Connecting || State == RoomState.Leaving
             || State == RoomState.LoadingGame;
         public bool IsInRoom => State == RoomState.Hosting || State == RoomState.Joined
             || State == RoomState.LoadingGame || State == RoomState.Playing;
-        public virtual bool CanStartGame => State == RoomState.Hosting;
+        public virtual bool CanStartGame => State == RoomState.Hosting && players.Length >= 2;
         private RoomPlayer[] players = Array.Empty<RoomPlayer>();
         public IReadOnlyList<RoomPlayer> Players => players;
         public bool CanCopyConnectionInfo => IsInRoom && !IsBusy && !string.IsNullOrWhiteSpace(ConnectionInfo);
@@ -49,6 +50,14 @@ namespace JumpJumpJumpJump.Networking
         // 입장 승인 대기처럼 상태 값이 같아도 버튼 권한이 달라지면 UI를 갱신합니다.
         protected void NotifyChanged() => Changed?.Invoke();
 
+        // 씬 로딩 결과와 실제 게임 시작 가능 여부를 별도로 전달합니다.
+        protected void SetGameReady(bool ready)
+        {
+            if (IsGameReady == ready) return;
+            IsGameReady = ready;
+            NotifyChanged();
+        }
+
         protected void SetPlayers(RoomPlayer[] value)
         {
             players = value ?? Array.Empty<RoomPlayer>();
@@ -61,6 +70,7 @@ namespace JumpJumpJumpJump.Networking
             State = state;
             Status = status;
             ConnectionInfo = connectionInfo;
+            if (state != RoomState.Playing) IsGameReady = false;
             if (state == RoomState.Idle || state == RoomState.Failed)
                 players = Array.Empty<RoomPlayer>();
             NotifyChanged();
