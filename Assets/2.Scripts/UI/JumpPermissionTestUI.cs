@@ -83,11 +83,11 @@ public class JumpPermissionTestUI : MonoBehaviour
     private void DrawOneTimeRow(float x, float y, float rowHeight, float scaledIconSize)
     {
         int iconIndex = 0;
-        bool usable = permissionManager.HasPerformedFirstJump &&
-                      !permissionManager.IsInitialJumpLocked;
-
         for (int playerIndex = 0; playerIndex < permissionManager.PlayerCount; playerIndex++)
         {
+            // 기본 권한을 먼저 사용하므로 그 권한이 없는 참가자의 일회성 권한만 활성 표시합니다.
+            bool usable = !permissionManager.IsInitialJumpLocked &&
+                          permissionManager.GetBasicActiveCount(playerIndex) == 0;
             int count = permissionManager.GetOneTimeCount(playerIndex);
             for (int i = 0; i < count; i++)
             {
@@ -106,8 +106,8 @@ public class JumpPermissionTestUI : MonoBehaviour
             if (playerIndex < 0 || playerIndex >= permissionManager.PlayerCount)
                 continue;
 
-            bool usable = !permissionManager.HasPerformedFirstJump &&
-                          !permissionManager.IsBasicPermissionReserved(slotIndex) &&
+            // 공중에서도 남아 있는 기본 권한을 사용할 수 있도록 사용 여부로 표시합니다.
+            bool usable = !permissionManager.IsBasicPermissionReserved(slotIndex) &&
                           !permissionManager.IsInitialJumpLocked;
             DrawPermissionIcon(x, y, rowHeight, scaledIconSize, slotIndex,
                 playerIndex, usable);

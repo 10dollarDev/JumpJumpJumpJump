@@ -101,7 +101,7 @@ public class PlayerJump : NetworkBehaviour
         StopJumpHold(true);
     }
 
-    // 상승 중에는 접지로 보지 않고 자기 몸을 제외한 아래쪽 지면을 검사합니다.
+    // 상승 중에는 접지로 보지 않고 자기 몸과 Trigger를 제외한 아래쪽 지면을 검사합니다.
     public bool IsGrounded()
     {
         if (bodyCollider == null || body.linearVelocity.y > 0.01f)
@@ -111,7 +111,8 @@ public class PlayerJump : NetworkBehaviour
         RaycastHit2D[] hits = Physics2D.RaycastAll(origin, Vector2.down, groundCheckDistance, groundLayers);
         foreach (RaycastHit2D hit in hits)
         {
-            if (hit.collider != null && hit.collider.attachedRigidbody != body)
+            // 복원된 점프 아이템을 바닥으로 오인해 기본 권한이 보충되지 않게 합니다.
+            if (hit.collider != null && !hit.collider.isTrigger && hit.collider.attachedRigidbody != body)
                 return true;
         }
 

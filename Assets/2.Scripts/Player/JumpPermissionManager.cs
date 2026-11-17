@@ -35,7 +35,7 @@ public struct BasicJumpPermission : INetworkSerializable, IEquatable<BasicJumpPe
     public override int GetHashCode() => (PlayerIndex * 397) ^ IsReserved.GetHashCode();
 }
 
-// 아이템에서 얻은 공중 점프 권한과 원래 아이템의 식별자를 동기화합니다.
+// 아이템에서 얻은 추가 점프 권한과 원래 아이템의 식별자를 동기화합니다.
 public struct OneTimeJumpPermission : INetworkSerializable, IEquatable<OneTimeJumpPermission>
 {
     public int PlayerIndex;
@@ -75,6 +75,9 @@ public class JumpPermissionManager : NetworkBehaviour
     [SerializeField, Range(2, 4)]
     private int playerCount = 2;
 
+    [SerializeField, Range(1, 4), Tooltip("참가자 전체가 나눠 사용할 기본 점프 권한의 총개수")]
+    private int stageJumpCount = 4;
+
     [SerializeField]
     private PlayerJump playerJump;
 
@@ -91,12 +94,14 @@ public class JumpPermissionManager : NetworkBehaviour
         new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
     private readonly NetworkVariable<int> synchronizedPlayerCount = new(2);
+    private readonly NetworkVariable<int> nextRefillPlayer = new(0);
     private bool onlineManaged;
     private bool gameplayEnabled = true;
     private int lastJumpFrame = -1;
 
     public int PlayerCount => IsSpawned ? synchronizedPlayerCount.Value : playerCount;
-    public int StageJumpCount => PlayerCount;
+    public int StageJumpCount => IsSpawned ? basicPermissions.Count : stageJumpCount;
+    public int NextRefillPlayerIndex => nextRefillPlayer.Value;
     public bool HasPerformedFirstJump => hasPerformedFirstJump.Value;
     public bool IsInitialJumpLocked => initialJumpLocked.Value;
     public int OneTimePermissionCount => oneTimePermissions.Count;
@@ -175,7 +180,7 @@ public class JumpPermissionManager : NetworkBehaviour
     }
 #endif
 
-    // 호스트가 첫 점프에는 기본 권한을, 이후 공중 점프에는 일회성 권한을 사용합니다.
+    // 호스트가 남은 기본 권한을 먼저 사용하고, 없으면 지상·공중 모두 일회성 권한을 사용합니다.
     public bool TryUsePermission(int playerIndex)
     {
         if (!gameplayEnabled || !IsSpawned || !IsServer || playerJump == null ||
@@ -190,17 +195,12 @@ public class JumpPermissionManager : NetworkBehaviour
         if (isFirstJumpThisLanding && !playerJump.CanStartInitialJump())
             return false;
 
-        int basicSlotIndex = -1;
+        // 착지 전이라도 해당 참가자의 미사용 기본 권한이 있으면 연속 점프에 사용합니다.
+        int basicSlotIndex = FindActiveBasicPermission(playerIndex);
         int oneTimeIndex = -1;
-        if (isFirstJumpThisLanding)
+        if (basicSlotIndex < 0)
         {
-            basicSlotIndex = FindActiveBasicPermission(playerIndex);
-            if (basicSlotIndex < 0)
-                return false;
-        }
-        else
-        {
-            // 첫 점프 이후의 공중 점프는 획득한 일회성 권한으로만 실행합니다.
+            // 기본 권한이 없으면 첫 점프도 일회성 권한으로 시작할 수 있습니다.
             oneTimeIndex = FindOneTimePermission(playerIndex);
             if (oneTimeIndex < 0)
                 return false;
@@ -251,19 +251,27 @@ public class JumpPermissionManager : NetworkBehaviour
         return true;
     }
 
-    // 착지하면 기본 권한의 사용 상태를 해제하고 입장 순서로 정리한 뒤 알립니다.
+    // 착지하면 남은 기본 권한은 보존하고 사용한 수만 순환 보충한 뒤 알립니다.
     public void OnPlayerLanded()
     {
         if (!gameplayEnabled || !IsServer)
             return;
 
+        int personalCap = Mathf.CeilToInt((float)basicPermissions.Count / playerCount);
         for (int i = 0; i < basicPermissions.Count; i++)
         {
             BasicJumpPermission permission = basicPermissions[i];
-            if (permission.IsReserved)
+            if (!permission.IsReserved) continue;
+
+            // 다음 참가자부터 검사하되 개인 상한에 도달한 참가자는 건너뜁니다.
+            for (int checkedPlayers = 0; checkedPlayers < playerCount; checkedPlayers++)
             {
-                permission.IsReserved = false;
-                basicPermissions[i] = permission;
+                int candidate = nextRefillPlayer.Value;
+                nextRefillPlayer.Value = (candidate + 1) % playerCount;
+                if (GetBasicActiveCount(candidate) >= personalCap) continue;
+
+                basicPermissions[i] = new BasicJumpPermission(candidate, false);
+                break;
             }
         }
 
@@ -356,7 +364,7 @@ public class JumpPermissionManager : NetworkBehaviour
         return count;
     }
 
-    // 현재 진행 상태와 팀원의 첫 점프·공중 점프 규칙으로 사용 가능 여부를 검사합니다.
+    // 진행·첫 점프의 지면 조건과 남은 기본·일회성 권한으로 사용 가능 여부를 검사합니다.
     public bool CanPlayerJumpNow(int playerIndex)
     {
         if (!gameplayEnabled || playerIndex < 0 || playerIndex >= PlayerCount || initialJumpLocked.Value)
@@ -365,9 +373,9 @@ public class JumpPermissionManager : NetworkBehaviour
         if (!hasPerformedFirstJump.Value)
             return playerJump != null &&
                    playerJump.CanStartInitialJump() &&
-                   GetBasicActiveCount(playerIndex) > 0;
+                   (GetBasicActiveCount(playerIndex) > 0 || GetOneTimeCount(playerIndex) > 0);
 
-        return GetOneTimeCount(playerIndex) > 0;
+        return GetBasicActiveCount(playerIndex) > 0 || GetOneTimeCount(playerIndex) > 0;
     }
 
 #if UNITY_EDITOR
@@ -398,7 +406,7 @@ public class JumpPermissionManager : NetworkBehaviour
     }
 #endif
 
-    // 남은 아이템을 복원하고 참가자당 기본 권한 하나와 점프 상태를 초기화합니다.
+    // 남은 아이템을 복원하고 설정한 총 기본 권한을 참가자에게 순환 배분합니다.
     public void ResetForStageRestart()
     {
         if (!IsSpawned || !IsServer)
@@ -408,9 +416,12 @@ public class JumpPermissionManager : NetworkBehaviour
         oneTimePermissions.Clear();
         basicPermissions.Clear();
 
-        for (int i = 0; i < playerCount; i++)
+        nextRefillPlayer.Value = 0;
+        for (int i = 0; i < stageJumpCount; i++)
         {
-            basicPermissions.Add(new BasicJumpPermission(i, false));
+            int recipient = i % playerCount;
+            basicPermissions.Add(new BasicJumpPermission(recipient, false));
+            nextRefillPlayer.Value = (recipient + 1) % playerCount;
         }
 
         hasPerformedFirstJump.Value = false;
@@ -466,9 +477,10 @@ public class JumpPermissionManager : NetworkBehaviour
             pickup.RestoreOnServer();
     }
 
-    // Inspector의 참가 인원을 지원 범위 안으로 제한합니다.
+    // Inspector의 참가 인원과 기본 점프 총량을 기존 지원 범위 안으로 제한합니다.
     private void OnValidate()
     {
         playerCount = Mathf.Clamp(playerCount, 2, 4);
+        stageJumpCount = Mathf.Clamp(stageJumpCount, 1, 4);
     }
 }

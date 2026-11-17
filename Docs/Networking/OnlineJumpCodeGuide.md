@@ -1,6 +1,6 @@
 # 공유 캐릭터 온라인 연동 코드 읽기
 
-기준: 2026-11-17 develop 충돌 통합 후. 팀원의 가변 점프·코요테 타임·기본/일회성 권한 규칙에 기존 온라인 조작 연동을 결합한 현재 코드를 설명한다. 이전 고정 점프·전체 권한 4개 순환 배분을 기준으로 읽지 않는다.
+기준: 2026-11-17 develop 통합·공중 연속 점프·기본 권한 총량 배분 복원 후. 팀원의 가변 점프·코요테 타임·기본/일회성 권한 목록에 기존 온라인 연동과 총량 배분을 결합했다. 미사용 기본 권한은 공중에서도 사용하며 기본 권한을 우선 소비한다. Stage Jump Count는 기본값 4인 스테이지 전체 기본 권한 수다.
 
 ## 1. 이번 변경의 범위
 
@@ -16,7 +16,7 @@
 
 NetworkBehaviour 상속, IsServer 검사, NetworkTransform·NetworkRigidbody2D 사용과 팀원 최신 코드의 기본/일회성 NetworkList는 팀원이 작성한 기능이다. 온라인 연동에서는 방의 실제 참가 인원과 안전한 입력 전달·진행 상태를 연결한다.
 
-자동 이동과 벽 반사, 팀원의 가변 점프·코요테 타임·낙하 중력 계산, 참가자당 기본 권한 하나, 첫 점프 후 아이템으로만 공중 점프하는 규칙과 한 프레임 한 번의 점프 성공 조건을 유지했다.
+자동 이동과 벽 반사, 팀원의 가변 점프·코요테 타임·낙하 중력 계산과 한 프레임 한 번의 점프 성공 조건을 유지했다. 사용자 요청으로 공중에서도 미사용 기본 권한을 허용하고, 이전처럼 설정한 총량을 인원에게 순환 배분하도록 복원했다. 총량4일 때 2명은 2/2, 3명은 2/1/1, 4명은 1/1/1/1이다. 기본 권한이 없으면 지상 첫 점프와 공중 추가 점프 모두 일회성 권한을 사용한다. 팀원 테스트 UI도 기본 권한은 미사용이면 활성, 일회성 권한은 기본 권한을 모두 쓴 뒤 지면 잠금이 없으면 활성으로 표시한다.
 
 팀원이 수정한 단독 테스트 UI·원본 테스트 씬과 새 JumpPermissionPickup도 받아들였다. 온라인 씬에 테스트 OnGUI를 추가하지 않았다. RoomMenuController와 DirectTestBuildGuard는 변경하지 않았고 새 패키지를 설치하지 않았다.
 
@@ -42,6 +42,8 @@ SharedGamePhase는 Loading, Playing, WaitingForConnection, WaitingForPlayers, Lo
 | 슬롯 0/1/2/3 | 현재 참가자 목록 순서에 대응하는 A/B/C/D |
 | roster | 호스트가 이번 시작·재시작에 적용한 참가자 ID 순서의 보관본 |
 | synchronizedPlayerCount | 게임 권한 배분에 적용한 인원. NetworkVariable |
+| stageJumpCount | Inspector의 Stage Jump Count. 전체 참가자가 나눌 기본 권한 총량, 1~4·기본값4 |
+| nextRefillPlayer | 다음 착지 보충을 시작할 슬롯. NetworkVariable |
 | basicPermissions | 참가자별 기본 권한의 소유자와 사용 여부를 담는 NetworkList |
 | oneTimePermissions | 아이템으로 획득한 권한의 소유자·원본 아이템 ID를 담는 NetworkList |
 | hasPerformedFirstJump / initialJumpLocked | 첫 점프 여부와 지면 조건 잠금을 동기화하는 NetworkVariable |
@@ -104,13 +106,14 @@ PermissionsGranted 자체가 네트워크로 전송되는 이벤트는 아니다
 | 메서드·속성 | 변경 내용 |
 | --- | --- |
 | PlayerCount | 네트워크 스폰 후 동기화된 인원 반환. 스폰 전에는 Inspector 값 반환 |
-| StageJumpCount | 동기화된 참가 인원과 같은 기본 권한 수 반환 |
+| StageJumpCount | 스폰 후 기본 권한 목록의 수 반환. 사용한 권한도 포함되며 초기화 전에는 0일 수 있음 |
+| NextRefillPlayerIndex | 다음 보충을 시작할 동기화된 참가자 슬롯 반환 |
 | OnNetworkSpawn() | 단독 테스트만 즉시 배분. 온라인은 전체 로딩 완료 후 InitializeOnlineGame 호출을 기다림 |
 | Update() | 온라인에서는 Q/W/E/R 차단. 에디터·Development Build에서만 컴파일 |
-| TryUsePermission() | 진행 잠금 확인 후 첫 점프는 기본 권한, 공중 점프는 일회성 권한 사용. 성공한 참가자를 가변 점프 소유자로 전달 |
+| TryUsePermission() | 진행 잠금과 첫 점프의 지면 조건 확인 후 기본 권한을 우선 사용. 없으면 지상 첫 점프·공중 추가 점프 모두 일회성 권한 사용. 성공한 참가자를 가변 점프 소유자로 전달 |
 | TryGrantOneTimePermission() | 진행 잠금·중복 아이템 검사 후 일회성 권한 추가, PermissionsGranted 알림 |
-| OnPlayerLanded() | 진행 잠금 확인 후 기본 권한의 사용 상태 해제·입장 순 정렬, 첫 점프 상태 초기화, PermissionsGranted 알림 |
-| ResetForStageRestart() | 남은 일회성 아이템 복원·두 권한 목록 초기화·참가자별 기본 권한 하나 배분·점프 상태 초기화 후 알림 |
+| OnPlayerLanded() | 미사용 권한을 보존하고 사용한 수만 다음 슬롯부터 순환 보충. 개인 상한은 총량/인원의 올림. 입장 순 정렬·첫 점프 상태 초기화·알림 |
+| ResetForStageRestart() | 남은 아이템 복원·두 권한 목록 초기화·설정 총량을 A부터 순환 배분·다음 보충 순서와 점프 상태 초기화 후 알림 |
 | FixedUpdate() | 호스트가 플레이 중 첫 점프의 지면·코요테 타임 조건을 검사하여 잠금 동기화 |
 | GetBasicPermissionOwner / IsBasicPermissionReserved | 기본 권한 표시 슬롯의 소유자·사용 상태 조회 |
 | GetBasicOwnedCount / GetBasicActiveCount / GetBasicReservedCount | 참가자별 기본 권한 전체·미사용·사용 수 조회 |
@@ -120,7 +123,7 @@ PermissionsGranted 자체가 네트워크로 전송되는 이벤트는 아니다
 | ConfigurePlayerCount() | 온라인에서는 수동 변경 차단. 단독 호스트 인원 변경 시 동기화 값도 갱신 |
 | SetTwoPlayers / SetThreePlayers / SetFourPlayers | 기존 테스트 메뉴. 관련 구현을 에디터에서만 컴파일 |
 
-기본 권한에는 소유자와 IsReserved, 일회성 권한에는 소유자와 PickupNetworkObjectId가 있다. 두 구조체는 INetworkSerializable과 값 비교를 구현한다. ResetForStageRestart → TryUsePermission → OnPlayerLanded를 따라 읽고, 아이템은 JumpPermissionPickup.OnTriggerEnter2D → TryGrantOneTimePermission → RestorePickup을 이어 읽는다. 이전 GetPermissionCount·NextRefillPlayerIndex·ResetPermissions는 제거된 규칙의 API다.
+기본 권한에는 소유자와 IsReserved, 일회성 권한에는 소유자와 PickupNetworkObjectId가 있다. 두 구조체는 INetworkSerializable과 값 비교를 구현한다. ResetForStageRestart → TryUsePermission → OnPlayerLanded를 따라 읽고, 아이템은 JumpPermissionPickup.OnTriggerEnter2D → TryGrantOneTimePermission → RestorePickup을 이어 읽는다. 기본 점프 총량 설정은 이전과 같은 stageJumpCount이며, 02_Game의 PlayerMoveTestPlayer → JumpPermissionManager → Stage Jump Count에서 재생 전에 변경한다. NextRefillPlayerIndex도 복원했다. 이전 GetPermissionCount와 ResetPermissions의 역할은 현재 목록 조회와 ResetForStageRestart가 맡는다.
 
 ## 6. PlayerMove.cs
 
@@ -149,7 +152,7 @@ PermissionsGranted 자체가 네트워크로 전송되는 이벤트는 아니다
 | FixedUpdate() | 통합 함수 | 대기 중에는 팀원의 접지·가변 점프·중력 갱신 중지 |
 | TryJumpFromPermission(playerIndex) | 통합 함수 | 진행 잠금 확인 후 팀원의 점프 속도 적용·누르기 소유자 기록 |
 | ReleaseJumpForPlayer(playerIndex) | 팀원 함수 유지 | 현재 소유자의 떼기만 허용하고 상승 종료 |
-| CanStartInitialJump / IsGrounded | 팀원 함수 유지 | 지면·코요테 타임 검사와 상승 중 접지 제외 |
+| CanStartInitialJump / IsGrounded | 통합 함수 | 지면·코요테 타임 검사. 상승 중 접지와 자기 몸·Trigger를 제외하여 아이템을 지면으로 오인하지 않음 |
 | UpdateGroundState / UpdateJumpHold / StopJumpHold / UpdateGravity | 팀원 함수 유지 | 접지 전환·유지 가속·누르기 종료·낙하 중력 처리 |
 
 일시 정지는 위치·속도·착지 주기·남은 권한을 유지하되 누르기 유지 상태는 해제한다. 재시작에서는 권한 관리자의 ResetForStageRestart가 점프의 같은 이름 함수를 호출한다. 온라인 컨트롤러에 별도 ResetJumpState 호출은 남겨두지 않는다.
@@ -219,7 +222,7 @@ TryAccept의 true는 게임에 전달할 누르기 또는 떼기가 있다는 �
 5. 현재 참가자의 통신 확인 기록을 준비한다.
 6. ResetMovement로 이동 방향과 속도를 초기화한다.
 7. Rigidbody2D 위치·회전을 복원하고 NetworkTransform.Teleport로 초기 Transform을 적용한다.
-8. InitializeOnlineGame → ResetForStageRestart로 현재 인원에게 기본 권한 하나씩 배분하고 일회성 권한·아이템·점프 상태를 초기화한다.
+8. InitializeOnlineGame → ResetForStageRestart로 설정한 기본 권한 총량을 현재 인원에게 배분하고 일회성 권한·아이템·점프 상태를 초기화한다.
 9. 통신 상태에 따라 Playing 또는 WaitingForConnection을 적용한다.
 
 이 함수는 처음 시작할 때도 사용한다. 현재 정적인 테스트 맵에서는 캐릭터를 초기화하며 씬을 다시 로딩하지 않는다. 이후 타이머·체크포인트·움직이는 장애물을 추가하면 그 초기화도 재시작 흐름에 연결해야 한다.
@@ -304,7 +307,7 @@ NetworkVariable.Value는 네트워크로 전달할 상태이고, Dictionary·Lis
 
 ## 13. 검증 기록을 읽는 범위
 
-2026-11-17 통합 후 실제 SDK를 참조한 에디터·개발·출시 조건 C# 컴파일과 Unity 에디터 로그의 최신 소스 재컴파일·NGO 코드 생성 성공을 확인했다. 새 규칙을 적용한 Library/NetworkingValidation/MergeChecks 대역 검증 81개가 통과했다. 실제 MPPM 여러 인스턴스·WAN·Steam은 이번 통합 후 재실행하지 않았다.
+2026-11-17 통합 시 실제 SDK를 참조한 C# 컴파일과 Unity 에디터 로그의 소스 재컴파일·NGO 코드 생성 성공을 확인했다. 이후 총량 배분 복원·아이템 Trigger 지면 오인 수정·일회성 권한의 지상 시작 허용 후 Library/NetworkingValidation/MergeChecks 대역 검증 352개와 에디터·개발·출시 조건 C# 컴파일을 확인했다. 별도 최소 프로젝트에서 실제 PlayerJump 소스와 Unity Physics2D 질의를 사용하는 물리 검사 5개도 통과했다. 이 물리 검사에서 네트워크 생명주기는 대역으로 처리했다. 실제 MPPM 여러 인스턴스·WAN·Steam은 다시 확인하지 않았다. Unity 재생을 종료하고 최신 스크립트 컴파일 후 테스트한다.
 
 이전 고정 점프 구현 당시에는 166개 온라인 상태 대역 검사와 10개 로딩 준비 대역 검사, MPPM 2·3인 확인을 수행했다. 그때의 전체 권한 4개 배분 수치와 고정 점프 결과는 현재 팀원 규칙의 검증 기록으로 사용하지 않는다.
 
