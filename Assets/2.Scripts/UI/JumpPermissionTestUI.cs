@@ -3,8 +3,6 @@ using UnityEngine;
 [RequireComponent(typeof(JumpPermissionManager))]
 public class JumpPermissionTestUI : MonoBehaviour
 {
-    private static readonly string[] PlayerNames = { "Player A", "Player B", "Player C", "Player D" };
-    private static readonly string[] PlayerKeys = { "Q", "W", "E", "R" };
     private static readonly Color[] PlayerColors =
     {
         new Color(1f, 0.28f, 0.28f),
@@ -13,78 +11,148 @@ public class JumpPermissionTestUI : MonoBehaviour
         new Color(0.28f, 0.86f, 0.48f)
     };
 
+    // The icon combines a fixed entry-order color and shape for each player.
+    private static readonly string[] PlayerShapes =
+        { "\u25CF", "\u25A0", "\u25B2", "\u25C6" };
+
+    [SerializeField, Min(0f)]
+    private float heightAbovePlayer = 1.25f;
+
+    [SerializeField, Min(16f)]
+    private float iconSize = 24f;
+
+    [SerializeField, Min(0f)]
+    private float iconSpacing = 3f;
+
     private JumpPermissionManager permissionManager;
-    private GUIStyle headerStyle;
-    private GUIStyle rowStyle;
-    private GUIStyle footerStyle;
+    private PlayerJump playerJump;
+    private GUIStyle iconStyle;
+    private GUIStyle backgroundStyle;
+    private Camera targetCamera;
 
     private void Awake()
     {
         permissionManager = GetComponent<JumpPermissionManager>();
+        playerJump = GetComponent<PlayerJump>();
     }
 
     private void OnGUI()
     {
-        if (!Application.isPlaying || permissionManager == null || !permissionManager.IsSpawned)
+        if (!Application.isPlaying || permissionManager == null || playerJump == null ||
+            !permissionManager.IsSpawned)
+        {
+            return;
+        }
+
+        if (targetCamera == null)
+            targetCamera = Camera.main;
+
+        if (targetCamera == null)
+            return;
+
+        Vector3 worldPosition = playerJump.transform.position + Vector3.up * heightAbovePlayer;
+        Vector3 screenPosition = targetCamera.WorldToScreenPoint(worldPosition);
+        if (screenPosition.z <= 0f)
             return;
 
         EnsureStyles();
 
-        float scale = Mathf.Clamp(Screen.width / 1280f, 0.75f, 1.25f);
-        float width = 330f * scale;
-        float rowHeight = 34f * scale;
-        float height = (96f + permissionManager.PlayerCount * 34f) * scale;
-        Rect panel = new Rect(16f * scale, 16f * scale, width, height);
+        float scale = Mathf.Clamp(Screen.width / 1000f, 0.75f, 1.5f);
+        float scaledIconSize = iconSize * scale;
+        iconStyle.fontSize = Mathf.RoundToInt(scaledIconSize * 0.82f);
+        float scaledSpacing = iconSpacing * scale;
+        int oneTimeCount = permissionManager.OneTimePermissionCount;
+        int basicCount = permissionManager.StageJumpCount;
+        float rowHeight = scaledIconSize + scaledSpacing;
+        float width = Mathf.Max(oneTimeCount, basicCount) * rowHeight - scaledSpacing;
+        float height = oneTimeCount > 0 ? rowHeight * 2f : rowHeight;
+        float x = screenPosition.x - width * 0.5f;
+        float y = Screen.height - screenPosition.y - height;
 
-        GUI.Box(panel, GUIContent.none);
-        GUI.Label(new Rect(panel.x + 14f * scale, panel.y + 9f * scale, width - 28f * scale, 26f * scale),
-            "현재 점프 가능한 플레이어", headerStyle);
+        GUI.depth = 0;
+        GUI.Box(new Rect(x - 5f * scale, y - 3f * scale,
+            width + 10f * scale, height + 6f * scale), GUIContent.none, backgroundStyle);
 
-        float rowY = panel.y + 42f * scale;
-        for (int i = 0; i < permissionManager.PlayerCount; i++)
+        if (oneTimeCount > 0)
+            DrawOneTimeRow(x, y, rowHeight, scaledIconSize);
+
+        DrawBasicRow(x, y + (oneTimeCount > 0 ? rowHeight : 0f),
+            rowHeight, scaledIconSize);
+    }
+
+    private void DrawOneTimeRow(float x, float y, float rowHeight, float scaledIconSize)
+    {
+        int iconIndex = 0;
+        bool usable = permissionManager.HasPerformedFirstJump &&
+                      !permissionManager.IsInitialJumpLocked;
+
+        for (int playerIndex = 0; playerIndex < permissionManager.PlayerCount; playerIndex++)
         {
-            int permissions = permissionManager.GetPermissionCount(i);
-            string status = permissions > 0
-                ? $"점프 가능  ·  권한 {permissions}개"
-                : "권한 없음";
-
-            GUI.color = PlayerColors[i];
-            GUI.Label(new Rect(panel.x + 15f * scale, rowY, width - 30f * scale, rowHeight),
-                $"●  {PlayerNames[i]}  [{PlayerKeys[i]}]   {status}", rowStyle);
-            rowY += rowHeight;
+            int count = permissionManager.GetOneTimeCount(playerIndex);
+            for (int i = 0; i < count; i++)
+            {
+                DrawPermissionIcon(x, y, rowHeight, scaledIconSize, iconIndex,
+                    playerIndex, usable);
+                iconIndex++;
+            }
         }
+    }
 
+    private void DrawBasicRow(float x, float y, float rowHeight, float scaledIconSize)
+    {
+        for (int slotIndex = 0; slotIndex < permissionManager.StageJumpCount; slotIndex++)
+        {
+            int playerIndex = permissionManager.GetBasicPermissionOwner(slotIndex);
+            if (playerIndex < 0 || playerIndex >= permissionManager.PlayerCount)
+                continue;
+
+            bool usable = !permissionManager.HasPerformedFirstJump &&
+                          !permissionManager.IsBasicPermissionReserved(slotIndex) &&
+                          !permissionManager.IsInitialJumpLocked;
+            DrawPermissionIcon(x, y, rowHeight, scaledIconSize, slotIndex,
+                playerIndex, usable);
+        }
+    }
+
+    private void DrawPermissionIcon(float x, float y, float rowHeight, float scaledIconSize,
+        int iconIndex, int playerIndex, bool usable)
+    {
+        Color playerColor = PlayerColors[playerIndex];
+        if (!usable)
+            playerColor.a = 0.28f;
+
+        GUI.color = playerColor;
+        GUI.Label(new Rect(x + iconIndex * rowHeight, y, scaledIconSize, scaledIconSize),
+            PlayerShapes[playerIndex], iconStyle);
         GUI.color = Color.white;
-        string refillTarget = PlayerNames[Mathf.Clamp(permissionManager.NextRefillPlayerIndex, 0, 3)];
-        GUI.Label(new Rect(panel.x + 14f * scale, rowY + 2f * scale, width - 28f * scale, 24f * scale),
-            $"점프 순서 자유  ·  다음 착지 보충: {refillTarget}", footerStyle);
     }
 
     private void EnsureStyles()
     {
-        if (headerStyle != null)
-            return;
-
-        headerStyle = new GUIStyle(GUI.skin.label)
+        if (iconStyle == null)
         {
-            fontSize = 16,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleLeft,
-            normal = { textColor = Color.white }
-        };
+            iconStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = Mathf.RoundToInt(iconSize),
+                fontStyle = FontStyle.Bold
+            };
+        }
 
-        rowStyle = new GUIStyle(GUI.skin.label)
+        if (backgroundStyle == null)
         {
-            fontSize = 14,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleLeft
-        };
+            backgroundStyle = new GUIStyle(GUI.skin.box)
+            {
+                normal = { background = MakeBackgroundTexture() }
+            };
+        }
+    }
 
-        footerStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 11,
-            alignment = TextAnchor.MiddleLeft,
-            normal = { textColor = new Color(0.78f, 0.82f, 0.88f) }
-        };
+    private static Texture2D MakeBackgroundTexture()
+    {
+        Texture2D texture = new Texture2D(1, 1);
+        texture.SetPixel(0, 0, new Color(0.04f, 0.05f, 0.08f, 0.72f));
+        texture.Apply();
+        return texture;
     }
 }
