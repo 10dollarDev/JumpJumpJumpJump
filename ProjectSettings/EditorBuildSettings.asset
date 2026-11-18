@@ -29,6 +29,45 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Tests/Stage01_01/Stage01_01_PlayTest.unity
     guid: d27a674def572dd47b10045ae3bc5c81
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Stage01_01_Online.unity
+    guid: 73685b9125b48c849b5d26102db83e05
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_02_Room.unity
+    guid: aece2702c2c793f4b9ef2fc58d13c329
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_02_Online.unity
+    guid: 69e6b45c89d71724781fab150e9a17c1
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_03_Room.unity
+    guid: 9ed113dd775526948bd68bed5e1da3e3
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_03_Online.unity
+    guid: 38950df26465b354b87a2d18c6f1edab
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_04_Room.unity
+    guid: de82e7b04da3fd542a56d3751fa65087
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_04_Online.unity
+    guid: 9d2e1fdb2fd515b4b91662e99988bebf
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_05_Room.unity
+    guid: 3cdf134eb6f7b5d4d855401abe9ab66b
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_05_Online.unity
+    guid: 7bfb349b01dae1e4183b9d7215e1557a
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_06_Room.unity
+    guid: d7c7b94894811114eaf4e153a6d9b26e
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_06_Online.unity
+    guid: 16c1d3a203e59084894886607527c08f
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_02_PacingCompare_Room.unity
+    guid: 3d01e53d249249da9aa6afdbbb38e50f
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/Stage01_02_PacingCompare_Online.unity
+    guid: a90fc413ce034a55a0ad953edc7cab36
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

@@ -9,7 +9,8 @@ namespace JumpJumpJumpJump.Networking
 {
     public enum SharedGamePhase : byte
     {
-        Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected
+        Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected,
+        Retrying, Cleared
     }
 
     // 기존 방 정보와 팀원의 이동·권한 기능을 연결하며 점프 누르기·떼기를 호스트에 전달합니다.
@@ -20,6 +21,8 @@ namespace JumpJumpJumpJump.Networking
         private float connectionWaitSeconds = 3f;
         [SerializeField, Tooltip("직접 만든 게임 상태 TMP Text를 선택적으로 연결")]
         private TMP_Text statusText;
+        [SerializeField, Min(0f), Tooltip("실패를 표시한 뒤 시작 위치로 복귀하기까지 기다릴 초")]
+        private float retryDelaySeconds = 0.65f;
 
         private readonly NetworkVariable<SharedGamePhase> phase = new NetworkVariable<SharedGamePhase>(SharedGamePhase.Loading);
         private readonly NetworkVariable<uint> inputWindow = new NetworkVariable<uint>(0);
@@ -42,6 +45,7 @@ namespace JumpJumpJumpJump.Networking
         private bool started;
         private bool gameplayEnabled;
         private bool localPressed;
+        private double retryAt;
 
         public SharedGamePhase Phase => phase.Value;
         public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
@@ -84,9 +88,13 @@ namespace JumpJumpJumpJump.Networking
                 nextHeartbeat = now + 0.5;
                 ReportHeartbeatRpc(IsHostResponsive(now));
             }
-            if (IsServer && started && connection && connection.IsGameReady && roster.Count >= 2
-                && phase.Value != SharedGamePhase.Disconnected)
-                SetPhase(AllPlayersResponsive(now) ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
+            if (IsServer && started && connection && connection.IsGameReady)
+            {
+                if (phase.Value == SharedGamePhase.Retrying && now >= retryAt)
+                    RestartStage();
+                else if (phase.Value == SharedGamePhase.Playing || phase.Value == SharedGamePhase.WaitingForConnection)
+                    SetPhase(AllPlayersResponsive(now) ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
+            }
 
             ApplyGameplayState();
             if (statusText) statusText.text = Status;
@@ -111,6 +119,25 @@ namespace JumpJumpJumpJump.Networking
         // 각 PC의 누르기·떼기와 순번을 같은 호스트 처리 경로로 보냅니다.
         private void SendLocalInput(bool pressed)
             => SubmitJumpInputRpc(++localSequence, inputWindow.Value, pressed);
+
+        // 낙사와 가시가 같은 호스트 재시도 경로를 사용합니다.
+        public bool TryFailStage()
+        {
+            if (!CanResolveStage()) return false;
+            retryAt = Time.realtimeSinceStartupAsDouble + retryDelaySeconds;
+            SetPhase(SharedGamePhase.Retrying);
+            return true;
+        }
+
+        public bool TryClearStage()
+        {
+            if (!CanResolveStage()) return false;
+            SetPhase(SharedGamePhase.Cleared);
+            return true;
+        }
+
+        private bool CanResolveStage()
+            => IsSpawned && IsServer && gameplayEnabled && phase.Value == SharedGamePhase.Playing;
 
         // 클라이언트가 주장한 슬롯 대신 NGO가 제공하는 실제 발신자 ID를 검사합니다.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
@@ -148,7 +175,8 @@ namespace JumpJumpJumpJump.Networking
             {
                 if (!connection || !connection.IsInRoom) SetPhase(SharedGamePhase.Disconnected);
                 else if (connection.State == RoomState.Playing && !connection.IsGameReady) SetPhase(SharedGamePhase.LoadFailed);
-                else if (connection.IsGameReady && (!started || !RosterMatches())) RestartStage();
+                else if (phase.Value != SharedGamePhase.Cleared && phase.Value != SharedGamePhase.Retrying
+                    && connection.IsGameReady && (!started || !RosterMatches())) RestartStage();
             }
             ApplyGameplayState();
         }
@@ -274,6 +302,8 @@ namespace JumpJumpJumpJump.Networking
                 SharedGamePhase.WaitingForPlayers => "At least 2 players are required. Gameplay is paused.",
                 SharedGamePhase.LoadFailed => "Scene loading did not complete. Gameplay is paused.",
                 SharedGamePhase.Disconnected => "The room connection has ended.",
+                SharedGamePhase.Retrying => "Fell or hit a hazard. Restarting from the start...",
+                SharedGamePhase.Cleared => "Stage cleared!",
                 _ => "Waiting for all players to load..."
             };
         }
