@@ -21,12 +21,15 @@ namespace JumpJumpJumpJump.Networking
         private const ushort DefaultPort = 7777;
         [SerializeField, Range(1, 65535), Tooltip("호스트가 사용할 UDP 포트")]
         private int hostPort = DefaultPort;
+        [SerializeField, Tooltip("호스트만 남았을 때 돌아갈 Scene List의 로비 씬 이름")]
+        private string lobbySceneName = "01_Room";
         private readonly HashSet<ulong> admittedClients = new HashSet<ulong>();
         private readonly HashSet<ulong> connectedPlayers = new HashSet<ulong>();
         private NetworkManager manager;
         private UnityTransport transport;
         private NetworkSceneManager networkScenes;
         private string loadingSceneName;
+        private bool lobbyReturnPending;
         private bool destroyed;
         private bool stopping;
         private string connectionError;
@@ -37,6 +40,10 @@ namespace JumpJumpJumpJump.Networking
         // 승인 후 아직 입장 완료 전인 참가자가 있으면 씬 전환을 잠시 기다립니다.
         public override bool CanStartGame => base.CanStartGame && manager && manager.IsHost
             && manager.IsListening && admittedClients.IsSubsetOf(connectedPlayers);
+
+        // 실패 상태로 바뀌었더라도 NGO의 종료가 끝나기 전에는 새 접속을 허용하지 않습니다.
+        public override bool IsNetworkStopped => !manager || !(manager.IsListening || manager.ShutdownInProgress
+            || manager.IsServer || manager.IsClient);
 
         // 네트워크 컴포넌트를 확보하고 연결 설정과 SDK 알림 함수를 등록합니다.
         private void Awake()
@@ -53,6 +60,17 @@ namespace JumpJumpJumpJump.Networking
             manager.OnTransportFailure += OnTransportFailure;
             manager.OnClientStopped += OnStopped;
             manager.OnServerStopped += OnStopped;
+        }
+
+        // 씬과 연결 알림이 처리된 뒤 호스트만 남았는지 확인하고 새 씬을 요청합니다.
+        private void Update()
+        {
+            if (!lobbyReturnPending) return;
+            lobbyReturnPending = false;
+            if (State != RoomState.Playing || stopping || !manager || !manager.IsHost
+                || !manager.IsListening || manager.ShutdownInProgress || connectedPlayers.Count != 1
+                || !connectedPlayers.Contains(manager.LocalClientId)) return;
+            ReturnHostToLobby();
         }
 
         // 접속 대상 없이 공통 연결 함수를 호출해 호스트로 방을 엽니다.
@@ -263,10 +281,57 @@ namespace JumpJumpJumpJump.Networking
             return Task.CompletedTask;
         }
 
+        // 방을 열어 둔 채 로비로 전환하고, 로딩이 끝날 때까지 새 입장을 막습니다.
+        private void ReturnHostToLobby()
+        {
+            string sceneName = lobbySceneName?.Trim();
+            if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
+            {
+                SetState(RoomState.Playing, "Add the lobby scene to the Scene List and check Lobby Scene Name.", ConnectionInfo);
+                return;
+            }
+
+            loadingSceneName = sceneName;
+            SetState(RoomState.ReturningToLobby, "Returning to the lobby...", ConnectionInfo);
+            try
+            {
+                // NGO가 현재 스테이지를 정리하고 이후 참가자를 같은 로비 씬으로 동기화합니다.
+                var result = networkScenes.LoadScene(sceneName, LoadSceneMode.Single);
+                if (result != SceneEventProgressStatus.Started)
+                    SetState(RoomState.Playing, $"Could not load the lobby scene ({result}).", ConnectionInfo);
+            }
+            catch (Exception exception)
+            {
+                SetState(RoomState.Playing, "Unable to load the lobby. Check the Scene List and scene settings.", ConnectionInfo);
+                _ = exception;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.LogException(exception, this);
+#endif
+            }
+        }
+
         // NGO의 씬 시작·전체 완료 알림을 받아 로딩 상태와 결과 문구를 갱신합니다.
         private void OnSceneEvent(SceneEvent sceneEvent)
         {
             if (destroyed || stopping || !IsInRoom || sceneEvent.LoadSceneMode != LoadSceneMode.Single) return;
+            if (State == RoomState.ReturningToLobby)
+            {
+                if (sceneEvent.SceneEventType == SceneEventType.LoadEventCompleted
+                    && sceneEvent.SceneName == loadingSceneName)
+                {
+                    if (sceneEvent.ClientsThatTimedOut?.Count > 0)
+                    {
+                        SetState(RoomState.Playing, "Lobby scene loading timed out.", ConnectionInfo);
+                        return;
+                    }
+                    SetState(RoomState.Hosting, "Returned to the lobby. Waiting for players...", ConnectionInfo);
+                    // 첫 게임을 빨리 시작해 공인 IP 조회가 취소됐다면 로비에서 다시 조회합니다.
+                    if (string.IsNullOrWhiteSpace(ConnectionInfo))
+                        _ = ResolvePublicConnectionInfoAsync(roomVersion, transport.ConnectionData.Port);
+                }
+                return;
+            }
+
             if (sceneEvent.SceneEventType == SceneEventType.Load)
             {
                 // 참가자도 호스트의 로딩 알림을 받으면 방 조작을 잠급니다.
@@ -283,6 +348,8 @@ namespace JumpJumpJumpJump.Networking
                 SetState(RoomState.Playing, timedOut ? "Some players could not load the scene. Gameplay is paused."
                     : "All players loaded the game scene.", ConnectionInfo);
                 SetGameReady(!timedOut);
+                // 씬을 불러오는 사이 마지막 참가자가 나갔을 때도 로비로 돌아갑니다.
+                if (manager.IsHost) lobbyReturnPending = true;
             }
         }
 
@@ -293,6 +360,7 @@ namespace JumpJumpJumpJump.Networking
             if (networkScenes != null) networkScenes.OnSceneEvent -= OnSceneEvent;
             networkScenes = null;
             loadingSceneName = null;
+            lobbyReturnPending = false;
         }
 
         // 나갈 수 있는 상태에서 사용자 요청에 따른 정상 종료 흐름을 시작합니다.
@@ -312,7 +380,7 @@ namespace JumpJumpJumpJump.Networking
             if (destroyed) return;
             SetState(failed || !stopped ? RoomState.Failed : RoomState.Idle,
                 !stopped ? "Disconnecting is taking longer than expected. Please try again shortly."
-                : failed ? "Disconnected from the room. Create or join a room to reconnect." : "You left the room.");
+                    : failed ? connectionError ?? "Disconnected from the room. Create or join a room to reconnect." : "You left the room.");
         }
 
         // SDK의 네트워크를 종료하고 최대 5초 기다린 뒤 내부 참가자 집합을 정리합니다.
@@ -326,7 +394,7 @@ namespace JumpJumpJumpJump.Networking
                 if (manager.IsListening || manager.IsClient || manager.IsServer || manager.ShutdownInProgress)
                     manager.Shutdown();
                 double deadline = Time.realtimeSinceStartupAsDouble + 5;
-                while (!destroyed && manager && (manager.IsListening || manager.ShutdownInProgress))
+                while (!destroyed && !IsNetworkStopped)
                 {
                     if (Time.realtimeSinceStartupAsDouble >= deadline) return false;
                     await Task.Yield();
@@ -347,7 +415,11 @@ namespace JumpJumpJumpJump.Networking
                 if (data.PeerClientIds.IsCreated)
                     foreach (ulong id in data.PeerClientIds) connectedPlayers.Add(id);
             }
-            else connectedPlayers.Remove(data.ClientId);
+            else if (connectedPlayers.Remove(data.ClientId) && manager.IsHost && State == RoomState.Playing)
+            {
+                // 최종 퇴장으로 명단이 바뀐 경우에만 다음 프레임의 로비 복귀를 검사합니다.
+                lobbyReturnPending = true;
+            }
 
             var ids = new List<ulong>(connectedPlayers);
             ids.Sort();
@@ -386,6 +458,7 @@ namespace JumpJumpJumpJump.Networking
             if (stopping || destroyed) return;
             connectionError = connectionError ?? "The room connection has ended.";
             if (IsInRoom) _ = CloseAsync(true);
+            else NotifyChanged();
         }
 
         // 숫자 IPv4와 선택 입력된 포트를 검증해 접속 대상 주소로 변환합니다.
