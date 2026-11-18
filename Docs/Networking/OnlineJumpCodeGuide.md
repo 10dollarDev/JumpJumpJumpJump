@@ -275,7 +275,7 @@ ApplyGameplayState → 이동·점프·권한 잠금
 기존 방 연결 이벤트 → RoomConnection.Players 갱신 → Changed
 OnRoomChanged → RosterMatches가 false → RestartStage
 남은 2~4명: 현재 순서로 슬롯 재배정·시작 상태 복원·권한 재배분
-남은 1명: WaitingForPlayers로 정지 유지
+호스트만 남음: WaitingForPlayers로 정지 → DirectRoomConnection이 같은 방을 유지하며 로비로 이동
 ```
 
 완전히 끊긴 참가자의 자동 재입장, 진행 중 신규 참가, 호스트 이전은 구현하지 않았다. 호스트 연결이 종료되면 기존 방 종료 처리를 따른다.

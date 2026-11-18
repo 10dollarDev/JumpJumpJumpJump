@@ -34,6 +34,10 @@ namespace JumpJumpJumpJump.Networking
 
         private void OnEnable()
         {
+            // 게임에서 돌아온 로비는 씬에 저장된 복제본 대신 유지 중인 방에 연결합니다.
+            var session = RoomReturnController.Instance;
+            if (session && session.Connection) connection = session.Connection;
+
             // Inspector에는 버튼 참조만 지정하고 클릭 함수는 코드에서 연결합니다.
             BindButton(createButton, OnCreateRoomClicked);
             BindButton(joinButton, OnJoinRoomClicked);
@@ -135,7 +139,7 @@ namespace JumpJumpJumpJump.Networking
             // 실제 입장 완료 후 방 화면을 열고, 나가기 완료 후 타이틀로 돌아갑니다.
             if (titlePanel) titlePanel.SetActive(!inRoom);
             if (roomPanel) roomPanel.SetActive(inRoom);
-            bool canEnter = connection && !busy && !inRoom;
+            bool canEnter = connection && !busy && !inRoom && connection.IsNetworkStopped;
             if (createButton) createButton.interactable = canEnter;
             if (joinButton) joinButton.interactable = canEnter;
             if (quitButton) quitButton.interactable = !busy;
