@@ -1,5 +1,7 @@
 # IP 직접 연결로 방 생성·참여하기
 
+게임 중 나가기·최종 연결 종료 후 타이틀 복귀와 게임 버튼 연결은 [TitleReturnSetup.md](TitleReturnSetup.md)를 참고한다.
+
 ## 현재 구현
 
 - 개발 테스트: NGO + UnityTransport로 IPv4와 UDP 포트를 사용해 직접 연결한다.
@@ -48,7 +50,8 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 ├─ NetworkSystem
 │  ├─ NetworkManager
 │  ├─ UnityTransport
-│  └─ DirectRoomConnection
+│  ├─ DirectRoomConnection
+│  └─ RoomReturnController     ← 게임 종료 후 로컬 타이틀 복귀
 ├─ RoomMenu                    ← RoomMenuController, 항상 활성화
 ├─ Canvas
 │  ├─ TitlePanel
@@ -83,6 +86,7 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 ### NetworkSystem
 
 - 빈 오브젝트에 DirectRoomConnection을 추가한다. NetworkManager와 UnityTransport도 같은 오브젝트에 필요하다.
+- 같은 오브젝트에 RoomReturnController를 추가하고 Connection에 DirectRoomConnection, Title Scene Name에 01_Room을 연결한다. 현재 01_Room에는 연결되어 있다.
 - 연결 제공자는 하나만 활성화한다. NetworkManager의 Network Transport는 같은 오브젝트의 UnityTransport로 지정한다.
 - Player Prefab은 None으로 두고 Enable Scene Management를 켠다. DirectRoomConnection도 네트워크 시작 전에 이 설정을 켜므로 양쪽 설정이 일치한다.
 - DirectRoomConnection의 Host Port 기본값은 7777이다. 변경하면 포트 포워딩과 참가자 입력도 맞춘다.

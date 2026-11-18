@@ -6,7 +6,7 @@ using UnityEngine;
 namespace JumpJumpJumpJump.Networking
 {
     // UI와 게임 로직이 통신 방식에 관계없이 확인하는 방 상태입니다.
-    public enum RoomState { Idle, Connecting, Hosting, Joined, Leaving, Failed, LoadingGame, Playing }
+    public enum RoomState { Idle, Connecting, Hosting, Joined, Leaving, Failed, LoadingGame, Playing, ReturningToLobby }
 
     // 연결 식별자는 내부 처리에 쓰고 UI에는 방장·참가자·본인 여부를 표시합니다.
     public readonly struct RoomPlayer
@@ -30,10 +30,12 @@ namespace JumpJumpJumpJump.Networking
         public string Status { get; private set; } = "Create a room or enter a host address to join.";
         public string ConnectionInfo { get; private set; } = string.Empty;
         public bool IsGameReady { get; private set; }
+        // 씬 복귀와 새 접속 전에 통신 제공자의 실제 종료 완료 여부를 확인합니다.
+        public virtual bool IsNetworkStopped => !IsBusy && !IsInRoom;
         public bool IsBusy => State == RoomState.Connecting || State == RoomState.Leaving
-            || State == RoomState.LoadingGame;
+            || State == RoomState.LoadingGame || State == RoomState.ReturningToLobby;
         public bool IsInRoom => State == RoomState.Hosting || State == RoomState.Joined
-            || State == RoomState.LoadingGame || State == RoomState.Playing;
+            || State == RoomState.LoadingGame || State == RoomState.Playing || State == RoomState.ReturningToLobby;
         public virtual bool CanStartGame => State == RoomState.Hosting && players.Length >= 2;
         private RoomPlayer[] players = Array.Empty<RoomPlayer>();
         public IReadOnlyList<RoomPlayer> Players => players;
@@ -46,6 +48,14 @@ namespace JumpJumpJumpJump.Networking
         public abstract Task LeaveRoomAsync();
         // 통신 제공자가 호스트 권한을 확인한 뒤 전체 참가자의 씬 전환을 요청합니다.
         public abstract Task StartGameAsync(string sceneName);
+
+        // 새 타이틀의 연결 컴포넌트에 직전 세션의 종료 사유를 한 번 복원합니다.
+        public void RestoreTitleNotice(string message, bool failed)
+        {
+            if (IsBusy || IsInRoom || !IsNetworkStopped) return;
+            SetState(failed ? RoomState.Failed : RoomState.Idle,
+                string.IsNullOrWhiteSpace(message) ? "Create a room or enter a host address to join." : message);
+        }
 
         // 입장 승인 대기처럼 상태 값이 같아도 버튼 권한이 달라지면 UI를 갱신합니다.
         protected void NotifyChanged() => Changed?.Invoke();
