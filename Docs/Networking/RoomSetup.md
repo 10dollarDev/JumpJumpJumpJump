@@ -1,6 +1,7 @@
 # IP 직접 연결로 방 생성·참여하기
 
 게임 중 나가기·최종 연결 종료 후 타이틀 복귀와 게임 버튼 연결은 [TitleReturnSetup.md](TitleReturnSetup.md)를 참고한다.
+로비의 Start 이후 챕터·스테이지 선택 UI는 [StageSelectionSetup.md](StageSelectionSetup.md)를 참고한다.
 
 ## 현재 구현
 
@@ -39,7 +40,7 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 4. 실행 파일은 Development Build로 만든다. DirectTestBuildGuard가 직접 연결 기호를 켠 일반 빌드를 차단한다.
 5. Player Settings에서 Run In Background를 켜고 에디터의 백그라운드 실행 설정도 확인한다.
 
-씬 전환을 위해 공용 Scene List에 01_Room을 첫 씬, 02_Game을 다음 씬으로 등록했다. 01_Room의 Enable Scene Management도 켰다. UI는 사용자가 직접 추가·배치한다.
+공용 Scene List에 01_Room, 02_StageSelect, 02_Game을 등록했다. 01_Room의 Enable Scene Management를 사용한다. UI는 사용자가 직접 추가·배치한다.
 
 ## 씬과 UI 연결
 
@@ -111,7 +112,6 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 | Copy Button | RoomPanel의 CopyButton |
 | Leave Button | RoomPanel의 LeaveButton |
 | Start Button | RoomPanel에 직접 추가한 StartButton |
-| Game Scene Name | Scene List에 등록한 게임 씬 이름 또는 경로. 기본값은 02_Game |
 
 타이틀의 ConnectionInput만 한 줄의 Standard 형식으로 둔다. Placeholder는 `참가할 호스트 IPv4:포트`로 설정한다. 방 화면에는 Input이 필요 없다. 기존 ShareAddressInput 오브젝트와 On End Edit 이벤트는 제거한다. 한글을 표시할 TMP Font Asset을 텍스트에 지정한다.
 
@@ -134,17 +134,15 @@ RoomMenuController의 버튼 필드에 각 Button 참조만 지정한다. 각 Bu
 
 OnGUI와 자동 Canvas 생성은 사용하지 않는다. 패널·UI는 직접 만들고 Inspector에 참조를 지정하며, 버튼 클릭 이벤트는 코드에서 자동 등록한다.
 
-### 방장 시작 버튼과 게임 씬 이동
+### 방장 시작 버튼과 챕터 선택으로 이동
 
 1. Play 모드를 종료한 뒤 RoomPanel 아래에 UI Button을 만들고 이름을 StartButton, 표시 문구를 Start Game으로 지정한다.
 2. RoomMenuController의 Start Button에 이 Button을 연결한다. Button의 On Click은 비워 둔다.
-3. Game Scene Name을 이동할 게임 씬 이름으로 지정한다. 현재 공유 캐릭터를 배치한 02_Game을 사용한다.
-4. File > Build Profiles > Scene List에서 01_Room과 게임 씬이 모두 활성화되어 있는지 확인한다. 공용 Scene List는 01_Room → 02_Game 순서다. 활성 Build Profile이 별도의 Scene List를 사용한다면 그 목록에도 두 씬을 넣는다. 이름이 중복되는 씬은 전체 Assets 경로로 지정한다.
-5. 실제 게임 씬을 새로 만들었다면 저장하고 Scene List에 추가한 뒤 Game Scene Name도 맞춘다. NetworkSystem과 RoomMenu, 기존 대기방 Canvas를 게임 씬에 추가하지 않는다.
-6. Multiplayer Play Mode에서 한 플레이어는 Create, 다른 플레이어는 127.0.0.1:7777로 Join한다. 두 이름이 표시된 뒤 방장에게만 Start가 보이는지 확인한다.
-7. 방장이 Start를 누르면 두 플레이어 모두 02_Game으로 전환되어야 한다. 각 플레이어의 Hierarchy에서 DontDestroyOnLoad 아래 NetworkSystem이 남고 NetworkManager가 계속 연결 상태인지 확인한다.
+3. [선택 화면 연결 방법](StageSelectionSetup.md)에 따라 `02_StageSelect`의 패널과 버튼을 연결한다.
+4. Multiplayer Play Mode에서 한 플레이어는 Create, 다른 플레이어는 `127.0.0.1:7777`로 Join한다. 두 이름이 표시된 뒤 호스트에게만 Start가 보이는지 확인한다.
+5. 호스트가 Start를 누르면 두 플레이어가 `02_StageSelect`로 이동한다. 호스트가 `1-1`을 선택하면 둘 다 `02_Game`을 연다. Hierarchy의 DontDestroyOnLoad 아래 기존 NetworkSystem으로 연결을 유지한다.
 
-씬 전환은 RoomConnection.StartGameAsync 규격을 통해 요청한다. 이후 Steam 제공자도 같은 규격을 구현하므로 버튼과 UI의 통신 방식별 분기는 필요 없다. 실제 전환은 호스트의 NetworkManager.SceneManager.LoadScene(..., LoadSceneMode.Single)이 담당한다.
+씬 전환은 `RoomConnection.OpenStageSelectionAsync()`와 `StartGameAsync(stageId)`를 통해 요청한다. 이후 Steam 제공자도 같은 규격을 구현할 수 있다. 실제 전환은 호스트의 `NetworkManager.SceneManager.LoadScene(..., LoadSceneMode.Single)`이 담당한다.
 
 LoadingGame 상태는 네트워크 씬 전환 시작부터 전체 완료 알림까지 유지한다. 호스트 한 명의 LoadComplete만으로 전체 완료를 처리하지 않는다. LoadEventCompleted의 시간 초과 목록이 비어 있을 때만 상태에 All players loaded the game scene.을 표시한다. 이는 씬 로딩 완료 상태이며 캐릭터 생성·준비 확인·게임 진행 로직은 별도로 연결한다.
 

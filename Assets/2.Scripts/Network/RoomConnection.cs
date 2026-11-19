@@ -6,7 +6,11 @@ using UnityEngine;
 namespace JumpJumpJumpJump.Networking
 {
     // UI와 게임 로직이 통신 방식에 관계없이 확인하는 방 상태입니다.
-    public enum RoomState { Idle, Connecting, Hosting, Joined, Leaving, Failed, LoadingGame, Playing, ReturningToLobby }
+    public enum RoomState
+    {
+        Idle, Connecting, Hosting, Joined, Leaving, Failed, LoadingGame, Playing, ReturningToLobby,
+        LoadingStageSelection, SelectingStage, StageSelectionFailed
+    }
 
     // 연결 식별자는 내부 처리에 쓰고 UI에는 방장·참가자·본인 여부를 표시합니다.
     public readonly struct RoomPlayer
@@ -26,6 +30,10 @@ namespace JumpJumpJumpJump.Networking
     // 직접 연결과 Steam 구현이 공유할 방 생성·참여·종료 규격입니다.
     public abstract class RoomConnection : MonoBehaviour
     {
+        [SerializeField, Tooltip("챕터와 스테이지 ID를 실제 씬 이름에 연결하는 목록")]
+        private StageCatalog stageCatalog;
+
+        public StageCatalog Catalog => stageCatalog;
         public RoomState State { get; private set; } = RoomState.Idle;
         public string Status { get; private set; } = "Create a room or enter a host address to join.";
         public string ConnectionInfo { get; private set; } = string.Empty;
@@ -33,10 +41,18 @@ namespace JumpJumpJumpJump.Networking
         // 씬 복귀와 새 접속 전에 통신 제공자의 실제 종료 완료 여부를 확인합니다.
         public virtual bool IsNetworkStopped => !IsBusy && !IsInRoom;
         public bool IsBusy => State == RoomState.Connecting || State == RoomState.Leaving
-            || State == RoomState.LoadingGame || State == RoomState.ReturningToLobby;
-        public bool IsInRoom => State == RoomState.Hosting || State == RoomState.Joined
-            || State == RoomState.LoadingGame || State == RoomState.Playing || State == RoomState.ReturningToLobby;
-        public virtual bool CanStartGame => State == RoomState.Hosting && players.Length >= 2;
+            || State == RoomState.LoadingGame || State == RoomState.ReturningToLobby
+            || State == RoomState.LoadingStageSelection;
+        public bool IsInRoom => State == RoomState.Hosting || State == RoomState.Joined || IsInSessionScene;
+        // 선택 또는 플레이 화면에서 연결이 끝난 PC는 타이틀 씬으로 복귀해야 합니다.
+        public bool IsInSessionScene => State == RoomState.LoadingStageSelection || State == RoomState.SelectingStage
+            || State == RoomState.StageSelectionFailed || State == RoomState.LoadingGame
+            || State == RoomState.Playing || State == RoomState.ReturningToLobby;
+        public bool IsLocalHost => Array.Exists(players, player => player.IsLocal && player.IsHost);
+        public virtual bool CanOpenStageSelection => State == RoomState.Hosting && players.Length >= 2 && IsLocalHost;
+        public virtual bool CanStartGame => State == RoomState.SelectingStage && players.Length >= 2 && IsLocalHost;
+        public virtual bool CanReturnToLobby => IsLocalHost
+            && (State == RoomState.SelectingStage || State == RoomState.StageSelectionFailed);
         private RoomPlayer[] players = Array.Empty<RoomPlayer>();
         public IReadOnlyList<RoomPlayer> Players => players;
         public bool CanCopyConnectionInfo => IsInRoom && !IsBusy && !string.IsNullOrWhiteSpace(ConnectionInfo);
@@ -46,8 +62,14 @@ namespace JumpJumpJumpJump.Networking
         public abstract Task CreateRoomAsync();
         public abstract Task JoinRoomAsync(string connectionInfo);
         public abstract Task LeaveRoomAsync();
-        // 통신 제공자가 호스트 권한을 확인한 뒤 전체 참가자의 씬 전환을 요청합니다.
-        public abstract Task StartGameAsync(string sceneName);
+        // 호스트 권한과 현재 방 단계에 따라 전체 참가자의 씬 전환을 요청합니다.
+        public abstract Task OpenStageSelectionAsync();
+        public abstract Task StartGameAsync(string stageId);
+        public abstract Task ReturnToLobbyAsync();
+
+        // 현재는 첫 스테이지만 열어 두고 UI와 호스트가 같은 해금 규칙을 사용합니다.
+        public bool IsStageUnlocked(string stageId) => stageCatalog && stageId == stageCatalog.FirstStageId
+            && stageCatalog.TryGetStage(stageId, out _);
 
         // 새 타이틀의 연결 컴포넌트에 직전 세션의 종료 사유를 한 번 복원합니다.
         public void RestoreTitleNotice(string message, bool failed)
