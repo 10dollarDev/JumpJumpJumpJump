@@ -3,6 +3,7 @@
 기준: 2026-11-15 현재 프로젝트 코드. 이 문서는 기존 코드의 역할과 실행 순서를 설명하며 새로운 기능을 구현하지 않는다.
 
 2026-11-17에 추가한 로컬 세션 종료·타이틀 복귀 컨트롤러와 종료 완료 규격은 [TitleReturnSetup.md](TitleReturnSetup.md)에 별도로 정리했다.
+이 문서의 기존 씬 시작 코드는 챕터 선택 연동 이전 기준이다. 현재 `StartGameAsync()`는 씬 이름 대신 스테이지 ID를 받는다. 현재 흐름은 [StageSelectionSetup.md](StageSelectionSetup.md)를 참고한다.
 
 ## 1. 전체 구조
 

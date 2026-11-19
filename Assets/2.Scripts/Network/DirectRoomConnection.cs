@@ -23,6 +23,8 @@ namespace JumpJumpJumpJump.Networking
         private int hostPort = DefaultPort;
         [SerializeField, Tooltip("호스트만 남았을 때 돌아갈 Scene List의 로비 씬 이름")]
         private string lobbySceneName = "01_Room";
+        [SerializeField, Tooltip("전원이 챕터와 스테이지를 선택할 Scene List의 씬 이름")]
+        private string stageSelectionSceneName = "02_StageSelect";
         private readonly HashSet<ulong> admittedClients = new HashSet<ulong>();
         private readonly HashSet<ulong> connectedPlayers = new HashSet<ulong>();
         private NetworkManager manager;
@@ -37,9 +39,14 @@ namespace JumpJumpJumpJump.Networking
         private int roomVersion;
         private UnityWebRequest publicIpRequest;
 
-        // 승인 후 아직 입장 완료 전인 참가자가 있으면 씬 전환을 잠시 기다립니다.
-        public override bool CanStartGame => base.CanStartGame && manager && manager.IsHost
-            && manager.IsListening && admittedClients.IsSubsetOf(connectedPlayers);
+        private bool CanLoadRoomScene => !destroyed && !stopping && manager && manager.IsHost
+            && manager.IsListening && !manager.ShutdownInProgress && networkScenes != null;
+
+        // 승인 후 아직 입장 완료 전인 참가자가 있으면 선택 화면 진입을 잠시 기다립니다.
+        public override bool CanOpenStageSelection => base.CanOpenStageSelection && CanLoadRoomScene
+            && admittedClients.IsSubsetOf(connectedPlayers);
+        public override bool CanStartGame => base.CanStartGame && CanLoadRoomScene;
+        public override bool CanReturnToLobby => base.CanReturnToLobby && CanLoadRoomScene;
 
         // 실패 상태로 바뀌었더라도 NGO의 종료가 끝나기 전에는 새 접속을 허용하지 않습니다.
         public override bool IsNetworkStopped => !manager || !(manager.IsListening || manager.ShutdownInProgress
@@ -67,11 +74,13 @@ namespace JumpJumpJumpJump.Networking
         {
             if (!lobbyReturnPending) return;
             lobbyReturnPending = false;
-            if (State != RoomState.Playing || stopping || !manager || !manager.IsHost
-                || !manager.IsListening || manager.ShutdownInProgress || connectedPlayers.Count != 1
+            if (!CanLoadRoomScene || !CanAutoReturnToLobby || connectedPlayers.Count != 1
                 || !connectedPlayers.Contains(manager.LocalClientId)) return;
-            ReturnHostToLobby();
+            LoadRoomScene(lobbySceneName, RoomState.ReturningToLobby);
         }
+
+        private bool CanAutoReturnToLobby => State == RoomState.Playing || State == RoomState.SelectingStage
+            || State == RoomState.StageSelectionFailed;
 
         // 접속 대상 없이 공통 연결 함수를 호출해 호스트로 방을 엽니다.
         public override Task CreateRoomAsync() => ConnectAsync(null);
@@ -244,65 +253,62 @@ namespace JumpJumpJumpJump.Networking
             if (response.Approved && admittedClients.Add(request.ClientNetworkId)) NotifyChanged();
         }
 
-        // 시작 가능한 호스트만 게임 씬을 검사하고 전체 참가자의 네트워크 씬 전환을 요청합니다.
-        public override Task StartGameAsync(string sceneName)
+        // 로비의 시작 버튼은 참가자 전원을 먼저 선택 씬으로 이동시킵니다.
+        public override Task OpenStageSelectionAsync()
         {
-            // UI를 우회한 호출도 호스트만 처리하며 중복 시작과 입장 중 시작을 차단합니다.
-            if (destroyed || stopping || !CanStartGame) return Task.CompletedTask;
-            sceneName = sceneName?.Trim();
-            if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
+            if (!CanOpenStageSelection) return Task.CompletedTask;
+            if (!Catalog || !IsStageUnlocked(Catalog.FirstStageId))
             {
-                SetState(RoomState.Hosting, "Add the game scene to the Scene List and check Game Scene Name.", ConnectionInfo);
+                SetState(State, "Assign a Stage Catalog with a valid first stage.", ConnectionInfo);
                 return Task.CompletedTask;
             }
-            if (SceneManager.GetSceneByName(sceneName).isLoaded || SceneManager.GetSceneByPath(sceneName).isLoaded)
-            {
-                SetState(RoomState.Hosting, "Choose a game scene that is different from the current room scene.", ConnectionInfo);
-                return Task.CompletedTask;
-            }
-
-            // 요청이 처리되는 동안 버튼 중복 클릭과 새로운 입장을 먼저 차단합니다.
-            SetState(RoomState.LoadingGame, "Loading game scene...", ConnectionInfo);
-            try
-            {
-                // 호스트의 네트워크 씬 매니저가 연결된 모든 참가자에게 같은 전환을 전달합니다.
-                var result = networkScenes.LoadScene(sceneName, LoadSceneMode.Single);
-                if (result != SceneEventProgressStatus.Started)
-                    SetState(RoomState.Hosting, $"Could not start the game scene ({result}). Please try again.", ConnectionInfo);
-            }
-            catch (Exception exception)
-            {
-                SetState(RoomState.Hosting, "Unable to load the game scene. Check the Scene List and scene settings.", ConnectionInfo);
-                _ = exception;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                Debug.LogException(exception, this);
-#endif
-            }
+            LoadRoomScene(stageSelectionSceneName, RoomState.LoadingStageSelection);
             return Task.CompletedTask;
         }
 
-        // 방을 열어 둔 채 로비로 전환하고, 로딩이 끝날 때까지 새 입장을 막습니다.
-        private void ReturnHostToLobby()
+        // 호스트만 카탈로그에 등록된 열린 스테이지를 확정할 수 있습니다.
+        public override Task StartGameAsync(string stageId)
         {
-            string sceneName = lobbySceneName?.Trim();
-            if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
+            if (!CanStartGame) return Task.CompletedTask;
+            if (!IsStageUnlocked(stageId) || !Catalog.TryGetStage(stageId, out var stage))
             {
-                SetState(RoomState.Playing, "Add the lobby scene to the Scene List and check Lobby Scene Name.", ConnectionInfo);
+                SetState(State, "This stage is locked or unavailable.", ConnectionInfo);
+                return Task.CompletedTask;
+            }
+            LoadRoomScene(stage.SceneName, RoomState.LoadingGame);
+            return Task.CompletedTask;
+        }
+
+        // 선택 화면의 호스트가 방을 유지한 채 전원을 로비로 돌려보냅니다.
+        public override Task ReturnToLobbyAsync()
+        {
+            if (CanReturnToLobby) LoadRoomScene(lobbySceneName, RoomState.ReturningToLobby);
+            return Task.CompletedTask;
+        }
+
+        // 로딩을 요청하기 전에 방 상태를 바꿔 중복 요청과 새 참가를 막습니다.
+        private void LoadRoomScene(string sceneName, RoomState loadingState)
+        {
+            sceneName = sceneName?.Trim();
+            RoomState previousState = State;
+            if (string.IsNullOrWhiteSpace(sceneName) || ResolveSceneLoadingState(sceneName) != loadingState
+                || !Application.CanStreamedLevelBeLoaded(sceneName) || SceneManager.GetSceneByName(sceneName).isLoaded)
+            {
+                SetState(previousState, "Check the destination scene name and add it to the Scene List.", ConnectionInfo);
                 return;
             }
 
-            loadingSceneName = sceneName;
-            SetState(RoomState.ReturningToLobby, "Returning to the lobby...", ConnectionInfo);
+            SetState(loadingState, GetSceneLoadingStatus(loadingState), ConnectionInfo);
             try
             {
-                // NGO가 현재 스테이지를 정리하고 이후 참가자를 같은 로비 씬으로 동기화합니다.
+                // 한 번의 NGO 씬 전환으로 호스트와 연결된 참가자 전원이 이동합니다.
                 var result = networkScenes.LoadScene(sceneName, LoadSceneMode.Single);
                 if (result != SceneEventProgressStatus.Started)
-                    SetState(RoomState.Playing, $"Could not load the lobby scene ({result}).", ConnectionInfo);
+                    SetState(previousState, $"Could not load the scene ({result}). Please try again.", ConnectionInfo);
             }
             catch (Exception exception)
             {
-                SetState(RoomState.Playing, "Unable to load the lobby. Check the Scene List and scene settings.", ConnectionInfo);
+                SetState(previousState, "Unable to load the scene. Check the Scene List and try again.", ConnectionInfo);
                 _ = exception;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Debug.LogException(exception, this);
@@ -310,47 +316,77 @@ namespace JumpJumpJumpJump.Networking
             }
         }
 
-        // NGO의 씬 시작·전체 완료 알림을 받아 로딩 상태와 결과 문구를 갱신합니다.
+        // 참가자도 같은 씬 이름을 기준으로 로비·선택 화면·실제 스테이지를 구분합니다.
+        private RoomState ResolveSceneLoadingState(string sceneName)
+        {
+            if (sceneName == lobbySceneName?.Trim()) return RoomState.ReturningToLobby;
+            if (sceneName == stageSelectionSceneName?.Trim()) return RoomState.LoadingStageSelection;
+            return RoomState.LoadingGame;
+        }
+
+        private static string GetSceneLoadingStatus(RoomState state) => state switch
+        {
+            RoomState.ReturningToLobby => "Returning to the lobby...",
+            RoomState.LoadingStageSelection => "Loading chapter and stage selection...",
+            _ => "Loading game scene..."
+        };
+
+        // 호스트와 참가자 모두 전체 로딩 완료 이후에 다음 방 상태로 진행합니다.
         private void OnSceneEvent(SceneEvent sceneEvent)
         {
             if (destroyed || stopping || !IsInRoom || sceneEvent.LoadSceneMode != LoadSceneMode.Single) return;
-            if (State == RoomState.ReturningToLobby)
-            {
-                if (sceneEvent.SceneEventType == SceneEventType.LoadEventCompleted
-                    && sceneEvent.SceneName == loadingSceneName)
-                {
-                    if (sceneEvent.ClientsThatTimedOut?.Count > 0)
-                    {
-                        SetState(RoomState.Playing, "Lobby scene loading timed out.", ConnectionInfo);
-                        return;
-                    }
-                    SetState(RoomState.Hosting, "Returned to the lobby. Waiting for players...", ConnectionInfo);
-                    // 첫 게임을 빨리 시작해 공인 IP 조회가 취소됐다면 로비에서 다시 조회합니다.
-                    if (string.IsNullOrWhiteSpace(ConnectionInfo))
-                        _ = ResolvePublicConnectionInfoAsync(roomVersion, transport.ConnectionData.Port);
-                }
-                return;
-            }
-
             if (sceneEvent.SceneEventType == SceneEventType.Load)
             {
-                // 참가자도 호스트의 로딩 알림을 받으면 방 조작을 잠급니다.
                 roomVersion++;
                 CancelPublicIpLookup();
                 loadingSceneName = sceneEvent.SceneName;
-                SetState(RoomState.LoadingGame, "Loading game scene...", ConnectionInfo);
+                RoomState loadingState = ResolveSceneLoadingState(loadingSceneName);
+                SetState(loadingState, GetSceneLoadingStatus(loadingState), ConnectionInfo);
+                return;
             }
-            else if (sceneEvent.SceneEventType == SceneEventType.LoadEventCompleted
-                && State == RoomState.LoadingGame && sceneEvent.SceneName == loadingSceneName)
+
+            if (sceneEvent.SceneEventType != SceneEventType.LoadEventCompleted
+                || sceneEvent.SceneName != loadingSceneName) return;
+            loadingSceneName = null;
+            bool timedOut = sceneEvent.ClientsThatTimedOut?.Count > 0;
+            switch (State)
             {
-                // 호스트 한 명의 로딩 완료와 전체 참가자의 로딩 완료를 구분합니다.
-                bool timedOut = sceneEvent.ClientsThatTimedOut != null && sceneEvent.ClientsThatTimedOut.Count > 0;
-                SetState(RoomState.Playing, timedOut ? "Some players could not load the scene. Gameplay is paused."
-                    : "All players loaded the game scene.", ConnectionInfo);
-                SetGameReady(!timedOut);
-                // 씬을 불러오는 사이 마지막 참가자가 나갔을 때도 로비로 돌아갑니다.
-                if (manager.IsHost) lobbyReturnPending = true;
+                case RoomState.LoadingStageSelection:
+                    SetState(timedOut ? RoomState.StageSelectionFailed : RoomState.SelectingStage,
+                        timedOut ? "Some players could not load the selection screen. Return to the lobby and try again."
+                            : manager.IsHost ? "Choose a chapter and stage." : "Waiting for the host to choose a stage.",
+                        ConnectionInfo);
+                    break;
+                case RoomState.LoadingGame:
+                    SetState(RoomState.Playing, timedOut ? "Some players could not load the scene. Gameplay is paused."
+                        : "All players loaded the game scene.", ConnectionInfo);
+                    SetGameReady(!timedOut);
+                    break;
+                case RoomState.ReturningToLobby:
+                    if (timedOut)
+                    {
+                        _ = CloseAfterLobbyTimeoutAsync();
+                        return;
+                    }
+                    SetState(manager.IsHost ? RoomState.Hosting : RoomState.Joined,
+                        "Returned to the lobby. Waiting for players...", ConnectionInfo);
+                    // 처음 선택 화면에 빨리 들어가 주소 조회가 취소됐다면 로비에서 다시 조회합니다.
+                    if (manager.IsHost && string.IsNullOrWhiteSpace(ConnectionInfo))
+                        _ = ResolvePublicConnectionInfoAsync(roomVersion, transport.ConnectionData.Port);
+                    break;
             }
+
+            // 선택 씬이나 스테이지를 불러오는 중 마지막 참가자가 나간 경우에도 확인합니다.
+            if (manager.IsHost && CanAutoReturnToLobby) lobbyReturnPending = true;
+        }
+
+        // 로비 동기화에 실패하면 씬 콜백이 끝난 뒤 현재 세션을 정리합니다.
+        private async Task CloseAfterLobbyTimeoutAsync()
+        {
+            await Task.Yield();
+            if (destroyed || stopping || State != RoomState.ReturningToLobby) return;
+            connectionError = "Some players could not load the lobby. The room was closed.";
+            await CloseAsync(true);
         }
 
         // 현재 네트워크 씬 관리자의 알림 구독과 로딩 중 씬 정보를 정리합니다.
@@ -415,7 +451,7 @@ namespace JumpJumpJumpJump.Networking
                 if (data.PeerClientIds.IsCreated)
                     foreach (ulong id in data.PeerClientIds) connectedPlayers.Add(id);
             }
-            else if (connectedPlayers.Remove(data.ClientId) && manager.IsHost && State == RoomState.Playing)
+            else if (connectedPlayers.Remove(data.ClientId) && manager.IsHost && CanAutoReturnToLobby)
             {
                 // 최종 퇴장으로 명단이 바뀐 경우에만 다음 프레임의 로비 복귀를 검사합니다.
                 lobbyReturnPending = true;

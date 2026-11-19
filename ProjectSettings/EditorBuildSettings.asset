@@ -9,8 +9,14 @@ EditorBuildSettings:
     path: Assets/1.Scenes/Network/01_Room.unity
     guid: 1061133d5070810428cb844aba9caf9d
   - enabled: 1
-    path: Assets/1.Scenes/Network/02_Game.unity
+    path: Assets/1.Scenes/Network/02_StageSelect.unity
+    guid: fc4d57d12c92410698a48d141d2b310b
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/C01_S01.unity
     guid: b7f789e73a7d86f40a0551a4f92864cc
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/C01_S02.unity
+    guid: 4b40e54fe9306f546842cbce3a3242f2
   - enabled: 1
     path: Assets/Tests/PlayerMoveSpriteTest.unity
     guid: a7d817b8436bbbf4e92527e4c85a9ece
