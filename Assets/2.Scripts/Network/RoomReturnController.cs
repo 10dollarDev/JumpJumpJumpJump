@@ -16,7 +16,7 @@ namespace JumpJumpJumpJump.Networking
 
         private static string pendingNotice;
         private static bool pendingFailure;
-        private bool enteredGame;
+        private bool leftLobby;
         private bool autoReturnAttempted;
         private bool returning;
         private bool destroyed;
@@ -61,7 +61,7 @@ namespace JumpJumpJumpJump.Networking
             }
         }
 
-        // 방 상태를 구독하고 현재 게임 진행 여부부터 반영합니다.
+        // 방 상태를 구독하고 현재 로비 밖의 세션인지부터 반영합니다.
         private void OnEnable()
         {
             if (Instance && Instance != this) return;
@@ -84,14 +84,14 @@ namespace JumpJumpJumpJump.Networking
         {
             if (connection)
             {
-                if (connection.State == RoomState.LoadingGame || connection.State == RoomState.Playing)
+                if (connection.IsInSessionScene)
                 {
-                    if (!enteredGame) autoReturnAttempted = false;
-                    enteredGame = true;
+                    if (!leftLobby) autoReturnAttempted = false;
+                    leftLobby = true;
                 }
                 else if (connection.State == RoomState.Hosting || connection.State == RoomState.Joined)
                 {
-                    enteredGame = false;
+                    leftLobby = false;
                     autoReturnAttempted = false;
                 }
             }
@@ -103,7 +103,7 @@ namespace JumpJumpJumpJump.Networking
         // 일시적인 통신 대기와 다른 참가자의 이탈에는 반응하지 않습니다.
         private void TryAutoReturn()
         {
-            if (destroyed || quitting || returning || autoReturnAttempted || !enteredGame || !connection
+            if (destroyed || quitting || returning || autoReturnAttempted || !leftLobby || !connection
                 || !connection.IsNetworkStopped
                 || (connection.State != RoomState.Idle && connection.State != RoomState.Failed)) return;
             autoReturnAttempted = true;
@@ -146,10 +146,9 @@ namespace JumpJumpJumpJump.Networking
                 failed |= connection.State == RoomState.Failed;
                 string notice = failureNotice ?? connection.Status;
                 Scene current = SceneManager.GetActiveScene();
-                // 게임 로딩을 시작했다면 현재 타이틀이 보여도 대기 중인 게임 로딩 뒤에 복귀를 예약합니다.
-                if (!enteredGame && (current.name == sceneName || current.path == sceneName))
+                // 로비를 떠나는 로딩을 시작했다면 이전 씬이 보여도 대기 중인 로딩 뒤에 복귀를 예약합니다.
+                if (!leftLobby && (current.name == sceneName || current.path == sceneName))
                 {
-                    enteredGame = false;
                     connection.RestoreTitleNotice(notice, failed);
                     SetStatus(notice);
                     return;

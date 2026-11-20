@@ -27,10 +27,8 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField] private Button leaveButton;
         [SerializeField] private Button quitButton;
         [SerializeField] private Button copyButton;
-        [SerializeField, Tooltip("방 화면에서 호스트만 사용할 게임 시작 버튼")]
+        [SerializeField, Tooltip("호스트가 전원을 챕터·스테이지 선택 화면으로 이동시키는 버튼")]
         private Button startButton;
-        [SerializeField, Tooltip("Build Profiles의 Scene List에 등록한 게임 씬 이름 또는 경로")]
-        private string gameSceneName = "02_Game";
 
         private void OnEnable()
         {
@@ -87,7 +85,7 @@ namespace JumpJumpJumpJump.Networking
             await ExecuteAsync(() => connection.JoinRoomAsync(address));
         }
         public async void OnLeaveRoomClicked() => await ExecuteAsync(() => connection.LeaveRoomAsync());
-        public async void OnStartGameClicked() => await ExecuteAsync(() => connection.StartGameAsync(gameSceneName));
+        public async void OnStartGameClicked() => await ExecuteAsync(() => connection.OpenStageSelectionAsync());
 
         public void OnQuitClicked()
         {
@@ -150,7 +148,7 @@ namespace JumpJumpJumpJump.Networking
             {
                 // 참가자에게는 시작 버튼을 숨기고, 실제 시작 권한도 연결 제공자가 검사합니다.
                 startButton.gameObject.SetActive(connection && connection.State == RoomState.Hosting);
-                startButton.interactable = connection && connection.CanStartGame;
+                startButton.interactable = connection && connection.CanOpenStageSelection;
             }
             if (connectionInfoText) connectionInfoText.text = !connection ? string.Empty
                 : connection.CanCopyConnectionInfo ? connection.ConnectionInfo : "접속 주소 미확인";
