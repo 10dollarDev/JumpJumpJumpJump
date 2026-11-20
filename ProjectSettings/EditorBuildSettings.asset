@@ -68,6 +68,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/Chapter01/Stage01_02_PacingCompare_Online.unity
     guid: a90fc413ce034a55a0ad953edc7cab36
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Stage01_01_RevA_Room.unity
+    guid: 71b239876a9992342bf40889557cc50f
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Stage01_01_RevA_Online.unity
+    guid: e3a7977a898c1444aacf8fd21d9fcb7d
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0
