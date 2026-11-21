@@ -1,88 +1,99 @@
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Serialization;
 
-[RequireComponent(typeof(NetworkObject))]
-[RequireComponent(typeof(Collider2D))]
+[RequireComponent(typeof(NetworkObject), typeof(Collider2D))]
 public class JumpPermissionPickup : NetworkBehaviour
 {
-    [SerializeField, Range(0, 3)]
-    private int playerIndex;
+    [SerializeField, Tooltip("켜면 모든 참가자의 점프권을 각자의 상한까지 회복")]
+    private bool wholeTeam;
 
-    private readonly NetworkVariable<bool> isCollected =
-        new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    [SerializeField, FormerlySerializedAs("playerIndex"), Tooltip("인원별 색 변환 전 배치 색상")]
+    private JumpPlayerColor assignedColor;
 
+    [SerializeField, Min(0.1f), Tooltip("획득 시점부터 원래 위치에 다시 나타나기까지 기다릴 초")]
+    private float respawnSeconds = 3f;
+
+    [SerializeField, Tooltip("팀 회복 오브젝트의 표시 색상")]
+    private Color teamColor = new(0.2f, 0.93f, 0.9f);
+
+    private readonly NetworkVariable<bool> isCollected = new(false);
+    private readonly NetworkVariable<JumpPlayerColor> effectiveColor = new(JumpPlayerColor.Red);
     private Collider2D pickupCollider;
     private Renderer[] childRenderers;
+    private SpriteRenderer[] colorRenderers;
+    private double respawnAt;
 
+    // 같은 씬의 공유 캐릭터가 닿았는지 Trigger에서 확인합니다.
     private void Awake()
     {
         pickupCollider = GetComponent<Collider2D>();
         pickupCollider.isTrigger = true;
         childRenderers = GetComponentsInChildren<Renderer>(true);
+        colorRenderers = GetComponentsInChildren<SpriteRenderer>(true);
     }
 
     public override void OnNetworkSpawn()
     {
         isCollected.OnValueChanged += OnCollectedChanged;
+        effectiveColor.OnValueChanged += OnColorChanged;
+        if (IsServer)
+        {
+            // 단독 테스트에서 캐릭터와 아이템의 스폰 순서가 달라도 초기 색을 맞춥니다.
+            var manager = FindFirstObjectByType<JumpPermissionManager>();
+            ResetForAttempt(manager && manager.PlayerCount >= 2 ? manager.PlayerCount : 4);
+        }
         ApplyCollectedState(isCollected.Value);
+        ApplyColor(effectiveColor.Value);
     }
 
     public override void OnNetworkDespawn()
     {
         isCollected.OnValueChanged -= OnCollectedChanged;
+        effectiveColor.OnValueChanged -= OnColorChanged;
+    }
+
+    // 획득한 순간부터 재등장 시간을 셉니다. 해당 점프권을 쓰는 시점과는 별개입니다.
+    private void Update()
+    {
+        if (!IsSpawned || !IsServer || !isCollected.Value || Time.timeAsDouble < respawnAt) return;
+        isCollected.Value = false;
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!IsServer || isCollected.Value)
-            return;
+        if (!IsSpawned || !IsServer || isCollected.Value) return;
 
-        PlayerJump playerJump = other.GetComponentInParent<PlayerJump>();
-        if (playerJump == null)
-            return;
+        var manager = other.GetComponentInParent<JumpPermissionManager>();
+        if (!manager || manager.gameObject.scene != gameObject.scene
+            || !manager.TryRecover(wholeTeam, assignedColor)) return;
 
-        JumpPermissionManager permissionManager = playerJump.GetComponent<JumpPermissionManager>();
-        if (permissionManager == null ||
-            !permissionManager.TryGrantOneTimePermission(playerIndex, NetworkObjectId))
-        {
-            return;
-        }
-
+        respawnAt = Time.timeAsDouble + Mathf.Max(0.1f, respawnSeconds);
         isCollected.Value = true;
-        ApplyCollectedState(true);
     }
 
-    public void RestoreOnServer()
+    // 새 시도에서는 남은 대기 시간을 버리고 실제 보상 대상과 같은 색으로 즉시 복원합니다.
+    public void ResetForAttempt(int playerCount)
     {
-        if (!IsServer || !isCollected.Value)
-            return;
-
+        if (!IsSpawned || !IsServer) return;
+        respawnAt = 0d;
+        effectiveColor.Value = JumpPermissionManager.ResolveRecoveryColor(assignedColor, playerCount);
         isCollected.Value = false;
-        ApplyCollectedState(false);
     }
 
-    private void OnCollectedChanged(bool previousValue, bool newValue)
-    {
-        ApplyCollectedState(newValue);
-    }
+    private void OnCollectedChanged(bool previous, bool current) => ApplyCollectedState(current);
+
+    private void OnColorChanged(JumpPlayerColor previous, JumpPlayerColor current) => ApplyColor(current);
 
     private void ApplyCollectedState(bool collected)
     {
-        if (pickupCollider != null)
-            pickupCollider.enabled = !collected;
-
-        if (childRenderers == null)
-            return;
-
-        foreach (Renderer childRenderer in childRenderers)
-        {
-            if (childRenderer != null)
-                childRenderer.enabled = !collected;
-        }
+        pickupCollider.enabled = !collected;
+        foreach (Renderer childRenderer in childRenderers) childRenderer.enabled = !collected;
     }
 
-    private void OnValidate()
+    private void ApplyColor(JumpPlayerColor color)
     {
-        playerIndex = Mathf.Clamp(playerIndex, 0, 3);
+        Color tint = wholeTeam ? teamColor : JumpPermissionManager.GetPlayerColor(color);
+        foreach (SpriteRenderer sprite in colorRenderers) sprite.color = tint;
     }
 }
