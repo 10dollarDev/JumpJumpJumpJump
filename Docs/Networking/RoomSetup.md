@@ -1,30 +1,28 @@
-# IP 직접 연결로 방 생성·참여하기
+# Steam 및 직접 연결로 방 생성·참여하기
 
 게임 중 나가기·최종 연결 종료 후 타이틀 복귀와 게임 버튼 연결은 [TitleReturnSetup.md](TitleReturnSetup.md)를 참고한다.
 로비의 Start 이후 챕터·스테이지 선택 UI는 [StageSelectionSetup.md](StageSelectionSetup.md)를 참고한다.
 
 ## 현재 구현
 
-- 개발 테스트: NGO + UnityTransport로 IPv4와 UDP 포트를 사용해 직접 연결한다.
-- VPN, Unity Cloud, 익명 인증, Steam 초기화, 별도 게임 중계 서비스를 사용하지 않는다. 방장은 HTTPS로 ipify에 공인 IPv4를 조회한다.
+- 기본 모드에서는 NGO와 SteamNetworkingSockets를 사용한다. 방장은 SteamID64를 복사해 전달한다.
+- 직접 연결 모드에서는 NGO + UnityTransport로 IPv4와 UDP 포트를 사용한다. 방장은 HTTPS로 ipify에 공인 IPv4를 조회한다.
 - 방 생성·참여·나가기, 최대 4명 제한, 연결 실패·끊김 안내를 제공한다.
 - 동시 참여도 호스트가 자리를 예약해 정원 초과를 막는다. 참가자 이탈 시 자리를 반환한다.
 - 실제 연결된 플레이어 목록과 본인·방장 표시를 제공한다. 공유 캐릭터 온라인 조작은 [OnlineJumpSetup.md](OnlineJumpSetup.md)에 정리했다. 닉네임·색상은 후속 범위다.
 - 방장 전용 Start 버튼으로 NGO의 네트워크 씬 전환을 요청한다. 참가자 전원이 같은 게임 씬으로 이동하며 기존 네트워크 연결을 유지한다.
 - 한 씬과 Canvas 안에서 타이틀·방 패널을 전환한다. 타이틀 Join 아래에 접속 주소 입력창을 둔다. Quit은 게임 종료, Leave는 방 나가기다.
 - StatusText의 상태·오류·복사 안내는 영어로 표시한다. 코드 주석과 Inspector 안내는 한국어를 유지한다.
-- 공통 RoomConnection을 상속한 DirectRoomConnection이 연결을 담당한다. 이후 Steam 제공자를 같은 규격으로 구현하면 UI의 Connection 참조를 교체할 수 있다.
-- 이 단계는 개발 테스트용 UDP 연결이며 Steam 계정 인증·통신 암호화는 구현하지 않았다. Steam 출시 빌드에서는 직접 연결 코드를 제외한다.
+- `NgoRoomConnection`이 방 상태와 NGO 씬 전환을 담당한다. `SteamClientRuntime`이 Steam API 초기화, 콜백 처리, 종료를 담당한다.
 
 ## 패키지 변경
-
-추가 다운로드 없이 현재 설치된 버전으로 구성한다.
 
 | 패키지 | 버전 | 처리 |
 | --- | --- | --- |
 | Netcode for GameObjects | 2.14.0 | 유지 |
-| Unity Transport | 2.7.4 | 현재 설치 버전을 직접 의존성으로 명시 |
-| Multiplayer Services | 2.4.1 | 직접 연결에 불필요하여 제거 |
+| Unity Transport | 2.7.4 | NGO의 의존성으로 설치 |
+| Steamworks.NET | 2025.165.0 | Steam API C# 래퍼 |
+| SteamNetworkingSockets Transport | 1.0.1 | Steam P2P 전송과 NGO 연결 |
 
 Multiplayer Services만 필요로 하던 Authentication, Services Core, QoS, Wire, Deployment, Deployment API도 패키지 잠금 파일에서 정리했다. Unity가 프로젝트 변경을 감지하면 Package Manager에서 제거 결과를 반영한다. 작업 중이면 완료될 때까지 기다린다.
 
@@ -32,15 +30,15 @@ Multiplayer Services만 필요로 하던 Authentication, Services Core, QoS, Wir
 
 Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드에서는 해당 서비스를 호출하지 않는다. Cloud 프로젝트를 새로 만들거나 연결할 필요는 없다.
 
-## 테스트 코드 활성화
+## 로컬 IP로 테스트
 
 1. Unity에서 패키지 정리와 컴파일이 끝나는지 확인한다.
 2. Edit > Project Settings > Player > Other Settings > Script Compilation > Scripting Define Symbols에 `JJJJ_DIRECT_TEST`를 추가한다. 기존 `JJJJ_RELAY_TEST`가 있다면 제거한다.
-3. DirectRoomConnection이 Add Component 검색에 나타나는지 확인한다.
+3. `01_Room > NetworkSystem > NgoRoomConnection`에서 **Use Direct Ip For Testing**을 켠다. 양쪽 모두 같은 연결 방식을 선택한다.
 4. 실행 파일은 Development Build로 만든다. DirectTestBuildGuard가 직접 연결 기호를 켠 일반 빌드를 차단한다.
 5. Player Settings에서 Run In Background를 켜고 에디터의 백그라운드 실행 설정도 확인한다.
 
-공용 Scene List에 01_Room, 02_StageSelect, 02_Game을 등록했다. 01_Room의 Enable Scene Management를 사용한다. UI는 사용자가 직접 추가·배치한다.
+공용 Scene List에 01_Room, 02_StageSelect, C01_S01을 등록했다. 01_Room의 Enable Scene Management를 사용한다. UI는 사용자가 직접 추가·배치한다.
 
 ## 씬과 UI 연결
 
@@ -50,8 +48,7 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 01_Room
 ├─ NetworkSystem
 │  ├─ NetworkManager
-│  ├─ UnityTransport
-│  ├─ DirectRoomConnection
+│  ├─ NgoRoomConnection
 │  └─ RoomReturnController     ← 게임 종료 후 로컬 타이틀 복귀
 ├─ RoomMenu                    ← RoomMenuController, 항상 활성화
 ├─ Canvas
@@ -86,20 +83,17 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 
 ### NetworkSystem
 
-- 빈 오브젝트에 DirectRoomConnection을 추가한다. NetworkManager와 UnityTransport도 같은 오브젝트에 필요하다.
-- 같은 오브젝트에 RoomReturnController를 추가하고 Connection에 DirectRoomConnection, Title Scene Name에 01_Room을 연결한다. 현재 01_Room에는 연결되어 있다.
-- 연결 제공자는 하나만 활성화한다. NetworkManager의 Network Transport는 같은 오브젝트의 UnityTransport로 지정한다.
-- Player Prefab은 None으로 두고 Enable Scene Management를 켠다. DirectRoomConnection도 네트워크 시작 전에 이 설정을 켜므로 양쪽 설정이 일치한다.
-- DirectRoomConnection의 Host Port 기본값은 7777이다. 변경하면 포트 포워딩과 참가자 입력도 맞춘다.
-- 호스트는 0.0.0.0으로 모든 IPv4 인터페이스에서 수신한다. 참가자는 호스트의 실제 내부 IP 또는 공인 IP를 입력한다.
+- NetworkSystem에 `NetworkManager`, `NgoRoomConnection`, `RoomReturnController`를 붙인다. `RoomReturnController`의 **Connection**은 `NgoRoomConnection`, **Title Scene Name**은 `01_Room`이다. 현재 씬에 연결되어 있다.
+- `NgoRoomConnection`이 Create 또는 Join을 처리할 때 해당 Transport를 `NetworkManager`에 지정한다.
+- Player Prefab은 None으로 두고 Enable Scene Management를 켠다. 직접 연결의 Host Port 기본값은 7777이다.
 - 시작·종료와 Connection Approval은 이 컴포넌트만 담당한다. Inspector의 수동 Start 버튼과 섞어 쓰지 않는다.
-- NetworkSystem은 Hierarchy의 최상위 오브젝트로 둔다. 같은 오브젝트의 NetworkManager가 DontDestroyOnLoad를 적용하므로 UnityTransport와 DirectRoomConnection도 게임 씬으로 유지된다. 게임 씬에 NetworkSystem이나 NetworkManager를 중복 배치하지 않는다.
+- NetworkSystem은 Hierarchy의 최상위 오브젝트로 둔다. 이 오브젝트 하나가 타이틀에서 선택 화면과 게임 씬까지 연결을 유지한다.
 
 ### RoomMenuController Inspector
 
 | 필드 | 연결 대상 |
 | --- | --- |
-| Connection | NetworkSystem의 DirectRoomConnection |
+| Connection | NetworkSystem의 NgoRoomConnection |
 | Title Panel | TitlePanel |
 | Room Panel | RoomPanel |
 | Connection Input | TitlePanel에서 Join 아래에 배치한 ConnectionInput TMP_InputField |
@@ -113,7 +107,7 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 | Leave Button | RoomPanel의 LeaveButton |
 | Start Button | RoomPanel에 직접 추가한 StartButton |
 
-타이틀의 ConnectionInput만 한 줄의 Standard 형식으로 둔다. Placeholder는 `참가할 호스트 IPv4:포트`로 설정한다. 방 화면에는 Input이 필요 없다. 기존 ShareAddressInput 오브젝트와 On End Edit 이벤트는 제거한다. 한글을 표시할 TMP Font Asset을 텍스트에 지정한다.
+타이틀의 ConnectionInput을 한 줄의 Standard 형식으로 둔다. 연결 방식에 따라 플레이 중 Placeholder에 `Host SteamID64` 또는 `Host IPv4:port`가 표시된다. 한글을 표시할 TMP Font Asset을 텍스트에 지정한다.
 
 PlayerListPanel은 이름 Text를 묶는 배치용 부모다. 스크립트에는 패널 대신 Text 4개를 순서대로 연결한다. 현재 표시명은 Host·Client 1~3이며 본인에는 (me)를 붙인다. 빈 자리의 Text는 빈 문자열로 지워 이전 이름이 남지 않게 한다. 닉네임과 Steam 이름은 이후 구현한다.
 
@@ -140,9 +134,9 @@ OnGUI와 자동 Canvas 생성은 사용하지 않는다. 패널·UI는 직접 �
 2. RoomMenuController의 Start Button에 이 Button을 연결한다. Button의 On Click은 비워 둔다.
 3. [선택 화면 연결 방법](StageSelectionSetup.md)에 따라 `02_StageSelect`의 패널과 버튼을 연결한다.
 4. Multiplayer Play Mode에서 한 플레이어는 Create, 다른 플레이어는 `127.0.0.1:7777`로 Join한다. 두 이름이 표시된 뒤 호스트에게만 Start가 보이는지 확인한다.
-5. 호스트가 Start를 누르면 두 플레이어가 `02_StageSelect`로 이동한다. 호스트가 `1-1`을 선택하면 둘 다 `02_Game`을 연다. Hierarchy의 DontDestroyOnLoad 아래 기존 NetworkSystem으로 연결을 유지한다.
+5. 호스트가 Start를 누르면 두 플레이어가 `02_StageSelect`로 이동한다. 호스트가 `1-1`을 선택하면 둘 다 `C01_S01`을 연다. Hierarchy의 DontDestroyOnLoad 아래 기존 NetworkSystem으로 연결을 유지한다.
 
-씬 전환은 `RoomConnection.OpenStageSelectionAsync()`와 `StartGameAsync(stageId)`를 통해 요청한다. 이후 Steam 제공자도 같은 규격을 구현할 수 있다. 실제 전환은 호스트의 `NetworkManager.SceneManager.LoadScene(..., LoadSceneMode.Single)`이 담당한다.
+씬 전환은 `RoomConnection.OpenStageSelectionAsync()`와 `StartGameAsync(stageId)`를 통해 요청한다. 실제 전환은 호스트의 `NetworkManager.SceneManager.LoadScene(..., LoadSceneMode.Single)`이 담당한다.
 
 LoadingGame 상태는 네트워크 씬 전환 시작부터 전체 완료 알림까지 유지한다. 호스트 한 명의 LoadComplete만으로 전체 완료를 처리하지 않는다. LoadEventCompleted의 시간 초과 목록이 비어 있을 때만 상태에 All players loaded the game scene.을 표시한다. 이는 씬 로딩 완료 상태이며 캐릭터 생성·준비 확인·게임 진행 로직은 별도로 연결한다.
 
@@ -200,16 +194,16 @@ ConnectionInfoText는 다른 사람이 참여할 때 사용할 `IP:포트`를 �
 - Unity 직접 연결과 NAT 제약: https://github.com/Unity-Technologies/com.unity.multiplayer.docs/blob/main/docs/relay/relay.md
 - 공유기 포트 포워딩 조건: https://www.tp-link.com/sg/support/faq/785/
 
-## Steam 경로와 출시 빌드
+## Steam으로 두 PC 테스트
 
-- 이후 Steam용 제공자를 RoomConnection 상속으로 구현한다. CreateRoomAsync, JoinRoomAsync, LeaveRoomAsync, StartGameAsync와 상태 알림 규격을 유지한다.
-- 공통 ConnectionInfo는 접속 정보를 표시하는 문자열이다. 직접 연결은 IP·포트, Steam 제공자는 Steam 방 코드 등 자신의 정보를 사용한다.
-- 먼저 방을 나간 뒤 UI의 Connection 참조와 사용할 Transport를 교체한다. 연결 중 통신 경로 변경은 지원하지 않는다.
-- Steam 초기화는 Steam 제공자에서만 수행한다. 직접 연결 테스트에서는 Steam 실행을 요구하지 않는다.
-- Steam Transport와 래퍼는 아직 설치·구현하지 않았다. 선택할 때 NGO 버전 호환성을 검증한다.
-- SteamRelease 빌드에서는 JJJJ_DIRECT_TEST를 제거하고 Steam 제공자를 참조하는 씬·프리팹을 사용한다. 기호만 제거하고 DirectRoomConnection이 남으면 Missing Script가 될 수 있으므로 확인한다.
-- 기호가 없으면 DirectRoomConnection 코드는 컴파일되지 않는다. Editor 빌드 가드, Docs 안내문, Library 검증 자료는 게임 런타임에 포함되지 않는다.
-- 직접 작성한 상세 예외 로그는 에디터·Development Build에서만 컴파일한다. NGO와 기타 SDK의 자체 로그 설정은 출시 검수에서 확인한다.
+1. `01_Room > NetworkSystem > NgoRoomConnection`의 **Use Direct Ip For Testing**이 꺼져 있는지 확인하고 같은 Windows Development Build를 두 PC에서 사용한다.
+2. Steam에 각자 다른 계정으로 로그인한다. 로컬 실행용 `steam_appid.txt`를 각 빌드의 실행 파일 옆에 두고 양쪽에 같은 App ID를 적는다. 게임의 App ID가 준비되기 전 개발 연결 시험에는 Valve 예제의 `480`을 사용한다.
+3. 호스트가 **Create → Copy**를 누르고 나온 SteamID64를 팀원에게 전달한다. 팀원은 **Host SteamID64** 입력칸에 붙여 넣고 **Join**을 누른다.
+4. 호스트가 **Start → Chapter 1 → 1-1**로 넘어가 양쪽에서 로딩, 점프, 나가기와 재참가를 확인한다.
+
+직접 실행하는 테스트용 `steam_appid.txt`는 Git에서 제외한다. Steam에 올리는 빌드는 앱에서 발급받은 App ID를 사용하며, 업로드 폴더는 `steam_appid.txt` 없이 준비한다. 출시 빌드의 Standalone Scripting Define Symbols에서 `JJJJ_DIRECT_TEST`를 빼면 IPv4·공인 IP 조회 코드가 컴파일에서 제외된다.
+
+[Steamworks 초기화와 테스트용 App ID](https://partner.steamgames.com/doc/sdk/api#initialization_and_shutdown) · [Steam Datagram Relay](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay)
 
 ## 검수할 항목
 

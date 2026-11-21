@@ -2452,7 +2452,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1512549274}
   - component: {fileID: 1512549277}
-  - component: {fileID: 1512549276}
   - component: {fileID: 1512549275}
   - component: {fileID: 1512549278}
   m_Layer: 0
@@ -2488,42 +2487,12 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ac3afe51f849476ebb7a3485487348c3, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.DirectRoomConnection
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.NgoRoomConnection
   stageCatalog: {fileID: 11400000, guid: a034bbb93378457d8337325cc5bb97e2, type: 2}
+  useDirectIpForTesting: 0
   hostPort: 7777
   lobbySceneName: 01_Room
   stageSelectionSceneName: 02_StageSelect
---- !u!114 &1512549276
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1512549273}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6960e84d07fb87f47956e7a81d71c4e6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.Transports.UTP.UnityTransport
-  m_ProtocolType: 0
-  m_UseWebSockets: 0
-  m_UseEncryption: 0
-  m_MaxPacketQueueSize: 128
-  m_MaxPayloadSize: 6144
-  m_HeartbeatTimeoutMS: 500
-  m_ConnectTimeoutMS: 1000
-  m_MaxConnectAttempts: 60
-  m_DisconnectTimeoutMS: 30000
-  ConnectionData:
-    Address: 127.0.0.1
-    Port: 7777
-    WebSocketPath: /
-    ServerListenAddress: 127.0.0.1
-    ClientBindPort: 0
-  DebugSimulator:
-    PacketDelayMS: 0
-    PacketJitterMS: 0
-    PacketDropRate: 0
 --- !u!114 &1512549277
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2539,7 +2508,7 @@ MonoBehaviour:
   NetworkManagerExpanded: 0
   NetworkConfig:
     ProtocolVersion: 0
-    NetworkTransport: {fileID: 1512549276}
+    NetworkTransport: {fileID: 0}
     PlayerPrefab: {fileID: 0}
     Prefabs:
       NetworkPrefabsLists:

@@ -67,6 +67,9 @@ ExportedObj/
 # Unity3D generated file on crash reports
 sysinfo.txt
 
+# Steam 개발 테스트용 App ID
+/steam_appid.txt
+
 # Mono auto generated files
 mono_crash.*
 
