@@ -1,26 +1,35 @@
-#if JJJJ_DIRECT_TEST
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading.Tasks;
+using Netcode.Transports;
+using Steamworks;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+#if JJJJ_DIRECT_TEST
 using System.Net;
 using System.Net.Sockets;
-using System.Threading.Tasks;
-using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
-using UnityEngine;
 using UnityEngine.Networking;
-using UnityEngine.SceneManagement;
+#endif
 
 namespace JumpJumpJumpJump.Networking
 {
-    // Cloud·VPN·Steam 없이 IP와 포트로 연결하는 개발용 구현입니다.
-    [RequireComponent(typeof(NetworkManager), typeof(UnityTransport))]
-    public sealed class DirectRoomConnection : RoomConnection
+    // Steam과 개발용 직접 연결에 동일한 방 상태, 승인, 씬 전환을 적용합니다.
+    [RequireComponent(typeof(NetworkManager))]
+    public sealed class NgoRoomConnection : RoomConnection
     {
         private const int MaxPlayers = 4;
+#if JJJJ_DIRECT_TEST
         private const ushort DefaultPort = 7777;
+        [SerializeField, Tooltip("개발 중 Steam 대신 로컬 또는 IP 직접 연결을 사용")]
+        private bool useDirectIpForTesting;
         [SerializeField, Range(1, 65535), Tooltip("호스트가 사용할 UDP 포트")]
         private int hostPort = DefaultPort;
+        private UnityTransport directTransport;
+        private UnityWebRequest publicIpRequest;
+#endif
         [SerializeField, Tooltip("호스트만 남았을 때 돌아갈 Scene List의 로비 씬 이름")]
         private string lobbySceneName = "01_Room";
         [SerializeField, Tooltip("전원이 챕터와 스테이지를 선택할 Scene List의 씬 이름")]
@@ -28,7 +37,7 @@ namespace JumpJumpJumpJump.Networking
         private readonly HashSet<ulong> admittedClients = new HashSet<ulong>();
         private readonly HashSet<ulong> connectedPlayers = new HashSet<ulong>();
         private NetworkManager manager;
-        private UnityTransport transport;
+        private SteamNetworkingSocketsTransport steamTransport;
         private NetworkSceneManager networkScenes;
         private string loadingSceneName;
         private bool lobbyReturnPending;
@@ -37,7 +46,22 @@ namespace JumpJumpJumpJump.Networking
         private string connectionError;
         // 이전 연결 흐름의 비동기 결과를 무효화하는 현재 세대 번호입니다.
         private int roomVersion;
-        private UnityWebRequest publicIpRequest;
+
+        public override string JoinInputHint => UsesDirectIp ? "Host IPv4:port" : "Host SteamID64";
+        protected override string IdleStatus => UsesDirectIp ? base.IdleStatus
+            : "Create a room or enter the host's SteamID64 to join.";
+
+        private bool UsesDirectIp
+        {
+            get
+            {
+#if JJJJ_DIRECT_TEST
+                return useDirectIpForTesting;
+#else
+                return false;
+#endif
+            }
+        }
 
         private bool CanLoadRoomScene => !destroyed && !stopping && manager && manager.IsHost
             && manager.IsListening && !manager.ShutdownInProgress && networkScenes != null;
@@ -56,8 +80,6 @@ namespace JumpJumpJumpJump.Networking
         private void Awake()
         {
             manager = GetComponent<NetworkManager>();
-            transport = GetComponent<UnityTransport>();
-            manager.NetworkConfig.NetworkTransport = transport;
             manager.NetworkConfig.ConnectionApproval = true;
             // 양쪽 모두 네트워크 시작 전에 켜야 연결 설정과 씬 동기화가 일치합니다.
             manager.NetworkConfig.EnableSceneManagement = true;
@@ -85,39 +107,28 @@ namespace JumpJumpJumpJump.Networking
         // 접속 대상 없이 공통 연결 함수를 호출해 호스트로 방을 엽니다.
         public override Task CreateRoomAsync() => ConnectAsync(null);
 
-        // 입력한 IPv4와 포트를 검사한 뒤 해당 호스트에 참가를 요청합니다.
+        // 현재 연결 방식에서 받을 수 있는 주소로 호스트 참가를 요청합니다.
         public override Task JoinRoomAsync(string connectionInfo)
         {
             if (IsBusy || IsInRoom || destroyed) return Task.CompletedTask;
-            // 입력창에 명시한 주소만 사용하며 빈 입력으로는 연결하지 않습니다.
-            if (!TryParseAddress(connectionInfo, out var target))
-            {
-                SetState(RoomState.Failed, "Enter an IPv4 address and port, e.g. 127.0.0.1:7777.");
-                return Task.CompletedTask;
-            }
-            return ConnectAsync(target);
+            return ConnectAsync(connectionInfo ?? string.Empty);
         }
 
         // 호스트 또는 참가자를 시작하고 실제 연결 완료를 기다리며 실패를 정리합니다.
-        private async Task ConnectAsync(IPEndPoint target)
+        private async Task ConnectAsync(string target)
         {
             if (IsBusy || IsInRoom || destroyed) return;
-            if (manager.IsListening || manager.ShutdownInProgress)
+            if (!IsNetworkStopped)
             {
                 SetState(RoomState.Failed, "Please wait for the previous connection to close.");
                 return;
             }
-            if (target == null && (hostPort < 1 || hostPort > 65535))
-            {
-                SetState(RoomState.Failed, "Host port must be between 1 and 65535.");
-                return;
-            }
 
             bool isHost = target == null;
-            ushort port = isHost ? (ushort)hostPort : (ushort)target.Port;
             int version = ++roomVersion;
-            // 새 연결 전에 이전 공인 IP 조회만 취소하며 게임 연결 요청을 취소하지는 않습니다.
+#if JJJJ_DIRECT_TEST
             CancelPublicIpLookup();
+#endif
             SetState(RoomState.Connecting, "Connecting...");
             connectionError = null;
             admittedClients.Clear();
@@ -125,29 +136,23 @@ namespace JumpJumpJumpJump.Networking
             SetPlayers(Array.Empty<RoomPlayer>());
             try
             {
-                // 웹소켓 대신 UDP로 게임 데이터를 통신합니다.
-                transport.UseWebSockets = false;
-                // 개발용 직접 연결에서는 전송 계층 암호화를 사용하지 않습니다.
-                transport.UseEncryption = false;
-                // 접속 설정을 복사해 참가자의 로컬 포트를 자동 배정하도록 변경합니다.
-                var data = transport.ConnectionData;
-                data.ClientBindPort = 0;
-                transport.ConnectionData = data;
-                // 호스트는 모든 IPv4 인터페이스에서 수신하고 입력한 주소·포트를 우선합니다.
-                // 첫 true는 실행 인자의 -ip·-port보다 이 함수에 전달한 값을 우선한다는 뜻입니다.
-                transport.SetConnectionData(true, isHost ? "127.0.0.1" : target.Address.ToString(),
-                    port, "0.0.0.0");
+                if (!TryPrepareTransport(target, out string connectionInfo, out string hostStatus, out string error))
+                {
+                    SetState(RoomState.Failed, error);
+                    return;
+                }
                 bool started = isHost ? manager.StartHost() : manager.StartClient();
                 if (!started) throw new InvalidOperationException("네트워크를 시작하지 못했습니다.");
                 networkScenes = manager.SceneManager;
                 networkScenes.OnSceneEvent += OnSceneEvent;
                 await WaitForConnectionAsync(isHost);
                 if (destroyed) return;
-                // 방은 먼저 열고 공인 IPv4는 별도로 조회합니다.
                 SetState(isHost ? RoomState.Hosting : RoomState.Joined,
-                    isHost ? $"Room created. Port: {port}. Checking public IP..." : "Joined the room.",
-                    isHost ? string.Empty : target.ToString());
-                if (isHost) await ResolvePublicConnectionInfoAsync(version, port);
+                    isHost ? hostStatus : "Joined the room.", connectionInfo);
+#if JJJJ_DIRECT_TEST
+                if (isHost && UsesDirectIp)
+                    await ResolvePublicConnectionInfoAsync(version, directTransport.ConnectionData.Port);
+#endif
             }
             catch (Exception exception)
             {
@@ -155,13 +160,90 @@ namespace JumpJumpJumpJump.Networking
                 bool stopped = await StopNetworkAsync();
                 if (destroyed) return;
                 SetState(RoomState.Failed, !stopped ? "Disconnecting is taking longer than expected. Please try again shortly."
-                    : connectionError ?? "Connection failed. Check the host address, port forwarding, and firewall.");
+                    : connectionError ?? (UsesDirectIp
+                        ? "Connection failed. Check the host address, port forwarding, and firewall."
+                        : "Steam connection failed. Check that the host's room is open and both players are online."));
                 // 자세한 오류는 에디터와 개발 빌드에만 기록합니다.
                 _ = exception;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Debug.LogException(exception, this);
 #endif
             }
+        }
+
+        // Steam을 초기화한 뒤 매 세션에 새 Transport를 사용해 이전 연결 이벤트와 분리합니다.
+        private bool TryPrepareTransport(string target, out string connectionInfo, out string hostStatus, out string error)
+        {
+#if JJJJ_DIRECT_TEST
+            if (UsesDirectIp) return TryPrepareDirectTransport(target, out connectionInfo, out hostStatus, out error);
+#endif
+            connectionInfo = string.Empty;
+            hostStatus = "Steam room created. Copy your SteamID64 to invite a teammate.";
+            ulong hostId = 0;
+            if (target != null && !TryParseSteamId(target, out hostId))
+            {
+                error = "Enter the host's SteamID64 copied from the room.";
+                return false;
+            }
+            if (!SteamClientRuntime.TryGetLocalSteamId(out ulong localId, out error)) return false;
+            if (target != null && hostId == localId)
+            {
+                error = "Use a different Steam account to join the host.";
+                return false;
+            }
+
+            steamTransport = gameObject.AddComponent<SteamNetworkingSocketsTransport>();
+            steamTransport.ConnectToSteamID = hostId;
+            manager.NetworkConfig.NetworkTransport = steamTransport;
+            connectionInfo = (target == null ? localId : hostId).ToString(CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        // 복사한 숫자 문자열이 접속 가능한 개인 계정 SteamID64인지 검사합니다.
+        private static bool TryParseSteamId(string value, out ulong id)
+        {
+            if (!ulong.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out id)) return false;
+            var steamId = new CSteamID(id);
+            return steamId.IsValid() && steamId.BIndividualAccount();
+        }
+
+#if JJJJ_DIRECT_TEST
+        // 개발용 UDP Transport를 준비하고 호스트 포트 또는 참가 주소를 적용합니다.
+        private bool TryPrepareDirectTransport(string value, out string connectionInfo, out string hostStatus, out string error)
+        {
+            connectionInfo = string.Empty;
+            hostStatus = $"Room created. Port: {hostPort}. Checking public IP...";
+            error = null;
+            IPEndPoint target = null;
+            if (value == null && (hostPort < 1 || hostPort > 65535))
+            {
+                error = "Host port must be between 1 and 65535.";
+                return false;
+            }
+            if (value != null && !TryParseAddress(value, out target))
+            {
+                error = "Enter an IPv4 address and port, e.g. 127.0.0.1:7777.";
+                return false;
+            }
+
+            if (!directTransport && !TryGetComponent(out directTransport))
+            {
+                directTransport = gameObject.AddComponent<UnityTransport>();
+                directTransport.HeartbeatTimeoutMS = 500;
+                directTransport.MaxConnectAttempts = 60;
+                directTransport.DisconnectTimeoutMS = 30000;
+            }
+            directTransport.UseWebSockets = false;
+            directTransport.UseEncryption = false;
+            var data = directTransport.ConnectionData;
+            data.ClientBindPort = 0;
+            directTransport.ConnectionData = data;
+            // 호스트는 모든 IPv4 인터페이스에서 수신하고 명시한 설정을 실행 인자보다 우선합니다.
+            directTransport.SetConnectionData(true, target?.Address.ToString() ?? "127.0.0.1",
+                (ushort)(target?.Port ?? hostPort), "0.0.0.0");
+            manager.NetworkConfig.NetworkTransport = directTransport;
+            connectionInfo = target?.ToString() ?? string.Empty;
+            return true;
         }
 
         // 열린 호스트의 공인 IPv4를 조회해 접속 주소를 표시하며 조회 실패 시 방은 유지합니다.
@@ -223,6 +305,7 @@ namespace JumpJumpJumpJump.Networking
             publicIpRequest = null;
             request?.Abort();
         }
+#endif
 
         // 실제 연결 완료·실패를 확인하며 최대 20초 동안 기다립니다.
         private async Task WaitForConnectionAsync(bool isHost)
@@ -338,7 +421,9 @@ namespace JumpJumpJumpJump.Networking
             if (sceneEvent.SceneEventType == SceneEventType.Load)
             {
                 roomVersion++;
+#if JJJJ_DIRECT_TEST
                 CancelPublicIpLookup();
+#endif
                 loadingSceneName = sceneEvent.SceneName;
                 RoomState loadingState = ResolveSceneLoadingState(loadingSceneName);
                 SetState(loadingState, GetSceneLoadingStatus(loadingState), ConnectionInfo);
@@ -370,9 +455,11 @@ namespace JumpJumpJumpJump.Networking
                     }
                     SetState(manager.IsHost ? RoomState.Hosting : RoomState.Joined,
                         "Returned to the lobby. Waiting for players...", ConnectionInfo);
-                    // 처음 선택 화면에 빨리 들어가 주소 조회가 취소됐다면 로비에서 다시 조회합니다.
-                    if (manager.IsHost && string.IsNullOrWhiteSpace(ConnectionInfo))
-                        _ = ResolvePublicConnectionInfoAsync(roomVersion, transport.ConnectionData.Port);
+#if JJJJ_DIRECT_TEST
+                    // 직접 연결의 주소 조회가 취소됐다면 로비에서 다시 조회합니다.
+                    if (manager.IsHost && UsesDirectIp && string.IsNullOrWhiteSpace(ConnectionInfo))
+                        _ = ResolvePublicConnectionInfoAsync(roomVersion, directTransport.ConnectionData.Port);
+#endif
                     break;
             }
 
@@ -410,7 +497,9 @@ namespace JumpJumpJumpJump.Networking
         private async Task CloseAsync(bool failed)
         {
             roomVersion++;
+#if JJJJ_DIRECT_TEST
             CancelPublicIpLookup();
+#endif
             SetState(RoomState.Leaving, "Disconnecting...");
             bool stopped = await StopNetworkAsync();
             if (destroyed) return;
@@ -434,6 +523,17 @@ namespace JumpJumpJumpJump.Networking
                 {
                     if (Time.realtimeSinceStartupAsDouble >= deadline) return false;
                     await Task.Yield();
+                }
+                if (steamTransport && !destroyed)
+                {
+                    // 커뮤니티 Transport가 종료 후 0.1초 뒤에 예약한 세션 정리를 마칠 시간을 둡니다.
+                    double cleanupAfter = Time.timeAsDouble + 0.1;
+                    while (!destroyed && Time.timeAsDouble <= cleanupAfter
+                        && Time.realtimeSinceStartupAsDouble < deadline)
+                        await Task.Yield();
+                    manager.NetworkConfig.NetworkTransport = null;
+                    Destroy(steamTransport);
+                    steamTransport = null;
                 }
                 return true;
             }
@@ -483,7 +583,8 @@ namespace JumpJumpJumpJump.Networking
         private void OnTransportFailure()
         {
             if (stopping || destroyed) return;
-            connectionError = "Network error. Check the host address, port, and firewall.";
+            connectionError = UsesDirectIp ? "Network error. Check the host address, port, and firewall."
+                : "Steam network error. Check your Steam connection and try again.";
             if (IsInRoom) _ = CloseAsync(true);
         }
 
@@ -497,6 +598,7 @@ namespace JumpJumpJumpJump.Networking
             else NotifyChanged();
         }
 
+#if JJJJ_DIRECT_TEST
         // 숫자 IPv4와 선택 입력된 포트를 검증해 접속 대상 주소로 변환합니다.
         private static bool TryParseAddress(string value, out IPEndPoint target)
         {
@@ -516,13 +618,16 @@ namespace JumpJumpJumpJump.Networking
             target = new IPEndPoint(address, port);
             return true;
         }
+#endif
 
         // 오브젝트가 파괴될 때 조회와 모든 SDK 알림 구독을 해제하고 남은 통신을 종료합니다.
         private void OnDestroy()
         {
             destroyed = true;
             roomVersion++;
+#if JJJJ_DIRECT_TEST
             CancelPublicIpLookup();
+#endif
             UnsubscribeSceneEvents();
             if (!manager) return;
             manager.OnClientDisconnectCallback -= OnDisconnected;
@@ -535,4 +640,3 @@ namespace JumpJumpJumpJump.Networking
         }
     }
 }
-#endif

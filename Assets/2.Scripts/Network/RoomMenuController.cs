@@ -15,7 +15,7 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("이 스크립트가 붙은 오브젝트는 타이틀·방 패널 밖에 둡니다")]
         private GameObject titlePanel;
         [SerializeField] private GameObject roomPanel;
-        [SerializeField, Tooltip("타이틀에서 방장의 IPv4:포트를 입력")]
+        [SerializeField, Tooltip("타이틀에서 현재 연결 방식의 호스트 주소를 입력")]
         private TMP_InputField connectionInput;
         [SerializeField, Tooltip("방 화면에 자동 확인한 접속 주소를 표시")]
         private TMP_Text connectionInfoText;
@@ -141,7 +141,12 @@ namespace JumpJumpJumpJump.Networking
             if (createButton) createButton.interactable = canEnter;
             if (joinButton) joinButton.interactable = canEnter;
             if (quitButton) quitButton.interactable = !busy;
-            if (connectionInput) connectionInput.interactable = canEnter;
+            if (connectionInput)
+            {
+                connectionInput.interactable = canEnter;
+                if (connection && connectionInput.placeholder is TMP_Text placeholder)
+                    placeholder.text = connection.JoinInputHint;
+            }
             if (leaveButton) leaveButton.interactable = connection && !connection.IsBusy && connection.IsInRoom;
             if (copyButton) copyButton.interactable = connection && connection.CanCopyConnectionInfo;
             if (startButton)
