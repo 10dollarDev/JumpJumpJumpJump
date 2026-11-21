@@ -35,7 +35,10 @@ namespace JumpJumpJumpJump.Networking
 
         public StageCatalog Catalog => stageCatalog;
         public RoomState State { get; private set; } = RoomState.Idle;
-        public string Status { get; private set; } = "Create a room or enter a host address to join.";
+        private string status;
+        protected virtual string IdleStatus => "Create a room or enter a host address to join.";
+        public string Status => status ?? IdleStatus;
+        public virtual string JoinInputHint => "Host address";
         public string ConnectionInfo { get; private set; } = string.Empty;
         public bool IsGameReady { get; private set; }
         // 씬 복귀와 새 접속 전에 통신 제공자의 실제 종료 완료 여부를 확인합니다.
@@ -76,7 +79,7 @@ namespace JumpJumpJumpJump.Networking
         {
             if (IsBusy || IsInRoom || !IsNetworkStopped) return;
             SetState(failed ? RoomState.Failed : RoomState.Idle,
-                string.IsNullOrWhiteSpace(message) ? "Create a room or enter a host address to join." : message);
+                string.IsNullOrWhiteSpace(message) ? IdleStatus : message);
         }
 
         // 입장 승인 대기처럼 상태 값이 같아도 버튼 권한이 달라지면 UI를 갱신합니다.
@@ -100,7 +103,7 @@ namespace JumpJumpJumpJump.Networking
         protected void SetState(RoomState state, string status, string connectionInfo = "")
         {
             State = state;
-            Status = status;
+            this.status = status;
             ConnectionInfo = connectionInfo;
             if (state != RoomState.Playing) IsGameReady = false;
             if (state == RoomState.Idle || state == RoomState.Failed)
