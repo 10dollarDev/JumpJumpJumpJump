@@ -21,6 +21,11 @@ namespace JumpJumpJumpJump.Networking
         private TMP_Text connectionInfoText;
         [SerializeField, Tooltip("PlayerListPanel의 이름 Text 4개를 위에서부터 순서대로 연결")]
         private TMP_Text[] playerNameTexts = new TMP_Text[4];
+        [SerializeField] private GameObject[] playerAvatars = new GameObject[4];
+        [SerializeField] private Image[] playerBadges = new Image[4];
+        [SerializeField] private Sprite[] playerShapes = new Sprite[4];
+        [SerializeField] private TMP_Text connectionInfoHeading;
+        [SerializeField] private TMP_Text connectionInfoHelp;
         [SerializeField] private TMP_Text statusText;
         [SerializeField] private Button createButton;
         [SerializeField] private Button joinButton;
@@ -155,15 +160,27 @@ namespace JumpJumpJumpJump.Networking
                 startButton.gameObject.SetActive(connection && connection.State == RoomState.Hosting);
                 startButton.interactable = connection && connection.CanOpenStageSelection;
             }
+            bool steamAddress = connection && connection.JoinInputHint == "Host SteamID64";
+            if (connectionInfoHeading) connectionInfoHeading.text = steamAddress ? "SteamID64" : "Host address";
+            if (connectionInfoHelp) connectionInfoHelp.text = steamAddress ? "Share the host’s SteamID64\nto invite a teammate."
+                : "Share the host address\nto invite a teammate.";
             if (connectionInfoText) connectionInfoText.text = !connection ? string.Empty
-                : connection.CanCopyConnectionInfo ? connection.ConnectionInfo : "접속 주소 미확인";
+                : connection.CanCopyConnectionInfo ? connection.ConnectionInfo : "Address unavailable";
             if (playerNameTexts != null)
             {
                 // 한 Text에 한 사람만 표시하고 비어 있는 자리는 이전 이름을 지웁니다.
                 for (int i = 0; i < playerNameTexts.Length; i++)
                 {
+                    bool occupied = connection && i < connection.Players.Count;
+                    if (i < playerAvatars.Length && playerAvatars[i]) playerAvatars[i].SetActive(occupied);
+                    if (i < playerBadges.Length && playerBadges[i])
+                    {
+                        // 게임에서도 같은 방 참가 순서가 빨강·파랑·노랑·초록 슬롯에 대응합니다.
+                        playerBadges[i].sprite = i < playerShapes.Length ? playerShapes[i] : null;
+                        playerBadges[i].enabled = occupied && playerBadges[i].sprite;
+                    }
                     if (!playerNameTexts[i]) continue;
-                    if (!connection || i >= connection.Players.Count)
+                    if (!occupied)
                     {
                         playerNameTexts[i].text = string.Empty;
                         continue;

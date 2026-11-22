@@ -7,6 +7,10 @@ public sealed class JumpPermissionHud : MonoBehaviour
     [SerializeField] private JumpPermissionManager permissionManager;
     [SerializeField, Tooltip("왼쪽부터 점프권 한 개에 대응하는 Image 네 칸")]
     private Image[] iconSlots = new Image[JumpPermissionManager.TeamJumpCapacity];
+    [SerializeField] private Sprite[] playerShapes;
+    [SerializeField] private Image[] slotFrames;
+    [SerializeField] private Sprite litFrame;
+    [SerializeField] private Sprite dimFrame;
     [SerializeField, Range(0f, 1f), Tooltip("이미 사용한 점프권 칸의 불투명도")]
     private float spentOpacity = 0.25f;
     [SerializeField, Range(0f, 1f), Tooltip("권한은 있지만 자연 낙하나 통신 대기로 점프할 수 없는 칸의 불투명도")]
@@ -38,14 +42,27 @@ public sealed class JumpPermissionHud : MonoBehaviour
                 {
                     Image icon = iconSlots[iconIndex++];
                     if (!icon) continue;
-                    Color color = JumpPermissionManager.GetPlayerColor((JumpPlayerColor)player);
-                    color.a = i >= remaining ? spentOpacity : canJump ? 1f : blockedOpacity;
+                    Sprite shape = playerShapes != null && player < playerShapes.Length ? playerShapes[player] : null;
+                    Color color = shape ? Color.white : JumpPermissionManager.GetPlayerColor((JumpPlayerColor)player);
+                    if (shape) icon.sprite = shape;
+                    bool lit = i < remaining && canJump;
+                    SetFrame(iconIndex - 1, lit);
+                    color.a = i >= remaining ? spentOpacity : lit ? 1f : blockedOpacity;
                     icon.color = color;
                     icon.enabled = true;
                 }
             }
         }
         for (; iconIndex < iconSlots.Length; iconIndex++)
+        {
+            SetFrame(iconIndex, false);
             if (iconSlots[iconIndex]) iconSlots[iconIndex].enabled = false;
+        }
+    }
+
+    private void SetFrame(int index, bool lit)
+    {
+        if (slotFrames != null && index < slotFrames.Length && slotFrames[index])
+            slotFrames[index].sprite = lit ? litFrame : dimFrame;
     }
 }

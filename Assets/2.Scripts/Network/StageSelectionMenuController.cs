@@ -17,8 +17,9 @@ namespace JumpJumpJumpJump.Networking
         private Button[] chapterButtons = Array.Empty<Button>();
         [SerializeField, Tooltip("선택한 챕터의 스테이지를 표시하는 공용 패널")]
         private GameObject stagePanel;
-        [SerializeField, Tooltip("공용 패널의 스테이지 버튼을 1번부터 순서대로 연결")]
-        private Button[] stageButtons = Array.Empty<Button>();
+        [SerializeField] private GridLayoutGroup stageGrid;
+        [SerializeField] private StageSelectionCard stageCardTemplate;
+        [SerializeField] private Button playButton;
         [SerializeField] private Button backToChaptersButton;
         [SerializeField] private Button backToLobbyButton;
         [SerializeField] private Button leaveRoomButton;
@@ -28,12 +29,14 @@ namespace JumpJumpJumpJump.Networking
         // -1은 챕터 목록입니다. 한 빌드의 모든 PC가 같은 카탈로그 순서를 사용합니다.
         private readonly NetworkVariable<int> selectedChapter = new(-1,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private readonly NetworkVariable<int> selectedStage = new(-1,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         // 호스트 기록으로 열린 범위만 공유하며 각 참가자의 파일은 로컬에 둡니다.
         private readonly NetworkVariable<int> unlockedStageCount = new(0,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly List<(Button Button, UnityAction Action)> bindings = new();
+        private readonly List<StageSelectionCard> cards = new();
         private (GameObject LockIcon, TMP_Text Label)[] chapterButtonVisuals;
-        private (GameObject LockIcon, TMP_Text Label)[] stageButtonVisuals;
         private RoomReturnController session;
         private RoomConnection room;
 
@@ -45,10 +48,12 @@ namespace JumpJumpJumpJump.Networking
             room = session ? session.Connection : null;
             if (session) session.Changed += Refresh;
             selectedChapter.OnValueChanged += OnSelectionChanged;
+            selectedStage.OnValueChanged += OnSelectionChanged;
             unlockedStageCount.OnValueChanged += OnSelectionChanged;
 
             chapterButtonVisuals = BindSelectionButtons(chapterButtons, SelectChapter);
-            stageButtonVisuals = BindSelectionButtons(stageButtons, SelectStage);
+            for (int i = 0; i < cards.Count; i++) BindCard(cards[i], i);
+            Bind(playButton, OnPlayClicked);
             Bind(backToChaptersButton, () => SelectChapter(-1));
             Bind(backToLobbyButton, OnBackToLobbyClicked);
             Bind(leaveRoomButton, OnLeaveRoomClicked);
@@ -59,6 +64,7 @@ namespace JumpJumpJumpJump.Networking
         {
             if (session) session.Changed -= Refresh;
             selectedChapter.OnValueChanged -= OnSelectionChanged;
+            selectedStage.OnValueChanged -= OnSelectionChanged;
             unlockedStageCount.OnValueChanged -= OnSelectionChanged;
             foreach (var binding in bindings)
                 if (binding.Button) binding.Button.onClick.RemoveListener(binding.Action);
@@ -133,16 +139,69 @@ namespace JumpJumpJumpJump.Networking
         // 호스트가 챕터를 펼치거나 닫으면 각 참가자의 화면도 같이 바뀝니다.
         private void SelectChapter(int chapterIndex)
         {
-            if (!CanChoose || (chapterIndex != -1 && !HasUnlockedStage(GetChapter(chapterIndex)))) return;
+            if (!CanChoose) return;
+            var chapter = GetChapter(chapterIndex);
+            if (chapterIndex != -1 && !HasUnlockedStage(chapter)) return;
+            int firstUnlocked = -1;
+            if (chapter != null)
+            {
+                for (int i = 0; i < chapter.Stages.Count; i++)
+                {
+                    if (!IsStageUnlocked(chapter.Stages[i])) continue;
+                    firstUnlocked = i;
+                    break;
+                }
+            }
+            selectedStage.Value = firstUnlocked;
             selectedChapter.Value = chapterIndex;
         }
 
-        // 공용 버튼의 순번을 클릭 시점에 선택된 챕터의 스테이지 ID로 바꿉니다.
+        // 호스트가 선택한 카드 테두리를 참가자에게도 표시합니다.
         private void SelectStage(int stageIndex)
         {
             if (!CanChoose) return;
             var stage = GetStage(GetChapter(selectedChapter.Value), stageIndex);
+            if (IsStageUnlocked(stage)) selectedStage.Value = stageIndex;
+        }
+
+        private void OnPlayClicked()
+        {
+            if (!CanChoose) return;
+            var stage = GetStage(GetChapter(selectedChapter.Value), selectedStage.Value);
             if (IsStageUnlocked(stage)) _ = room.StartGameAsync(stage.Id);
+        }
+
+        private void BindCard(StageSelectionCard card, int index) => Bind(card.Button, () => SelectStage(index));
+
+        private void RefreshCards(StageCatalog.Chapter chapter, bool canChoose)
+        {
+            if (!stageGrid || !stageCardTemplate) return;
+            int count = chapter?.Stages.Count ?? 0;
+            int columns = count <= 4 ? 2 : 3;
+            stageGrid.constraintCount = columns;
+            stageGrid.cellSize = columns == 2 ? new Vector2(565f, 322f) : new Vector2(486f, 322f);
+            int rows = Mathf.CeilToInt((float)count / columns);
+            float height = rows * (stageGrid.cellSize.y + stageGrid.spacing.y) - stageGrid.spacing.y;
+            var content = (RectTransform)stageGrid.transform;
+            float viewportHeight = ((RectTransform)content.parent).rect.height;
+            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(viewportHeight, height + 12f));
+
+            for (int i = 0; i < count; i++)
+            {
+                if (i == cards.Count)
+                {
+                    var card = Instantiate(stageCardTemplate, stageGrid.transform);
+                    card.name = $"Stage{i + 1}Button";
+                    cards.Add(card);
+                    BindCard(card, i);
+                }
+                var stage = chapter.Stages[i];
+                cards[i].gameObject.SetActive(stage != null);
+                if (stage == null) continue;
+                cards[i].Show($"{selectedChapter.Value + 1}-{i + 1}", stage.Thumbnail, IsStageUnlocked(stage),
+                    i == selectedStage.Value, canChoose);
+            }
+            for (int i = count; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
         }
 
         private void OnBackToLobbyClicked()
@@ -167,12 +226,18 @@ namespace JumpJumpJumpJump.Networking
             if (chapterTitleText) chapterTitleText.text = currentChapter?.Name ?? string.Empty;
 
             for (int i = 0; i < chapterButtons.Length; i++)
-                RefreshButton(chapterButtons[i], chapterButtonVisuals[i], HasUnlockedStage(GetChapter(i)), canChoose);
-
-            for (int i = 0; i < stageButtons.Length; i++)
             {
-                var stage = GetStage(currentChapter, i);
-                RefreshButton(stageButtons[i], stageButtonVisuals[i], IsStageUnlocked(stage), canChoose);
+                if (!chapterButtons[i]) continue;
+                var chapter = GetChapter(i);
+                chapterButtons[i].gameObject.SetActive(chapter != null);
+                if (chapter != null && chapterButtonVisuals[i].Label) chapterButtonVisuals[i].Label.text = chapter.Name;
+                RefreshButton(chapterButtons[i], chapterButtonVisuals[i], HasUnlockedStage(chapter), canChoose);
+            }
+            RefreshCards(currentChapter, canChoose);
+            if (playButton)
+            {
+                playButton.gameObject.SetActive(isHost && currentChapter != null);
+                playButton.interactable = canChoose && IsStageUnlocked(GetStage(currentChapter, selectedStage.Value));
             }
             if (backToChaptersButton)
             {
