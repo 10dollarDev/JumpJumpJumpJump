@@ -42,20 +42,85 @@ namespace JumpJumpJumpJump.Networking
         {
             if (!string.IsNullOrWhiteSpace(stageId))
             {
-                foreach (Chapter chapter in chapters)
+                foreach (var candidate in GetOrderedStages())
                 {
-                    if (chapter == null) continue;
-                    foreach (Stage candidate in chapter.Stages)
-                    {
-                        if (candidate?.Id != stageId) continue;
-                        stage = candidate;
-                        return true;
-                    }
+                    if (candidate.Id != stageId) continue;
+                    stage = candidate;
+                    return true;
                 }
             }
 
             stage = null;
             return false;
+        }
+
+        // 시작 스테이지부터 이어서 깬 범위와 그다음 한 스테이지를 엽니다.
+        internal int GetUnlockedStageCount(StageProgressStore progress)
+        {
+            int count = 0;
+            foreach (var stage in GetStagesFromFirst())
+            {
+                count++;
+                if (progress == null || !progress.HasCleared(stage.Id)) break;
+            }
+            return count;
+        }
+
+        // 한 방의 해금 범위를 같은 카탈로그 순서로 해석합니다.
+        internal bool IsStageUnlocked(string stageId, int unlockedCount)
+        {
+            foreach (var stage in GetStagesFromFirst())
+            {
+                if (unlockedCount-- <= 0) break;
+                if (stage.Id == stageId) return true;
+            }
+            return false;
+        }
+
+        // 자동 진행은 지금 스테이지와 같은 챕터 안에서만 다음 항목을 찾습니다.
+        internal bool TryGetNextStageInChapter(string stageId, out Stage nextStage)
+        {
+            if (!string.IsNullOrWhiteSpace(stageId))
+            {
+                foreach (var chapter in chapters)
+                {
+                    if (chapter == null) continue;
+                    bool found = false;
+                    foreach (var stage in chapter.Stages)
+                    {
+                        if (stage == null || string.IsNullOrWhiteSpace(stage.Id)) continue;
+                        if (found)
+                        {
+                            nextStage = stage;
+                            return true;
+                        }
+                        found = stage.Id == stageId;
+                    }
+                    if (found) break;
+                }
+            }
+            nextStage = null;
+            return false;
+        }
+
+        private IEnumerable<Stage> GetStagesFromFirst()
+        {
+            bool started = false;
+            foreach (var stage in GetOrderedStages())
+            {
+                started |= stage.Id == firstStageId;
+                if (started) yield return stage;
+            }
+        }
+
+        private IEnumerable<Stage> GetOrderedStages()
+        {
+            foreach (var chapter in chapters)
+            {
+                if (chapter == null) continue;
+                foreach (var stage in chapter.Stages)
+                    if (stage != null && !string.IsNullOrWhiteSpace(stage.Id)) yield return stage;
+            }
         }
     }
 }

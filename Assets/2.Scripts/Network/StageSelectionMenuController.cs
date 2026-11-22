@@ -12,18 +12,13 @@ namespace JumpJumpJumpJump.Networking
     [RequireComponent(typeof(NetworkObject))]
     public sealed class StageSelectionMenuController : NetworkBehaviour
     {
-        [Serializable]
-        private sealed class ChapterView
-        {
-            public Button chapterButton;
-            public GameObject stagePanel;
-            [Tooltip("카탈로그의 이 챕터 스테이지 순서대로 연결")]
-            public Button[] stageButtons = Array.Empty<Button>();
-        }
-
         [SerializeField] private GameObject chapterPanel;
         [SerializeField, Tooltip("카탈로그의 챕터 순서대로 연결")]
-        private ChapterView[] chapterViews = Array.Empty<ChapterView>();
+        private Button[] chapterButtons = Array.Empty<Button>();
+        [SerializeField, Tooltip("선택한 챕터의 스테이지를 표시하는 공용 패널")]
+        private GameObject stagePanel;
+        [SerializeField, Tooltip("공용 패널의 스테이지 버튼을 1번부터 순서대로 연결")]
+        private Button[] stageButtons = Array.Empty<Button>();
         [SerializeField] private Button backToChaptersButton;
         [SerializeField] private Button backToLobbyButton;
         [SerializeField] private Button leaveRoomButton;
@@ -33,7 +28,12 @@ namespace JumpJumpJumpJump.Networking
         // -1은 챕터 목록입니다. 한 빌드의 모든 PC가 같은 카탈로그 순서를 사용합니다.
         private readonly NetworkVariable<int> selectedChapter = new(-1,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        // 호스트 기록으로 열린 범위만 공유하며 각 참가자의 파일은 로컬에 둡니다.
+        private readonly NetworkVariable<int> unlockedStageCount = new(0,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly List<(Button Button, UnityAction Action)> bindings = new();
+        private (GameObject LockIcon, TMP_Text Label)[] chapterButtonVisuals;
+        private (GameObject LockIcon, TMP_Text Label)[] stageButtonVisuals;
         private RoomReturnController session;
         private RoomConnection room;
 
@@ -44,20 +44,11 @@ namespace JumpJumpJumpJump.Networking
             session = RoomReturnController.Instance;
             room = session ? session.Connection : null;
             if (session) session.Changed += Refresh;
-            selectedChapter.OnValueChanged += OnChapterChanged;
+            selectedChapter.OnValueChanged += OnSelectionChanged;
+            unlockedStageCount.OnValueChanged += OnSelectionChanged;
 
-            for (int chapterIndex = 0; chapterIndex < chapterViews.Length; chapterIndex++)
-            {
-                var view = chapterViews[chapterIndex];
-                if (view == null) continue;
-                int chapter = chapterIndex;
-                Bind(view.chapterButton, () => SelectChapter(chapter));
-                for (int stageIndex = 0; stageIndex < view.stageButtons.Length; stageIndex++)
-                {
-                    int stage = stageIndex;
-                    Bind(view.stageButtons[stageIndex], () => SelectStage(chapter, stage));
-                }
-            }
+            chapterButtonVisuals = BindSelectionButtons(chapterButtons, SelectChapter);
+            stageButtonVisuals = BindSelectionButtons(stageButtons, SelectStage);
             Bind(backToChaptersButton, () => SelectChapter(-1));
             Bind(backToLobbyButton, OnBackToLobbyClicked);
             Bind(leaveRoomButton, OnLeaveRoomClicked);
@@ -67,13 +58,19 @@ namespace JumpJumpJumpJump.Networking
         private void OnDisable()
         {
             if (session) session.Changed -= Refresh;
-            selectedChapter.OnValueChanged -= OnChapterChanged;
+            selectedChapter.OnValueChanged -= OnSelectionChanged;
+            unlockedStageCount.OnValueChanged -= OnSelectionChanged;
             foreach (var binding in bindings)
                 if (binding.Button) binding.Button.onClick.RemoveListener(binding.Action);
             bindings.Clear();
         }
 
-        public override void OnNetworkSpawn() => Refresh();
+        public override void OnNetworkSpawn()
+        {
+            if (IsServer && room) unlockedStageCount.Value = room.UnlockedStageCount;
+            Refresh();
+        }
+
         public override void OnNetworkDespawn() => Refresh();
 
         // Inspector에서는 버튼 참조만 연결하고 클릭 함수는 실행 중에 등록합니다.
@@ -84,7 +81,32 @@ namespace JumpJumpJumpJump.Networking
             bindings.Add((button, action));
         }
 
-        private void OnChapterChanged(int previous, int current) => Refresh();
+        // 활성화할 때 버튼 문구와 직계 자물쇠 Image를 한 번씩 찾아 둡니다.
+        private (GameObject LockIcon, TMP_Text Label)[] BindSelectionButtons(Button[] buttons, Action<int> select)
+        {
+            var visuals = new (GameObject LockIcon, TMP_Text Label)[buttons.Length];
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                Button button = buttons[i];
+                if (!button) continue;
+                int index = i;
+                Bind(button, () => select(index));
+                visuals[i].Label = button.GetComponentInChildren<TMP_Text>(true);
+
+                Transform child = button.transform.Find("LockIcon");
+                if (!child) child = button.transform.Find("LockImage");
+                if (!child || !child.TryGetComponent<Image>(out var icon)) continue;
+                icon.raycastTarget = false;
+                // 스프라이트의 외곽 투명도는 두고 Image의 색상 투명도만 최대치로 맞춥니다.
+                Color tint = icon.color;
+                tint.a = 1f;
+                icon.color = tint;
+                visuals[i].LockIcon = child.gameObject;
+            }
+            return visuals;
+        }
+
+        private void OnSelectionChanged(int previous, int current) => Refresh();
 
         private StageCatalog.Chapter GetChapter(int chapterIndex)
         {
@@ -93,13 +115,20 @@ namespace JumpJumpJumpJump.Networking
             return room.Catalog.Chapters[chapterIndex];
         }
 
+        private static StageCatalog.Stage GetStage(StageCatalog.Chapter chapter, int stageIndex)
+            => chapter != null && stageIndex >= 0 && stageIndex < chapter.Stages.Count
+                ? chapter.Stages[stageIndex] : null;
+
         private bool HasUnlockedStage(StageCatalog.Chapter chapter)
         {
             if (chapter == null) return false;
             foreach (var stage in chapter.Stages)
-                if (stage != null && room.IsStageUnlocked(stage.Id)) return true;
+                if (IsStageUnlocked(stage)) return true;
             return false;
         }
+
+        private bool IsStageUnlocked(StageCatalog.Stage stage)
+            => IsSpawned && stage != null && room.Catalog.IsStageUnlocked(stage.Id, unlockedStageCount.Value);
 
         // 호스트가 챕터를 펼치거나 닫으면 각 참가자의 화면도 같이 바뀝니다.
         private void SelectChapter(int chapterIndex)
@@ -108,14 +137,12 @@ namespace JumpJumpJumpJump.Networking
             selectedChapter.Value = chapterIndex;
         }
 
-        // 클릭한 스테이지의 ID만 연결 컴포넌트에 전달해 시작 권한을 다시 검사합니다.
-        private void SelectStage(int chapterIndex, int stageIndex)
+        // 공용 버튼의 순번을 클릭 시점에 선택된 챕터의 스테이지 ID로 바꿉니다.
+        private void SelectStage(int stageIndex)
         {
-            if (!CanChoose || selectedChapter.Value != chapterIndex) return;
-            var chapter = GetChapter(chapterIndex);
-            if (chapter == null || stageIndex < 0 || stageIndex >= chapter.Stages.Count) return;
-            var stage = chapter.Stages[stageIndex];
-            if (stage != null) _ = room.StartGameAsync(stage.Id);
+            if (!CanChoose) return;
+            var stage = GetStage(GetChapter(selectedChapter.Value), stageIndex);
+            if (IsStageUnlocked(stage)) _ = room.StartGameAsync(stage.Id);
         }
 
         private void OnBackToLobbyClicked()
@@ -131,26 +158,21 @@ namespace JumpJumpJumpJump.Networking
         // 화면은 전원에게 표시하고, 호스트에게만 열린 챕터와 스테이지 조작을 허용합니다.
         private void Refresh()
         {
-            int chapterIndex = selectedChapter.Value;
+            if (!isActiveAndEnabled) return;
             bool canChoose = CanChoose;
             bool isHost = room && room.IsLocalHost;
-            var currentChapter = GetChapter(chapterIndex);
+            var currentChapter = GetChapter(selectedChapter.Value);
             if (chapterPanel) chapterPanel.SetActive(currentChapter == null);
+            if (stagePanel) stagePanel.SetActive(currentChapter != null);
             if (chapterTitleText) chapterTitleText.text = currentChapter?.Name ?? string.Empty;
 
-            for (int i = 0; i < chapterViews.Length; i++)
+            for (int i = 0; i < chapterButtons.Length; i++)
+                RefreshButton(chapterButtons[i], chapterButtonVisuals[i], HasUnlockedStage(GetChapter(i)), canChoose);
+
+            for (int i = 0; i < stageButtons.Length; i++)
             {
-                var view = chapterViews[i];
-                if (view == null) continue;
-                var chapter = GetChapter(i);
-                if (view.chapterButton) view.chapterButton.interactable = canChoose && HasUnlockedStage(chapter);
-                if (view.stagePanel) view.stagePanel.SetActive(i == chapterIndex && currentChapter != null);
-                for (int j = 0; j < view.stageButtons.Length; j++)
-                {
-                    var stage = chapter != null && j < chapter.Stages.Count ? chapter.Stages[j] : null;
-                    if (view.stageButtons[j]) view.stageButtons[j].interactable = canChoose && i == chapterIndex
-                        && stage != null && room.IsStageUnlocked(stage.Id);
-                }
+                var stage = GetStage(currentChapter, i);
+                RefreshButton(stageButtons[i], stageButtonVisuals[i], IsStageUnlocked(stage), canChoose);
             }
             if (backToChaptersButton)
             {
@@ -164,6 +186,15 @@ namespace JumpJumpJumpJump.Networking
             }
             if (leaveRoomButton) leaveRoomButton.interactable = session && session.CanLeaveGame;
             if (statusText) statusText.text = session ? session.Status : "Start from the title scene to connect.";
+        }
+
+        // 잠긴 버튼은 자물쇠를, 열린 버튼은 문구를 보여 줍니다.
+        private static void RefreshButton(Button button, (GameObject LockIcon, TMP_Text Label) visual,
+            bool unlocked, bool canChoose)
+        {
+            if (button) button.interactable = canChoose && unlocked;
+            if (visual.Label) visual.Label.enabled = unlocked;
+            if (visual.LockIcon) visual.LockIcon.SetActive(!unlocked);
         }
     }
 }
