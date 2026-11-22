@@ -70,6 +70,7 @@ namespace JumpJumpJumpJump.Networking
         public override bool CanOpenStageSelection => base.CanOpenStageSelection && CanLoadRoomScene
             && admittedClients.IsSubsetOf(connectedPlayers);
         public override bool CanStartGame => base.CanStartGame && CanLoadRoomScene;
+        public override bool CanReturnToStageSelection => base.CanReturnToStageSelection && CanLoadRoomScene;
         public override bool CanReturnToLobby => base.CanReturnToLobby && CanLoadRoomScene;
 
         // 실패 상태로 바뀌었더라도 NGO의 종료가 끝나기 전에는 새 접속을 허용하지 않습니다.
@@ -195,6 +196,7 @@ namespace JumpJumpJumpJump.Networking
             steamTransport = gameObject.AddComponent<SteamNetworkingSocketsTransport>();
             steamTransport.ConnectToSteamID = hostId;
             manager.NetworkConfig.NetworkTransport = steamTransport;
+            LoadProgressProfile(localId.ToString(CultureInfo.InvariantCulture));
             connectionInfo = (target == null ? localId : hostId).ToString(CultureInfo.InvariantCulture);
             return true;
         }
@@ -242,6 +244,7 @@ namespace JumpJumpJumpJump.Networking
             directTransport.SetConnectionData(true, target?.Address.ToString() ?? "127.0.0.1",
                 (ushort)(target?.Port ?? hostPort), "0.0.0.0");
             manager.NetworkConfig.NetworkTransport = directTransport;
+            LoadProgressProfile("DirectTest");
             connectionInfo = target?.ToString() ?? string.Empty;
             return true;
         }
@@ -336,10 +339,10 @@ namespace JumpJumpJumpJump.Networking
             if (response.Approved && admittedClients.Add(request.ClientNetworkId)) NotifyChanged();
         }
 
-        // 로비의 시작 버튼은 참가자 전원을 먼저 선택 씬으로 이동시킵니다.
+        // 로비에서 시작하거나 게임에서 나올 때 참가자 전원을 선택 씬으로 이동시킵니다.
         public override Task OpenStageSelectionAsync()
         {
-            if (!CanOpenStageSelection) return Task.CompletedTask;
+            if (!CanOpenStageSelection && !CanReturnToStageSelection) return Task.CompletedTask;
             if (!Catalog || !IsStageUnlocked(Catalog.FirstStageId))
             {
                 SetState(State, "Assign a Stage Catalog with a valid first stage.", ConnectionInfo);
@@ -358,7 +361,7 @@ namespace JumpJumpJumpJump.Networking
                 SetState(State, "This stage is locked or unavailable.", ConnectionInfo);
                 return Task.CompletedTask;
             }
-            LoadRoomScene(stage.SceneName, RoomState.LoadingGame);
+            LoadRoomScene(stage.SceneName, RoomState.LoadingGame, stage.Id);
             return Task.CompletedTask;
         }
 
@@ -369,8 +372,17 @@ namespace JumpJumpJumpJump.Networking
             return Task.CompletedTask;
         }
 
+        // 같은 챕터의 다음 스테이지를 열고, 챕터가 끝났거나 열 수 없으면 선택 화면으로 돌아갑니다.
+        internal override void ContinueAfterStageClear()
+        {
+            if (!CanReturnToStageSelection || !IsGameReady) return;
+            if (Catalog && Catalog.TryGetNextStageInChapter(ActiveStageId, out var next)
+                && IsStageUnlocked(next.Id) && LoadRoomScene(next.SceneName, RoomState.LoadingGame, next.Id)) return;
+            _ = OpenStageSelectionAsync();
+        }
+
         // 로딩을 요청하기 전에 방 상태를 바꿔 중복 요청과 새 참가를 막습니다.
-        private void LoadRoomScene(string sceneName, RoomState loadingState)
+        private bool LoadRoomScene(string sceneName, RoomState loadingState, string stageId = null)
         {
             sceneName = sceneName?.Trim();
             RoomState previousState = State;
@@ -378,25 +390,33 @@ namespace JumpJumpJumpJump.Networking
                 || !Application.CanStreamedLevelBeLoaded(sceneName) || SceneManager.GetSceneByName(sceneName).isLoaded)
             {
                 SetState(previousState, "Check the destination scene name and add it to the Scene List.", ConnectionInfo);
-                return;
+                return false;
             }
 
+            string previousStageId = ActiveStageId;
+            bool previousReady = IsGameReady;
+            string failure;
+            SetActiveStage(stageId);
             SetState(loadingState, GetSceneLoadingStatus(loadingState), ConnectionInfo);
             try
             {
                 // 한 번의 NGO 씬 전환으로 호스트와 연결된 참가자 전원이 이동합니다.
                 var result = networkScenes.LoadScene(sceneName, LoadSceneMode.Single);
-                if (result != SceneEventProgressStatus.Started)
-                    SetState(previousState, $"Could not load the scene ({result}). Please try again.", ConnectionInfo);
+                if (result == SceneEventProgressStatus.Started) return true;
+                failure = $"Could not load the scene ({result}). Please try again.";
             }
             catch (Exception exception)
             {
-                SetState(previousState, "Unable to load the scene. Check the Scene List and try again.", ConnectionInfo);
+                failure = "Unable to load the scene. Check the Scene List and try again.";
                 _ = exception;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Debug.LogException(exception, this);
 #endif
             }
+            // 로딩 요청이 거절되면 방과 현재 스테이지의 준비 상태를 함께 복원합니다.
+            SetActiveStage(previousStageId);
+            SetState(previousState, failure, ConnectionInfo, previousReady);
+            return false;
         }
 
         // 참가자도 같은 씬 이름을 기준으로 로비·선택 화면·실제 스테이지를 구분합니다.

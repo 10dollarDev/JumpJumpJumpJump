@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -41,6 +42,9 @@ namespace JumpJumpJumpJump.Networking
         public virtual string JoinInputHint => "Host address";
         public string ConnectionInfo { get; private set; } = string.Empty;
         public bool IsGameReady { get; private set; }
+        internal string ActiveStageId { get; private set; }
+        internal int UnlockedStageCount => stageCatalog ? stageCatalog.GetUnlockedStageCount(progress) : 0;
+        private StageProgressStore progress;
         // 씬 복귀와 새 접속 전에 통신 제공자의 실제 종료 완료 여부를 확인합니다.
         public virtual bool IsNetworkStopped => !IsBusy && !IsInRoom;
         public bool IsBusy => State == RoomState.Connecting || State == RoomState.Leaving
@@ -53,6 +57,7 @@ namespace JumpJumpJumpJump.Networking
             || State == RoomState.Playing || State == RoomState.ReturningToLobby;
         public bool IsLocalHost => Array.Exists(players, player => player.IsLocal && player.IsHost);
         public virtual bool CanOpenStageSelection => State == RoomState.Hosting && players.Length >= 2 && IsLocalHost;
+        public virtual bool CanReturnToStageSelection => State == RoomState.Playing && players.Length >= 2 && IsLocalHost;
         public virtual bool CanStartGame => State == RoomState.SelectingStage && players.Length >= 2 && IsLocalHost;
         public virtual bool CanReturnToLobby => IsLocalHost
             && (State == RoomState.SelectingStage || State == RoomState.StageSelectionFailed);
@@ -69,10 +74,32 @@ namespace JumpJumpJumpJump.Networking
         public abstract Task OpenStageSelectionAsync();
         public abstract Task StartGameAsync(string stageId);
         public abstract Task ReturnToLobbyAsync();
+        internal abstract void ContinueAfterStageClear();
 
-        // 현재는 첫 스테이지만 열어 두고 UI와 호스트가 같은 해금 규칙을 사용합니다.
-        public bool IsStageUnlocked(string stageId) => stageCatalog && stageId == stageCatalog.FirstStageId
-            && stageCatalog.TryGetStage(stageId, out _);
+        // 호스트는 이 PC에서 읽은 진행도로 실제 시작을 승인합니다.
+        public bool IsStageUnlocked(string stageId)
+            => stageCatalog && stageCatalog.IsStageUnlocked(stageId, UnlockedStageCount);
+
+        protected void LoadProgressProfile(string profileFolder)
+        {
+            string dataPath = Application.persistentDataPath;
+            string relativePath = Path.Combine("Saves", profileFolder, "progress.json");
+            string path = Path.Combine(dataPath, relativePath);
+
+            // 회사 폴더가 바뀐 PC에서도 같은 계정의 이전 클리어 기록을 이어서 읽습니다.
+            var companyFolder = string.IsNullOrEmpty(dataPath) ? null : Directory.GetParent(dataPath);
+            string legacyPath = companyFolder?.Parent != null && companyFolder.Name == Application.companyName
+                ? Path.Combine(companyFolder.Parent.FullName, "DefaultCompany", Application.productName, relativePath)
+                : null;
+            progress = new StageProgressStore(path, legacyPath);
+        }
+
+        // 선택에서 확정된 ID를 기록해 씬 파일명이 바뀌어도 같은 진행도를 사용합니다.
+        protected void SetActiveStage(string stageId) => ActiveStageId = stageId;
+
+        internal bool TryRecordLocalClear(string stageId)
+            => stageCatalog && stageCatalog.TryGetStage(stageId, out _)
+                && progress != null && progress.TryRecordClear(stageId);
 
         // 새 타이틀의 연결 컴포넌트에 직전 세션의 종료 사유를 한 번 복원합니다.
         public void RestoreTitleNotice(string message, bool failed)
@@ -100,12 +127,13 @@ namespace JumpJumpJumpJump.Networking
         }
 
         // 접속 정보는 연결된 방에서 표시하고 실패·종료 시 지웁니다.
-        protected void SetState(RoomState state, string status, string connectionInfo = "")
+        protected void SetState(RoomState state, string status, string connectionInfo = "", bool? gameReady = null)
         {
             State = state;
             this.status = status;
             ConnectionInfo = connectionInfo;
-            if (state != RoomState.Playing) IsGameReady = false;
+            IsGameReady = state == RoomState.Playing && (gameReady ?? IsGameReady);
+            if (state != RoomState.LoadingGame && state != RoomState.Playing) ActiveStageId = null;
             if (state == RoomState.Idle || state == RoomState.Failed)
                 players = Array.Empty<RoomPlayer>();
             NotifyChanged();
