@@ -22,6 +22,8 @@ namespace JumpJumpJumpJump.Networking
         private float connectionWaitSeconds = 3f;
         [SerializeField, Min(0f), Tooltip("사망 또는 재시도 요청 뒤 시작 지점으로 돌아가기 전 대기 시간")]
         private float retryDelaySeconds = 0.6f;
+        [SerializeField, Min(0f), Tooltip("클리어 후 다음 스테이지 또는 선택 화면으로 이동하기 전 대기 시간")]
+        private float clearTransitionDelaySeconds = 2f;
         [SerializeField, Tooltip("직접 만든 게임 상태 TMP Text를 선택적으로 연결")]
         private TMP_Text statusText;
 
@@ -43,6 +45,8 @@ namespace JumpJumpJumpJump.Networking
         private double nextHeartbeat;
         private double lastHostHeartbeat;
         private double retryAt;
+        private double continueAt = double.PositiveInfinity;
+        private bool progressSaveFailed;
         private uint localSequence;
         private bool started;
         private bool gameplayEnabled;
@@ -97,6 +101,12 @@ namespace JumpJumpJumpJump.Networking
             {
                 if (phase.Value == SharedGamePhase.Retrying && now >= retryAt)
                     RestartStage();
+                else if (phase.Value == SharedGamePhase.Cleared && now >= continueAt
+                    && connection.CanReturnToStageSelection && AllPlayersResponsive(now))
+                {
+                    continueAt = double.PositiveInfinity;
+                    connection.ContinueAfterStageClear();
+                }
                 else if (phase.Value == SharedGamePhase.Playing || phase.Value == SharedGamePhase.WaitingForConnection)
                     SetPhase(AllPlayersResponsive(now) ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
             }
@@ -137,6 +147,8 @@ namespace JumpJumpJumpJump.Networking
         {
             if (!CanResolveStage()) return false;
             SetPhase(SharedGamePhase.Cleared);
+            RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
+            continueAt = Time.realtimeSinceStartupAsDouble + clearTransitionDelaySeconds;
             return true;
         }
 
@@ -174,6 +186,14 @@ namespace JumpJumpJumpJump.Networking
         {
             if (reachedGoal) TryClearStage();
             else TryFailStage();
+        }
+
+        // 호스트가 확정한 스테이지 ID를 그 판의 각 PC에서 자기 진행도에 기록합니다.
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+        private void RecordStageClearRpc(string stageId)
+        {
+            if (IsSpawned && connection && connection.IsInSessionScene)
+                progressSaveFailed = !connection.TryRecordLocalClear(stageId);
         }
 
         private void BeginRetry()
@@ -237,6 +257,7 @@ namespace JumpJumpJumpJump.Networking
         // 위치·물리·점프·권한을 초기 상태로 되돌리고 현재 참가 인원을 적용합니다.
         private void RestartStage()
         {
+            progressSaveFailed = false;
             SetPhase(SharedGamePhase.Loading);
             roster.Clear();
             foreach (RoomPlayer player in connection.Players) roster.Add(player.ClientId);
@@ -319,10 +340,13 @@ namespace JumpJumpJumpJump.Networking
         // 참가자 응답과 참가자 측 호스트 수신 여부를 함께 검사합니다.
         private bool AllPlayersResponsive(double now)
         {
-            foreach (ulong clientId in roster)
+            foreach (var player in connection.Players)
+            {
+                ulong clientId = player.ClientId;
                 if (clientId != NetworkManager.LocalClientId
                     && (!heartbeats.TryGetValue(clientId, out double last) || now - last > connectionWaitSeconds
                         || !hostReachable.TryGetValue(clientId, out bool reachable) || !reachable)) return false;
+            }
             return true;
         }
 
@@ -351,7 +375,9 @@ namespace JumpJumpJumpJump.Networking
                 SharedGamePhase.LoadFailed => "Scene loading did not complete. Gameplay is paused.",
                 SharedGamePhase.Disconnected => "The room connection has ended.",
                 SharedGamePhase.Retrying => "Retrying the stage...",
-                SharedGamePhase.Cleared => "Stage cleared!",
+                SharedGamePhase.Cleared => progressSaveFailed
+                    ? "Stage cleared, but progress could not be saved."
+                    : "Stage cleared!",
                 _ => "Waiting for all players to load..."
             };
         }

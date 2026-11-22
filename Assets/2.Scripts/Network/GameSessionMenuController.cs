@@ -5,10 +5,11 @@ using UnityEngine.UI;
 
 namespace JumpJumpJumpJump.Networking
 {
-    // 직접 만든 게임 Canvas의 나가기 버튼과 선택적인 종료 안내 Text를 연결합니다.
+    // 게임 Canvas의 나가기, 스테이지 선택, 재시도 버튼을 연결합니다.
     public sealed class GameSessionMenuController : MonoBehaviour
     {
         [SerializeField] private Button leaveGameButton;
+        [SerializeField] private Button stageSelectButton;
         [SerializeField] private Button retryStageButton;
         [SerializeField] private SharedCharacterNetworkController stageController;
         [SerializeField, Tooltip("공유 캐릭터 진행 Text와 별도로 사용할 선택적인 종료 안내 Text")]
@@ -19,6 +20,7 @@ namespace JumpJumpJumpJump.Networking
         private void OnEnable()
         {
             BindButton(leaveGameButton, OnLeaveGameClicked);
+            BindButton(stageSelectButton, OnStageSelectClicked);
             BindButton(retryStageButton, OnRetryStageClicked);
             if (stageController) stageController.StageStateChanged += Refresh;
             ResolveSession();
@@ -29,6 +31,7 @@ namespace JumpJumpJumpJump.Networking
         private void OnDisable()
         {
             if (leaveGameButton) leaveGameButton.onClick.RemoveListener(OnLeaveGameClicked);
+            if (stageSelectButton) stageSelectButton.onClick.RemoveListener(OnStageSelectClicked);
             if (retryStageButton) retryStageButton.onClick.RemoveListener(OnRetryStageClicked);
             if (stageController) stageController.StageStateChanged -= Refresh;
             if (session) session.Changed -= Refresh;
@@ -78,10 +81,24 @@ namespace JumpJumpJumpJump.Networking
             if (stageController) stageController.RequestRetry();
         }
 
+        // 호스트가 방을 유지한 채 모든 참가자를 스테이지 선택 화면으로 이동시킵니다.
+        public async void OnStageSelectClicked()
+        {
+            var connection = session ? session.Connection : null;
+            if (connection && connection.CanReturnToStageSelection)
+                await connection.OpenStageSelectionAsync();
+        }
+
         // 복귀 중 중복 클릭을 막고 네트워크가 없는 단독 씬 실행도 안내합니다.
         private void Refresh()
         {
             if (leaveGameButton) leaveGameButton.interactable = session && session.CanLeaveGame;
+            if (stageSelectButton)
+            {
+                var connection = session ? session.Connection : null;
+                stageSelectButton.gameObject.SetActive(connection && connection.IsLocalHost);
+                stageSelectButton.interactable = connection && connection.CanReturnToStageSelection;
+            }
             if (retryStageButton) retryStageButton.interactable = stageController && stageController.CanRetryStage;
             if (statusText) statusText.text = session ? session.Status : "Start from the title scene to connect.";
         }
