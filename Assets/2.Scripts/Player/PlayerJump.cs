@@ -6,16 +6,19 @@ using UnityEngine;
 public class PlayerJump : NetworkBehaviour
 {
     [SerializeField, Min(0f)]
-    private float jumpVelocity = 7f;
+    private float jumpVelocity = 8f;
 
     [SerializeField, Min(0f)]
-    private float jumpHoldAcceleration = 18f;
+    private float jumpHoldAcceleration = 12f;
 
     [SerializeField, Min(0.01f)]
-    private float maxJumpHoldTime = 0.35f;
+    private float maxJumpHoldTime = 0.3f;
 
     [SerializeField, Min(1f)]
-    private float fallGravityMultiplier = 1.4f;
+    private float fallGravityMultiplier = 1.6f;
+
+    [SerializeField, Range(0f, 1f)]
+    private float jumpReleaseVelocityMultiplier = 0.55f;
 
     [SerializeField]
     private LayerMask groundLayers = ~0;
@@ -144,7 +147,7 @@ public class PlayerJump : NetworkBehaviour
             return;
 
         Vector2 velocity = body.linearVelocity;
-        velocity.y = 0f;
+        velocity.y *= jumpReleaseVelocityMultiplier;
         body.linearVelocity = velocity;
     }
 
