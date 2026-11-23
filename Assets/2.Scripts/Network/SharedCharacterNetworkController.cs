@@ -10,7 +10,8 @@ namespace JumpJumpJumpJump.Networking
 {
     public enum SharedGamePhase : byte
     {
-        Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected, Retrying, Cleared
+        Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected,
+        Retrying, Cleared
     }
 
     // 기존 방 정보와 팀원의 이동·권한 기능을 연결하며 점프 누르기·떼기를 호스트에 전달합니다.
@@ -134,6 +135,26 @@ namespace JumpJumpJumpJump.Networking
         private void SendLocalInput(bool pressed)
             => SubmitJumpInputRpc(++localSequence, inputWindow.Value, pressed);
 
+        // 낙사와 가시가 같은 호스트 재시도 경로를 사용합니다.
+        public bool TryFailStage()
+        {
+            if (!CanResolveStage()) return false;
+            BeginRetry();
+            return true;
+        }
+
+        public bool TryClearStage()
+        {
+            if (!CanResolveStage()) return false;
+            SetPhase(SharedGamePhase.Cleared);
+            RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
+            continueAt = Time.realtimeSinceStartupAsDouble + clearTransitionDelaySeconds;
+            return true;
+        }
+
+        private bool CanResolveStage()
+            => IsSpawned && IsServer && gameplayEnabled && phase.Value == SharedGamePhase.Playing;
+
         // 클라이언트가 주장한 슬롯 대신 NGO가 제공하는 실제 발신자 ID를 검사합니다.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void SubmitJumpInputRpc(uint sequence, uint window, bool pressed, RpcParams rpcParams = default)
@@ -163,16 +184,8 @@ namespace JumpJumpJumpJump.Networking
         // 호스트에서 공유 캐릭터가 위험물이나 골에 닿았을 때만 진행 상태를 확정합니다.
         public void ResolveStageTrigger(bool reachedGoal)
         {
-            if (!IsSpawned || !IsServer || !gameplayEnabled || phase.Value != SharedGamePhase.Playing) return;
-            if (!reachedGoal)
-            {
-                BeginRetry();
-                return;
-            }
-
-            SetPhase(SharedGamePhase.Cleared);
-            RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
-            continueAt = Time.realtimeSinceStartupAsDouble + clearTransitionDelaySeconds;
+            if (reachedGoal) TryClearStage();
+            else TryFailStage();
         }
 
         // 호스트가 확정한 스테이지 ID를 그 판의 각 PC에서 자기 진행도에 기록합니다.
@@ -218,7 +231,8 @@ namespace JumpJumpJumpJump.Networking
                     // 연결 종료를 확인한 참가자의 홀드는 이전 슬롯 기준으로 끊습니다.
                     for (int slot = 0; slot < roster.Count; slot++)
                         if (!IsStillInRoom(roster[slot])) jump.ReleaseJumpForPlayer(slot);
-                    if (phase.Value != SharedGamePhase.Cleared) RestartStage();
+                    if (phase.Value != SharedGamePhase.Cleared && phase.Value != SharedGamePhase.Retrying)
+                        RestartStage();
                 }
             }
             ApplyGameplayState();
