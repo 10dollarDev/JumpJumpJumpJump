@@ -74,6 +74,14 @@ public class PlayerMove : NetworkBehaviour
         body.linearVelocity = velocity;
     }
 
+    // A stage can set the departure direction after a guided landing.
+    public void SetTravelDirection(bool movingRight)
+    {
+        if (!IsSpawned || !IsServer) return;
+        moveDirection = movingRight ? 1f : -1f;
+        if (gameplayEnabled) SetHorizontalVelocity();
+    }
+
     // 온라인 로딩·통신 대기 중에는 물리를 멈추고 회복하면 기존 속도로 재개합니다.
     public void SetGameplayEnabled(bool enabled)
     {
