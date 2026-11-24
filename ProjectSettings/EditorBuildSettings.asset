@@ -18,8 +18,17 @@ EditorBuildSettings:
     path: Assets/1.Scenes/Network/Chapter01/C01_S02.unity
     guid: 4b40e54fe9306f546842cbce3a3242f2
   - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/C01_S03.unity
+    guid: 3a0b852e75442124680d4b12c6f10979
+  - enabled: 1
     path: Assets/Tests/PlayerMoveSpriteTest.unity
     guid: a7d817b8436bbbf4e92527e4c85a9ece
+  - enabled: 1
+    path: Assets/1.Scenes/Network/FarmFourFloors/Farm_Four_Floors_PreviewRoom.unity
+    guid: 93bc5d3508ba8e0439090d716093861b
+  - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/C01_S04.unity
+    guid: ca509b817cee86947898912b2c0b1d75
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

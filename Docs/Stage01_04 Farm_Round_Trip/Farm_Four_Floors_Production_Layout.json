@@ -1,0 +1,1258 @@
+{
+  "name": "농장 네 층 코스",
+  "speed": 4,
+  "dt": 0.004166666666666667,
+  "startX": 0.75,
+  "turns": [
+    0,
+    51.28,
+    103.14,
+    155.0
+  ],
+  "left": 0.17,
+  "right": 52.03,
+  "floorHeight": 3.18,
+  "goalP": 205.4,
+  "goalY": 11.4,
+  "fallY": -2.5,
+  "recovery": {
+    "left": 7.72,
+    "right": 9.83,
+    "x": 8.775
+  },
+  "demos": {
+    "drop2": {
+      "floor": 2,
+      "p": 41.48,
+      "destination": 1
+    },
+    "drop3": {
+      "floor": 3,
+      "p": 7.12,
+      "destination": 1
+    },
+    "drop4": {
+      "floor": 4,
+      "p": 12.6,
+      "destination": 3
+    }
+  },
+  "ascentRetry": {
+    "1": 48.5,
+    "2": 47.7,
+    "3": 48.6
+  },
+  "body": {
+    "half": 0.17,
+    "height": 0.44
+  },
+  "boxes": [
+    {
+      "x1": 0.0,
+      "x2": 20.0,
+      "top": 0.0,
+      "bottom": -0.26,
+      "kind": "deck",
+      "floor": 1
+    },
+    {
+      "x1": 20.77,
+      "x2": 25.23,
+      "top": 0.0,
+      "bottom": -0.26,
+      "kind": "deck",
+      "floor": 1
+    },
+    {
+      "x1": 25.23,
+      "x2": 28.05,
+      "top": 0.82,
+      "bottom": -0.26,
+      "kind": "deck",
+      "floor": 1
+    },
+    {
+      "x1": 28.05,
+      "x2": 32.39,
+      "top": 0.0,
+      "bottom": -0.26,
+      "kind": "deck",
+      "floor": 1
+    },
+    {
+      "x1": 34.14,
+      "x2": 40.67,
+      "top": 0.0,
+      "bottom": -0.26,
+      "kind": "deck",
+      "floor": 1
+    },
+    {
+      "x1": 40.67,
+      "x2": 42.37,
+      "top": 0.56,
+      "bottom": -0.26,
+      "kind": "deck",
+      "floor": 1
+    },
+    {
+      "x1": 42.37,
+      "x2": 44.37,
+      "top": 0.0,
+      "bottom": -0.26,
+      "kind": "deck",
+      "floor": 1
+    },
+    {
+      "x1": 46.37,
+      "x2": 52.23,
+      "top": 0.0,
+      "bottom": -0.26,
+      "kind": "deck",
+      "floor": 1
+    },
+    {
+      "x1": 44.78,
+      "x2": 49.55,
+      "top": 3.18,
+      "bottom": 2.92,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 41.88,
+      "x2": 44.78,
+      "top": 3.66,
+      "bottom": 2.92,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 34.53,
+      "x2": 41.88,
+      "top": 2.63,
+      "bottom": 2.37,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 25.68,
+      "x2": 34.53,
+      "top": 3.55,
+      "bottom": 2.37,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 17.18,
+      "x2": 23.03,
+      "top": 2.86,
+      "bottom": 2.6,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 12.93,
+      "x2": 17.18,
+      "top": 3.52,
+      "bottom": 2.6,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 9.83,
+      "x2": 12.93,
+      "top": 3.18,
+      "bottom": 2.92,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 2.68,
+      "x2": 7.72,
+      "top": 3.18,
+      "bottom": 2.92,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 0.0,
+      "x2": 2.68,
+      "top": 4.68,
+      "bottom": 4.42,
+      "kind": "deck",
+      "floor": 2
+    },
+    {
+      "x1": 2.65,
+      "x2": 7.72,
+      "top": 6.36,
+      "bottom": 6.1,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 9.83,
+      "x2": 15.97,
+      "top": 6.36,
+      "bottom": 6.1,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 15.97,
+      "x2": 18.27,
+      "top": 5.76,
+      "bottom": 5.5,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 18.27,
+      "x2": 22.67,
+      "top": 6.36,
+      "bottom": 5.5,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 23.8,
+      "x2": 34.99,
+      "top": 6.36,
+      "bottom": 6.1,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 34.99,
+      "x2": 36.75,
+      "top": 7.02,
+      "bottom": 6.1,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 36.75,
+      "x2": 38.5,
+      "top": 6.36,
+      "bottom": 6.1,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 39.88,
+      "x2": 43.08,
+      "top": 6.36,
+      "bottom": 6.1,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 43.08,
+      "x2": 44.59,
+      "top": 6.84,
+      "bottom": 6.1,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 44.59,
+      "x2": 52.2,
+      "top": 6.36,
+      "bottom": 6.1,
+      "kind": "deck",
+      "floor": 3
+    },
+    {
+      "x1": 38.78,
+      "x2": 49.55,
+      "top": 9.54,
+      "bottom": 9.28,
+      "kind": "deck",
+      "floor": 4
+    },
+    {
+      "x1": 28.11,
+      "x2": 37.83,
+      "top": 9.54,
+      "bottom": 9.28,
+      "kind": "deck",
+      "floor": 4
+    },
+    {
+      "x1": 25.88,
+      "x2": 28.11,
+      "top": 10.16,
+      "bottom": 9.28,
+      "kind": "deck",
+      "floor": 4
+    },
+    {
+      "x1": 22.48,
+      "x2": 25.88,
+      "top": 9.54,
+      "bottom": 9.28,
+      "kind": "deck",
+      "floor": 4
+    },
+    {
+      "x1": 10.53,
+      "x2": 20.78,
+      "top": 9.54,
+      "bottom": 9.28,
+      "kind": "deck",
+      "floor": 4
+    },
+    {
+      "x1": 3.25,
+      "x2": 8.96,
+      "top": 9.54,
+      "bottom": 9.28,
+      "kind": "deck",
+      "floor": 4
+    },
+    {
+      "x1": 0.0,
+      "x2": 3.25,
+      "top": 11.4,
+      "bottom": 11.14,
+      "kind": "deck",
+      "floor": 4
+    },
+    {
+      "x1": 16.24,
+      "x2": 18.19,
+      "top": 1.77,
+      "bottom": 1.54,
+      "kind": "roof",
+      "floor": 1
+    },
+    {
+      "x1": 36.75,
+      "x2": 41.29,
+      "top": 4.46,
+      "bottom": 4.23,
+      "kind": "roof",
+      "floor": 2
+    },
+    {
+      "x1": 27.37,
+      "x2": 29.03,
+      "top": 8.21,
+      "bottom": 7.98,
+      "kind": "roof",
+      "floor": 3
+    },
+    {
+      "x1": 44.08,
+      "x2": 45.87,
+      "top": 11.35,
+      "bottom": 11.12,
+      "kind": "roof",
+      "floor": 4
+    },
+    {
+      "x1": 16.78,
+      "x2": 18.68,
+      "top": 11.34,
+      "bottom": 11.11,
+      "kind": "roof",
+      "floor": 4
+    }
+  ],
+  "spikes": [
+    {
+      "x": 13.35,
+      "y": 0.0,
+      "w": 0.57,
+      "h": 0.46,
+      "down": false,
+      "floor": 1
+    },
+    {
+      "x": 17.11,
+      "y": 0.0,
+      "w": 0.45,
+      "h": 0.38,
+      "down": false,
+      "floor": 1
+    },
+    {
+      "x": 38.1,
+      "y": 0.0,
+      "w": 0.57,
+      "h": 0.5,
+      "down": false,
+      "floor": 1
+    },
+    {
+      "x": 5.33,
+      "y": 3.18,
+      "w": 0.64,
+      "h": 0.5,
+      "down": false,
+      "floor": 2
+    },
+    {
+      "x": 6.32,
+      "y": 6.36,
+      "w": 0.48,
+      "h": 0.39,
+      "down": false,
+      "floor": 3
+    },
+    {
+      "x": 14.38,
+      "y": 6.36,
+      "w": 0.56,
+      "h": 0.51,
+      "down": false,
+      "floor": 3
+    },
+    {
+      "x": 44.98,
+      "y": 9.54,
+      "w": 0.47,
+      "h": 0.37,
+      "down": false,
+      "floor": 4
+    },
+    {
+      "x": 12.83,
+      "y": 9.54,
+      "w": 0.57,
+      "h": 0.48,
+      "down": false,
+      "floor": 4
+    },
+    {
+      "x": 4.68,
+      "y": 9.54,
+      "w": 0.7,
+      "h": 0.54,
+      "down": false,
+      "floor": 4
+    },
+    {
+      "x": 16.44,
+      "y": 1.54,
+      "w": 0.22,
+      "h": 0.24,
+      "down": true,
+      "floor": 1
+    },
+    {
+      "x": 41.09,
+      "y": 4.23,
+      "w": 0.22,
+      "h": 0.24,
+      "down": true,
+      "floor": 2
+    },
+    {
+      "x": 27.57,
+      "y": 7.98,
+      "w": 0.22,
+      "h": 0.24,
+      "down": true,
+      "floor": 3
+    },
+    {
+      "x": 45.67,
+      "y": 11.12,
+      "w": 0.22,
+      "h": 0.24,
+      "down": true,
+      "floor": 4
+    },
+    {
+      "x": 18.48,
+      "y": 11.11,
+      "w": 0.22,
+      "h": 0.24,
+      "down": true,
+      "floor": 4
+    }
+  ],
+  "shots": [
+    {
+      "p": 115.81,
+      "y": 7.5,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 28.1625,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 16.632,
+      "direction": -1,
+      "floor": 3,
+      "high": true
+    },
+    {
+      "p": 125.3,
+      "y": 6.58,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 30.535,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 26.122,
+      "direction": -1,
+      "floor": 3,
+      "high": false
+    },
+    {
+      "p": 129.52,
+      "y": 7.49,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 31.59,
+      "period": 1.65,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 30.342,
+      "direction": -1,
+      "floor": 3,
+      "high": true
+    },
+    {
+      "p": 134.61,
+      "y": 6.58,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 33.0525,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 34.52,
+      "direction": -1,
+      "floor": 3,
+      "high": false
+    },
+    {
+      "p": 144.24,
+      "y": 7.47,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 35.27,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 45.062,
+      "direction": -1,
+      "floor": 3,
+      "high": true
+    },
+    {
+      "p": 160.1,
+      "y": 10.66,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 39.235,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 43.138,
+      "direction": 1,
+      "floor": 4,
+      "high": true
+    },
+    {
+      "p": 165.89,
+      "y": 9.76,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 40.6825,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 37.348,
+      "direction": 1,
+      "floor": 4,
+      "high": false
+    },
+    {
+      "p": 172.53,
+      "y": 10.72,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 42.3425,
+      "period": 1.65,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 30.708,
+      "direction": 1,
+      "floor": 4,
+      "high": true
+    },
+    {
+      "p": 177.05,
+      "y": 9.76,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 43.9625,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 28.54,
+      "direction": 1,
+      "floor": 4,
+      "high": false
+    },
+    {
+      "p": 183.08,
+      "y": 10.66,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 44.98,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 20.158,
+      "direction": 1,
+      "floor": 4,
+      "high": true
+    },
+    {
+      "p": 184.91,
+      "y": 9.76,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 45.4375,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 18.328,
+      "direction": 1,
+      "floor": 4,
+      "high": false
+    },
+    {
+      "p": 191.77,
+      "y": 10.7,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 47.1525,
+      "period": 1.65,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 11.468,
+      "direction": 1,
+      "floor": 4,
+      "high": true
+    },
+    {
+      "p": 196.13,
+      "y": 9.76,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 48.2425,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 7.108,
+      "direction": 1,
+      "floor": 4,
+      "high": false
+    },
+    {
+      "p": 200.75,
+      "y": 10.66,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 49.3975,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 2.488,
+      "direction": 1,
+      "floor": 4,
+      "high": true
+    },
+    {
+      "p": 119.97,
+      "y": 6.72,
+      "r": 0.22,
+      "speed": 4.8,
+      "firstFire": 29.2025,
+      "period": 1.9,
+      "flight": 1.51,
+      "warning": 0.42,
+      "x": 20.792,
+      "direction": -1,
+      "floor": 3,
+      "high": true
+    }
+  ],
+  "refills": [
+    {
+      "x": 23.9,
+      "y": 0.24,
+      "color": "all",
+      "floor": 1,
+      "r": 0.34
+    },
+    {
+      "x": 49.43,
+      "y": 0.24,
+      "color": "all",
+      "floor": 1,
+      "r": 0.34
+    },
+    {
+      "x": 22.14,
+      "y": 3.1,
+      "color": "all",
+      "floor": 2,
+      "r": 0.34
+    },
+    {
+      "x": 4.26,
+      "y": 3.42,
+      "color": "all",
+      "floor": 2,
+      "r": 0.34
+    },
+    {
+      "x": 11.17,
+      "y": 6.6,
+      "color": "all",
+      "floor": 3,
+      "r": 0.34
+    },
+    {
+      "x": 49.0,
+      "y": 6.6,
+      "color": "all",
+      "floor": 3,
+      "r": 0.34
+    },
+    {
+      "x": 31.87,
+      "y": 9.78,
+      "color": "all",
+      "floor": 4,
+      "r": 0.34
+    },
+    {
+      "x": 14.27,
+      "y": 9.78,
+      "color": "all",
+      "floor": 4,
+      "r": 0.34
+    },
+    {
+      "x": 43.41,
+      "y": 0.24,
+      "color": "green",
+      "floor": 1,
+      "r": 0.34
+    },
+    {
+      "x": 36.33,
+      "y": 2.87,
+      "color": "green",
+      "floor": 2,
+      "r": 0.34
+    },
+    {
+      "x": 27.09,
+      "y": 3.79,
+      "color": "red",
+      "floor": 2,
+      "r": 0.34
+    },
+    {
+      "x": 20.79,
+      "y": 6.6,
+      "color": "yellow",
+      "floor": 3,
+      "r": 0.34
+    },
+    {
+      "x": 29.75,
+      "y": 6.6,
+      "color": "green",
+      "floor": 3,
+      "r": 0.34
+    },
+    {
+      "x": 33.1,
+      "y": 6.6,
+      "color": "red",
+      "floor": 3,
+      "r": 0.34
+    },
+    {
+      "x": 37.39,
+      "y": 6.6,
+      "color": "blue",
+      "floor": 3,
+      "r": 0.34
+    },
+    {
+      "x": 41.19,
+      "y": 6.6,
+      "color": "yellow",
+      "floor": 3,
+      "r": 0.34
+    },
+    {
+      "x": 42.13,
+      "y": 9.78,
+      "color": "green",
+      "floor": 4,
+      "r": 0.34
+    }
+  ],
+  "gaps": [
+    {
+      "floor": 1,
+      "x1": 20.0,
+      "x2": 20.77,
+      "y": 0.0,
+      "lip": 0.0,
+      "drop": false,
+      "landing": null
+    },
+    {
+      "floor": 1,
+      "x1": 32.39,
+      "x2": 34.14,
+      "y": 0.0,
+      "lip": 0.0,
+      "drop": false,
+      "landing": null
+    },
+    {
+      "floor": 1,
+      "x1": 44.37,
+      "x2": 46.37,
+      "y": 0.0,
+      "lip": 0.0,
+      "drop": false,
+      "landing": null
+    },
+    {
+      "floor": 2,
+      "x1": 23.03,
+      "x2": 25.68,
+      "y": 3.55,
+      "lip": 2.86,
+      "drop": false,
+      "landing": {
+        "floor": 1,
+        "p": 23.05,
+        "x": 23.8,
+        "y": 0.0,
+        "reset": false
+      }
+    },
+    {
+      "floor": 2,
+      "x1": 7.72,
+      "x2": 9.83,
+      "y": 3.18,
+      "lip": 3.18,
+      "drop": true,
+      "landing": {
+        "floor": 1,
+        "p": 8.025,
+        "x": 8.775,
+        "y": 0.0,
+        "reset": true
+      }
+    },
+    {
+      "floor": 3,
+      "x1": 7.72,
+      "x2": 9.83,
+      "y": 6.36,
+      "lip": 6.36,
+      "drop": true,
+      "landing": {
+        "floor": 1,
+        "p": 8.025,
+        "x": 8.775,
+        "y": 0.0,
+        "reset": true
+      }
+    },
+    {
+      "floor": 3,
+      "x1": 22.67,
+      "x2": 23.8,
+      "y": 6.36,
+      "lip": 6.36,
+      "drop": false,
+      "landing": {
+        "floor": 2,
+        "p": 80.76,
+        "x": 22.55,
+        "y": 2.86,
+        "reset": false
+      }
+    },
+    {
+      "floor": 3,
+      "x1": 38.5,
+      "x2": 39.88,
+      "y": 6.36,
+      "lip": 6.36,
+      "drop": false,
+      "landing": {
+        "floor": 2,
+        "p": 65.08,
+        "x": 38.23,
+        "y": 2.63,
+        "reset": false
+      }
+    },
+    {
+      "floor": 4,
+      "x1": 37.83,
+      "x2": 38.78,
+      "y": 9.54,
+      "lip": 9.54,
+      "drop": false,
+      "landing": {
+        "floor": 3,
+        "p": 140.04,
+        "x": 37.07,
+        "y": 6.36,
+        "reset": false
+      }
+    },
+    {
+      "floor": 4,
+      "x1": 20.78,
+      "x2": 22.48,
+      "y": 9.54,
+      "lip": 9.54,
+      "drop": false,
+      "landing": {
+        "floor": 3,
+        "p": 123.54,
+        "x": 20.57,
+        "y": 6.36,
+        "reset": false
+      }
+    },
+    {
+      "floor": 4,
+      "x1": 8.96,
+      "x2": 10.53,
+      "y": 9.54,
+      "lip": 9.54,
+      "drop": false,
+      "landing": {
+        "floor": 3,
+        "p": 113.32,
+        "x": 10.35,
+        "y": 6.36,
+        "reset": false
+      }
+    }
+  ],
+  "plan": [
+    {
+      "p": 11.77,
+      "hold": 0.1,
+      "color": "red"
+    },
+    {
+      "p": 15.67,
+      "hold": 0.055,
+      "color": "blue"
+    },
+    {
+      "p": 18.64,
+      "hold": 0.14,
+      "color": "yellow"
+    },
+    {
+      "p": 23.67,
+      "hold": 0.18,
+      "color": "green"
+    },
+    {
+      "p": 31.15,
+      "hold": 0.32,
+      "color": "red"
+    },
+    {
+      "p": 36.55,
+      "hold": 0.1,
+      "color": "blue"
+    },
+    {
+      "p": 39.23,
+      "hold": 0.18,
+      "color": "yellow"
+    },
+    {
+      "p": 43.29,
+      "hold": 0.34,
+      "color": "green"
+    },
+    {
+      "p": 49.52,
+      "hold": 0.35,
+      "color": "red"
+    },
+    {
+      "p": 51.42,
+      "hold": 0.35,
+      "color": "blue"
+    },
+    {
+      "p": 57.84,
+      "hold": 0.12,
+      "color": "yellow"
+    },
+    {
+      "p": 67.82,
+      "hold": 0.2,
+      "color": "green"
+    },
+    {
+      "p": 77.3,
+      "hold": 0.35,
+      "color": "red"
+    },
+    {
+      "p": 85.33,
+      "hold": 0.16,
+      "color": "blue"
+    },
+    {
+      "p": 92.76,
+      "hold": 0.35,
+      "color": "yellow"
+    },
+    {
+      "p": 97.13,
+      "hold": 0.12,
+      "color": "green"
+    },
+    {
+      "p": 99.48,
+      "hold": 0.35,
+      "color": "red"
+    },
+    {
+      "p": 103.54,
+      "hold": 0.35,
+      "color": "blue"
+    },
+    {
+      "p": 108.41,
+      "hold": 0.06,
+      "color": "yellow"
+    },
+    {
+      "p": 110.26,
+      "hold": 0.35,
+      "color": "green"
+    },
+    {
+      "p": 116.53,
+      "hold": 0.1,
+      "color": "red"
+    },
+    {
+      "p": 120.44,
+      "hold": 0.18,
+      "color": "blue"
+    },
+    {
+      "p": 124.7,
+      "hold": 0.28,
+      "color": "yellow"
+    },
+    {
+      "p": 133.76,
+      "hold": 0.08,
+      "color": "green"
+    },
+    {
+      "p": 137.12,
+      "hold": 0.19,
+      "color": "red"
+    },
+    {
+      "p": 140.79,
+      "hold": 0.27,
+      "color": "blue"
+    },
+    {
+      "p": 145.38,
+      "hold": 0.08,
+      "color": "yellow"
+    },
+    {
+      "p": 153.24,
+      "hold": 0.35,
+      "color": "green"
+    },
+    {
+      "p": 155.14,
+      "hold": 0.35,
+      "color": "red"
+    },
+    {
+      "p": 161.39,
+      "hold": 0.05,
+      "color": "blue"
+    },
+    {
+      "p": 165.24,
+      "hold": 0.08,
+      "color": "yellow"
+    },
+    {
+      "p": 167.6,
+      "hold": 0.24,
+      "color": "green"
+    },
+    {
+      "p": 176.23,
+      "hold": 0.075,
+      "color": "red"
+    },
+    {
+      "p": 178.06,
+      "hold": 0.15,
+      "color": "blue"
+    },
+    {
+      "p": 183.9,
+      "hold": 0.28,
+      "color": "yellow"
+    },
+    {
+      "p": 193.17,
+      "hold": 0.085,
+      "color": "green"
+    },
+    {
+      "p": 195.55,
+      "hold": 0.35,
+      "color": "red"
+    },
+    {
+      "p": 201.44,
+      "hold": 0.14,
+      "color": "blue"
+    },
+    {
+      "p": 203.05,
+      "hold": 0.27,
+      "color": "yellow"
+    }
+  ],
+  "hints": [
+    {
+      "floor": 1,
+      "start": 17.6,
+      "end": 19.25,
+      "text": "좁은 틈은 짧게"
+    },
+    {
+      "floor": 1,
+      "start": 30.0,
+      "end": 31.64,
+      "text": "넓은 틈은 가장자리 가까이에서 길게"
+    },
+    {
+      "floor": 3,
+      "start": 33.0,
+      "end": 37.4,
+      "text": "턱 위에 착지한 뒤 걸어서 내려가기"
+    },
+    {
+      "floor": 1,
+      "start": 47.7,
+      "end": 51.28,
+      "text": "벽 앞에서 한 번, 방향이 바뀔 때 한 번 더"
+    },
+    {
+      "floor": 2,
+      "start": 8.6,
+      "end": 15.5,
+      "text": "낮은 바닥으로 내려가 천장 아래는 걸어서 통과"
+    },
+    {
+      "floor": 2,
+      "start": 45.0,
+      "end": 51.86,
+      "text": "높은 발판에 착지한 뒤 벽에서 돌아 다시 점프"
+    },
+    {
+      "floor": 3,
+      "start": 4.3,
+      "end": 7.55,
+      "text": "가시는 낮게 넘고, 틈 바로 앞에서 다시 점프"
+    },
+    {
+      "floor": 3,
+      "start": 14.9,
+      "end": 17.6,
+      "text": "낮아진 바닥으로 걸어 들어가 탄을 먼저 보내기"
+    },
+    {
+      "floor": 4,
+      "start": 35.4,
+      "end": 41.5,
+      "text": "높은 탄 두 발. 그 사이에 가시를 짧게 넘고, 두 번째 탄 뒤 긴 점프"
+    },
+    {
+      "floor": 4,
+      "start": 45.7,
+      "end": 50.4,
+      "text": "가시를 한 번 넘고, 골 발판 앞에서 한 번 더"
+    }
+  ],
+  "sections": [
+    "가시밭과 낭떠러지",
+    "걸어 내려서는 단차와 상승 발판",
+    "낮아지는 바닥과 투사체",
+    "연속 회피와 높은 골"
+  ],
+  "unityReference": {
+    "schemaVersion": 1,
+    "axis": {
+      "x": "right",
+      "y": "up",
+      "unit": "prototype"
+    },
+    "spawn": {
+      "x": 0.75,
+      "y": 0,
+      "direction": 1,
+      "floor": 1
+    },
+    "walls": [
+      {
+        "x1": -0.38,
+        "x2": 0,
+        "bottom": -0.3,
+        "top": 12.7
+      },
+      {
+        "x1": 52.2,
+        "x2": 52.58,
+        "bottom": -0.3,
+        "top": 12.7
+      }
+    ],
+    "goal": {
+      "x": 1.63,
+      "y": 11.4,
+      "floor": 4
+    },
+    "deathBelowY": -2.5
+  }
+}

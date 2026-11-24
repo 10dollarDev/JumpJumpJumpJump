@@ -22,3 +22,9 @@ MonoBehaviour:
     - id: C01_S02
       sceneName: C01_S02
       thumbnail: {fileID: 8769247079142405774, guid: 0f26a870b9ab21740922b45821923683, type: 3}
+    - id: C01_S03
+      sceneName: C01_S03
+      thumbnail: {fileID: 0}
+    - id: C01_S04
+      sceneName: C01_S04
+      thumbnail: {fileID: 0}
