@@ -1,0 +1,377 @@
+{
+  "stage": "1-3",
+  "name": "공중 점프 릴레이",
+  "status": "browser_prototype_unity_tuning_required",
+  "coordinate_system": {
+    "origin": "left edge of start platform at its top",
+    "x": "right",
+    "y": "up",
+    "unit": "prototype_unit"
+  },
+  "start": {
+    "x": 0.65,
+    "y": 0,
+    "facing": "right",
+    "total_rights": 4
+  },
+  "platforms": [
+    {
+      "id": "Start",
+      "left": 0,
+      "right": 2.3,
+      "top": 0,
+      "bottom": -0.32
+    },
+    {
+      "id": "Goal",
+      "left": 33.27,
+      "right": 36.72,
+      "top": 0.25,
+      "bottom": -0.12
+    }
+  ],
+  "wall_solids": [
+    {
+      "id": "Climb_lower_1",
+      "section": "Climb",
+      "left": 19.84,
+      "right": 20.02,
+      "bottom": -2.25,
+      "top": 0.27
+    },
+    {
+      "id": "Climb_lower_2",
+      "section": "Climb",
+      "left": 20.02,
+      "right": 20.33,
+      "bottom": -2.25,
+      "top": 0.8
+    },
+    {
+      "id": "Climb_lower_3",
+      "section": "Climb",
+      "left": 20.33,
+      "right": 20.84,
+      "bottom": -2.25,
+      "top": 1.49
+    },
+    {
+      "id": "Climb_lower_4",
+      "section": "Climb",
+      "left": 20.84,
+      "right": 21.13,
+      "bottom": -2.25,
+      "top": 1.11
+    },
+    {
+      "id": "Climb_upper_1",
+      "section": "Climb",
+      "left": 20.3,
+      "right": 20.99,
+      "bottom": 3.28,
+      "top": 4.35
+    },
+    {
+      "id": "Low_lower_1",
+      "section": "Low",
+      "left": 22.36,
+      "right": 23.04,
+      "bottom": -2.25,
+      "top": -0.9
+    },
+    {
+      "id": "Low_lower_2",
+      "section": "Low",
+      "left": 23.04,
+      "right": 23.49,
+      "bottom": -2.25,
+      "top": -0.29
+    },
+    {
+      "id": "Low_lower_3",
+      "section": "Low",
+      "left": 23.49,
+      "right": 24.12,
+      "bottom": -2.25,
+      "top": 0.29
+    },
+    {
+      "id": "Low_lower_4",
+      "section": "Low",
+      "left": 24.12,
+      "right": 25.11,
+      "bottom": -2.25,
+      "top": -0.7
+    },
+    {
+      "id": "Low_lower_5",
+      "section": "Low",
+      "left": 25.11,
+      "right": 25.78,
+      "bottom": -2.25,
+      "top": -0.15
+    },
+    {
+      "id": "Low_upper_1",
+      "section": "Low",
+      "left": 22.38,
+      "right": 22.88,
+      "bottom": 1.48,
+      "top": 4.35
+    },
+    {
+      "id": "Low_upper_2",
+      "section": "Low",
+      "left": 22.88,
+      "right": 24.0,
+      "bottom": 2.06,
+      "top": 4.35
+    },
+    {
+      "id": "Low_upper_3",
+      "section": "Low",
+      "left": 24.0,
+      "right": 24.88,
+      "bottom": 1.8,
+      "top": 4.35
+    },
+    {
+      "id": "Low_upper_4",
+      "section": "Low",
+      "left": 24.88,
+      "right": 25.78,
+      "bottom": 2.26,
+      "top": 4.35
+    },
+    {
+      "id": "Offset_lower_1",
+      "section": "Offset",
+      "left": 27.76,
+      "right": 28.08,
+      "bottom": -2.25,
+      "top": 0.36
+    },
+    {
+      "id": "Offset_lower_2",
+      "section": "Offset",
+      "left": 28.08,
+      "right": 28.48,
+      "bottom": -2.25,
+      "top": 0.78
+    },
+    {
+      "id": "Offset_lower_3",
+      "section": "Offset",
+      "left": 28.48,
+      "right": 28.83,
+      "bottom": -2.25,
+      "top": 0.92
+    },
+    {
+      "id": "Offset_lower_4",
+      "section": "Offset",
+      "left": 28.83,
+      "right": 29.19,
+      "bottom": -2.25,
+      "top": 1.3
+    },
+    {
+      "id": "Offset_lower_5",
+      "section": "Offset",
+      "left": 29.19,
+      "right": 29.63,
+      "bottom": -2.25,
+      "top": 1.95
+    },
+    {
+      "id": "Offset_lower_6",
+      "section": "Offset",
+      "left": 29.63,
+      "right": 30.06,
+      "bottom": -2.25,
+      "top": 1.45
+    },
+    {
+      "id": "Offset_upper_1",
+      "section": "Offset",
+      "left": 26.96,
+      "right": 27.66,
+      "bottom": 1.95,
+      "top": 4.35
+    },
+    {
+      "id": "Offset_upper_2",
+      "section": "Offset",
+      "left": 28.89,
+      "right": 29.74,
+      "bottom": 3.42,
+      "top": 4.35
+    },
+    {
+      "id": "Offset_upper_3",
+      "section": "Offset",
+      "left": 29.87,
+      "right": 30.44,
+      "bottom": 3.07,
+      "top": 4.35
+    }
+  ],
+  "wall_bottom": -2.25,
+  "wall_top": 4.35,
+  "fall_below_y": -2.25,
+  "refills": [
+    {
+      "number": 1,
+      "color": "red",
+      "x": 10.75,
+      "y": 0.671,
+      "radius": 0.4
+    },
+    {
+      "number": 2,
+      "color": "green",
+      "x": 12.433,
+      "y": 0.596,
+      "radius": 0.4
+    },
+    {
+      "number": 3,
+      "color": "blue",
+      "x": 15.317,
+      "y": 0.534,
+      "radius": 0.4
+    },
+    {
+      "number": 4,
+      "color": "yellow",
+      "x": 16.75,
+      "y": 0.909,
+      "radius": 0.4
+    },
+    {
+      "number": 5,
+      "color": "green",
+      "x": 19.033,
+      "y": 1.076,
+      "radius": 0.4
+    },
+    {
+      "number": 6,
+      "color": "blue",
+      "x": 22.233,
+      "y": 0.402,
+      "radius": 0.4
+    },
+    {
+      "number": 7,
+      "color": "red",
+      "x": 24.583,
+      "y": 0.422,
+      "radius": 0.4
+    },
+    {
+      "number": 8,
+      "color": "yellow",
+      "x": 27.083,
+      "y": 0.726,
+      "radius": 0.4
+    },
+    {
+      "number": 9,
+      "color": "green",
+      "x": 28.233,
+      "y": 1.424,
+      "radius": 0.4
+    },
+    {
+      "number": 10,
+      "color": "red",
+      "x": 30.433,
+      "y": 1.254,
+      "radius": 0.4
+    }
+  ],
+  "prototype_physics": {
+    "step": 0.004166666666666667,
+    "speed": 4.0,
+    "body_width": 0.34,
+    "body_height": 0.44,
+    "jump_velocity": 9.2,
+    "gravity_hold": 20,
+    "gravity_release": 54,
+    "gravity_fall": 34,
+    "max_hold": 0.35
+  },
+  "reference_inputs_4p": [
+    {
+      "t": 0.26,
+      "hold": 0.05,
+      "color": "red"
+    },
+    {
+      "t": 0.71,
+      "hold": 0.35,
+      "color": "blue"
+    },
+    {
+      "t": 1.45,
+      "hold": 0.05,
+      "color": "green"
+    },
+    {
+      "t": 1.78,
+      "hold": 0.35,
+      "color": "yellow"
+    },
+    {
+      "t": 2.58,
+      "hold": 0.06,
+      "color": "red"
+    },
+    {
+      "t": 3.0,
+      "hold": 0.3,
+      "color": "green"
+    },
+    {
+      "t": 3.72,
+      "hold": 0.07,
+      "color": "blue"
+    },
+    {
+      "t": 4.08,
+      "hold": 0.15,
+      "color": "yellow"
+    },
+    {
+      "t": 4.65,
+      "hold": 0.35,
+      "color": "green"
+    },
+    {
+      "t": 5.45,
+      "hold": 0.20417,
+      "color": "blue"
+    },
+    {
+      "t": 6.0375,
+      "hold": 0.25,
+      "color": "red"
+    },
+    {
+      "t": 6.6625,
+      "hold": 0.08333,
+      "color": "yellow"
+    },
+    {
+      "t": 6.95,
+      "hold": 0.08333,
+      "color": "green"
+    },
+    {
+      "t": 7.5,
+      "hold": 0.3,
+      "color": "red"
+    }
+  ]
+}

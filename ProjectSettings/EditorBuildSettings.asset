@@ -18,6 +18,9 @@ EditorBuildSettings:
     path: Assets/1.Scenes/Network/Chapter01/C01_S02.unity
     guid: 4b40e54fe9306f546842cbce3a3242f2
   - enabled: 1
+    path: Assets/1.Scenes/Network/Chapter01/C01_S03.unity
+    guid: 3a0b852e75442124680d4b12c6f10979
+  - enabled: 1
     path: Assets/Tests/PlayerMoveSpriteTest.unity
     guid: a7d817b8436bbbf4e92527e4c85a9ece
   m_configObjects:
