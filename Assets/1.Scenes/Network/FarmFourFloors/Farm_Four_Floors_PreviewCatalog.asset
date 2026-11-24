@@ -17,5 +17,5 @@ MonoBehaviour:
   - chapterName: Farm Preview
     stages:
     - id: Farm_Four_Floors
-      sceneName: Farm_Four_Floors
+      sceneName: C01_S04
       thumbnail: {fileID: 0}

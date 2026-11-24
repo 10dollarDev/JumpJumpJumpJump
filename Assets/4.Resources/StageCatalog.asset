@@ -26,5 +26,5 @@ MonoBehaviour:
       sceneName: C01_S03
       thumbnail: {fileID: 0}
     - id: C01_S04
-      sceneName: Farm_Four_Floors
+      sceneName: C01_S04
       thumbnail: {fileID: 0}
