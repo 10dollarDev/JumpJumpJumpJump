@@ -21,6 +21,8 @@ public class PlayerMove : NetworkBehaviour
     private Vector2 pausedVelocity;
     private float pausedAngularVelocity;
 
+    public bool IsMovingRight => moveDirection > 0f;
+
     // 캐릭터의 물리 컴포넌트와 원래 시뮬레이션 설정을 확보합니다.
     private void Awake()
     {
@@ -72,14 +74,6 @@ public class PlayerMove : NetworkBehaviour
         Vector2 velocity = body.linearVelocity;
         velocity.x = moveDirection * moveSpeed;
         body.linearVelocity = velocity;
-    }
-
-    // A stage can set the departure direction after a guided landing.
-    public void SetTravelDirection(bool movingRight)
-    {
-        if (!IsSpawned || !IsServer) return;
-        moveDirection = movingRight ? 1f : -1f;
-        if (gameplayEnabled) SetHorizontalVelocity();
     }
 
     // 온라인 로딩·통신 대기 중에는 물리를 멈추고 회복하면 기존 속도로 재개합니다.
