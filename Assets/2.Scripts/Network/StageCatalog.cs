@@ -15,10 +15,12 @@ namespace JumpJumpJumpJump.Networking
             private string id;
             [SerializeField, Tooltip("Build Profiles의 Scene List에 등록한 씬 이름")]
             private string sceneName;
+            [SerializeField] private string displayName;
             [SerializeField] private Sprite thumbnail;
 
             public string Id => id;
             public string SceneName => sceneName;
+            public string DisplayName => displayName;
             public Sprite Thumbnail => thumbnail;
         }
 
