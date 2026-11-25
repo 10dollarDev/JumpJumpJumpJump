@@ -152,28 +152,28 @@ public sealed class FarmFourFloorsCourse : NetworkBehaviour
             activeDrop = null;
             floor = drop.landingFloor;
             turned = false;
-            bool rightward = floor % 2 != 0;
             if (drop.reset)
             {
                 permissions.ResetForStageRestart();
             }
             else
             {
+                float direction = movement.IsMovingRight ? 1f : -1f;
                 foreach (Recovery recovery in recoveries)
                 {
-                    float ahead = (recovery.pickup.transform.position.x - body.position.x) * (rightward ? 1f : -1f);
+                    float ahead = (recovery.pickup.transform.position.x - body.position.x) * direction;
                     if (recovery.floor > floor || recovery.floor == floor && ahead >= -.36f)
                         recovery.pickup.ResetForAttempt(permissions.PlayerCount);
                 }
             }
-            movement.SetTravelDirection(rightward);
             Rephase(drop.courseDistance);
             return;
         }
 
         Vector2 velocity = body.linearVelocity;
-        float nextX = Mathf.MoveTowards(body.position.x, drop.landingX, 7f * Time.fixedDeltaTime);
-        velocity.x = (nextX - body.position.x) / Time.fixedDeltaTime;
+        float heading = movement.IsMovingRight ? 1f : -1f;
+        float remaining = (drop.landingX - body.position.x) * heading;
+        velocity.x = Mathf.Clamp(remaining / Time.fixedDeltaTime, 0f, 7f) * heading;
         body.linearVelocity = velocity;
     }
 
@@ -186,23 +186,21 @@ public sealed class FarmFourFloorsCourse : NetworkBehaviour
             {
                 floor = landed;
                 turned = false;
-                movement.SetTravelDirection(floor % 2 != 0);
             }
         }
 
         if (floor == 4) return;
-        bool rightward = floor % 2 != 0;
+        bool approachesRightWall = floor % 2 != 0;
         float x = body.position.x;
-        float fromWall = rightward ? wallTurns.y - x : x - wallTurns.x;
-        bool movingOut = (body.linearVelocity.x > 0) != rightward;
+        float fromWall = approachesRightWall ? wallTurns.y - x : x - wallTurns.x;
+        bool movingOut = movement.IsMovingRight != approachesRightWall;
         if (fromWall < .16f && movingOut) turned = true;
         float retryDistance = floor == 2 ? 3.8f : 2.9f;
         if (!turned || fromWall < retryDistance || !jump.IsGrounded()) return;
 
-        // A missed climb can be attempted again from the same deck.
+        // Restore the badge after a missed climb while the character keeps moving away from the wall.
         turned = false;
         turnRecovery[floor - 1].ResetForAttempt(permissions.PlayerCount);
-        movement.SetTravelDirection(rightward);
         float distance = floor == 1 ? x - .75f : floor == 2 ? 51.125f + 51.55f - x + .325f :
             102.675f + x - .325f;
         Rephase(distance);
