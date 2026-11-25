@@ -22,6 +22,15 @@ namespace JumpJumpJumpJump.Networking
             BindButton(leaveGameButton, OnLeaveGameClicked);
             BindButton(stageSelectButton, OnStageSelectClicked);
             BindButton(retryStageButton, OnRetryStageClicked);
+            // 메뉴 프리팹을 배치하면 같은 씬의 공유 캐릭터를 찾아 재시도 버튼에 연결합니다.
+            if (retryStageButton && !stageController)
+            {
+                foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+                {
+                    stageController = root.GetComponentInChildren<SharedCharacterNetworkController>(true);
+                    if (stageController) break;
+                }
+            }
             if (stageController) stageController.StageStateChanged += Refresh;
             ResolveSession();
             Refresh();
