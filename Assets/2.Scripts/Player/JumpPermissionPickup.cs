@@ -17,6 +17,12 @@ public class JumpPermissionPickup : NetworkBehaviour
     [SerializeField, Tooltip("팀 회복 오브젝트의 표시 색상")]
     private Color teamColor = new(0.2f, 0.93f, 0.9f);
 
+    [SerializeField, Tooltip("개인 회복 아이템의 색상별 그림을 표시하는 SpriteRenderer")]
+    private SpriteRenderer badgeArt;
+
+    [SerializeField, Tooltip("빨강, 파랑, 노랑, 초록 순서로 배치하는 개인 회복 그림")]
+    private Sprite[] badgeSprites;
+
     private readonly NetworkVariable<bool> isCollected = new(false);
     private readonly NetworkVariable<JumpPlayerColor> effectiveColor = new(JumpPlayerColor.Red);
     private Collider2D pickupCollider;
@@ -95,5 +101,35 @@ public class JumpPermissionPickup : NetworkBehaviour
     {
         Color tint = wholeTeam ? teamColor : JumpPermissionManager.GetPlayerColor(color);
         foreach (SpriteRenderer sprite in colorRenderers) sprite.color = tint;
+        UpdateBadgeArt(color);
     }
+
+    // 색이 들어 있는 원본 그림을 골라 사용합니다.
+    private bool UpdateBadgeArt(JumpPlayerColor color)
+    {
+        int index = (int)color;
+        if (wholeTeam || !badgeArt || badgeSprites == null || index < 0 || index >= badgeSprites.Length)
+            return false;
+
+        Sprite sprite = badgeSprites[index];
+        if (!sprite || (badgeArt.sprite == sprite && badgeArt.color == Color.white)) return false;
+        badgeArt.sprite = sprite;
+        badgeArt.color = Color.white;
+        return true;
+    }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        // 씬을 읽거나 Inspector에서 색을 바꾼 뒤 에디터 메인 스레드에서 그림을 갱신합니다.
+        UnityEditor.EditorApplication.delayCall -= RefreshAssignedColorPreview;
+        UnityEditor.EditorApplication.delayCall += RefreshAssignedColorPreview;
+    }
+
+    private void RefreshAssignedColorPreview()
+    {
+        if (!this || Application.isPlaying || !gameObject.scene.IsValid()) return;
+        if (UpdateBadgeArt(assignedColor)) UnityEditor.SceneView.RepaintAll();
+    }
+#endif
 }
