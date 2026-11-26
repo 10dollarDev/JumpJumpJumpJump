@@ -50,7 +50,7 @@ namespace JumpJumpJumpJump.Burger
         [SerializeField] private IngredientPad[] pads;
         [SerializeField, Min(.01f)] private float ingredientWidth = 2.6f;
         [SerializeField] private Transform leftService, rightService, exit;
-        [SerializeField] private Transform leftBread, rightBread;
+        [SerializeField] private BoxCollider2D leftBread, rightBread;
         [SerializeField] private float fallHeight = -1.5f;
         [SerializeField] private GameObject[] bridges;
         [SerializeField] private GameObject serviceGate, exitSign;
@@ -157,14 +157,17 @@ namespace JumpJumpJumpJump.Burger
                 }
             }
 
-            bool leavingLeft = rules.DepartureSide == ServingSide.Left;
-            if (!refillPending && !hasBread && movement.IsMovingRight == leavingLeft &&
-                (leavingLeft ? x >= leftBread.position.x : x <= rightBread.position.x))
-                hasBread = true;
-
             if (!refillPending && jump.IsGrounded())
             {
                 float center = x + transform.TransformVector(player.offset).x;
+                bool leavingLeft = rules.DepartureSide == ServingSide.Left;
+                if (!hasBread && movement.IsMovingRight == leavingLeft)
+                {
+                    Bounds tile = (leavingLeft ? leftBread : rightBread).bounds;
+                    hasBread = center >= tile.min.x && center < tile.max.x &&
+                        Mathf.Abs(player.bounds.min.y - tile.max.y) <= .06f;
+                }
+
                 float firstEdge = pads[0].marker.position.x - ingredientWidth * .5f;
                 // A grounded foot center belongs to exactly one half-open interval.
                 int padIndex = Mathf.FloorToInt((center - firstEdge) / ingredientWidth);
