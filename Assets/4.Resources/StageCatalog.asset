@@ -28,3 +28,17 @@ MonoBehaviour:
     - id: C01_S04
       sceneName: C01_S04
       thumbnail: {fileID: 0}
+  - chapterName: Chapter A
+    stages:
+    - id: CA_S01_Parcel
+      sceneName: CA_S01_Parcel
+      displayName: "\uC2A4\uD14C\uC774\uC9C0 1 \u2014 \uD0DD\uBC30 \uC0C1\uCC28"
+      thumbnail: {fileID: 0}
+    - id: CA_S02_Burger
+      sceneName: CA_S02_Burger
+      displayName: "A-2 \xB7 Burger Assembly"
+      thumbnail: {fileID: 0}
+  - chapterName: Chapter B
+    stages: []
+  - chapterName: Chapter C
+    stages: []

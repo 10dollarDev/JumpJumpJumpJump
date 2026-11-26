@@ -205,6 +205,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1362906547}
     m_Modifications:
+    - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: bad64def30a9b7747a2ba46074020b90, type: 3}
     - target: {fileID: 3727136573886022636, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -314,7 +318,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!58 &40144924
 CircleCollider2D:
@@ -495,7 +499,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -963,7 +967,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7490563889409255794, guid: 4dd165f86a501694a97486663f7cc164, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1066,7 +1070,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -1208,7 +1212,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -1319,7 +1323,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -1793,7 +1797,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -1862,7 +1866,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -1941,6 +1945,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1362906547}
     m_Modifications:
+    - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 36ba659a666ebe64aa6f90741385e101, type: 3}
     - target: {fileID: 3727136573886022636, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -2086,7 +2094,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &477773163
 PrefabInstance:
@@ -2106,7 +2114,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -2191,7 +2199,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.24
+      value: 0.473
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -2297,7 +2305,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &489078638
 PrefabInstance:
@@ -2516,6 +2524,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1362906547}
     m_Modifications:
+    - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: bad64def30a9b7747a2ba46074020b90, type: 3}
     - target: {fileID: 3727136573886022636, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -2661,7 +2673,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &542108118
 PrefabInstance:
@@ -2754,7 +2766,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -2933,7 +2945,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -3002,7 +3014,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -3081,7 +3093,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -3150,7 +3162,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -3517,7 +3529,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.42
+      value: 3.653
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -3623,7 +3635,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &803066536
 PrefabInstance:
@@ -3976,7 +3988,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.24
+      value: 0.473
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4082,7 +4094,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &845874891
 PrefabInstance:
@@ -4102,7 +4114,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -4171,7 +4183,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -4420,7 +4432,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -4572,7 +4584,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -4657,7 +4669,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 9.78
+      value: 10.013
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4763,7 +4775,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &945206323
 PrefabInstance:
@@ -4934,7 +4946,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -5120,7 +5132,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7490563889409255794, guid: 4dd165f86a501694a97486663f7cc164, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -5344,7 +5356,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.1
+      value: 3.333
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -5450,7 +5462,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &1046960297
 PrefabInstance:
@@ -5587,7 +5599,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7490563889409255794, guid: 4dd165f86a501694a97486663f7cc164, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -5602,6 +5614,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1362906547}
     m_Modifications:
+    - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: a824d1a05d7ed394eb49c0985457ad32, type: 3}
     - target: {fileID: 3727136573886022636, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -5747,7 +5763,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &1068938355
 PrefabInstance:
@@ -6001,7 +6017,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -6114,7 +6130,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7490563889409255794, guid: 4dd165f86a501694a97486663f7cc164, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -6129,6 +6145,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1362906547}
     m_Modifications:
+    - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: bad64def30a9b7747a2ba46074020b90, type: 3}
     - target: {fileID: 3727136573886022636, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -6274,7 +6294,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!4 &1194721604 stripped
 Transform:
@@ -6299,7 +6319,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -6495,7 +6515,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8696208427031988926, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
       propertyPath: permissionManager
-      value:
+      value: 
       objectReference: {fileID: 1464428644}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -6593,7 +6613,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -6861,7 +6881,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7490563889409255794, guid: 4dd165f86a501694a97486663f7cc164, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -6886,6 +6906,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1362906547}
     m_Modifications:
+    - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: bad64def30a9b7747a2ba46074020b90, type: 3}
     - target: {fileID: 3727136573886022636, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -7031,7 +7055,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1 &1362906546
 GameObject:
@@ -7250,7 +7274,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -7474,7 +7498,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 865cf2a341544640b0d028eaa3a4c883, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.SharedCharacterNetworkController
 --- !u!114 &1464428644 stripped
 MonoBehaviour:
@@ -7485,7 +7509,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cf744290e11960e4c873f4d5af75cd1c, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionManager
 --- !u!114 &1464428649
 MonoBehaviour:
@@ -7497,7 +7521,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6c3ce263eebcc634da8e814ec76f90c5, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FarmFourFloorsCourse
   ShowTopMostFoldoutHeaderGroup: 1
   drops:
@@ -7632,7 +7656,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -7701,7 +7725,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -8173,7 +8197,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 6.6
+      value: 6.833
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -8279,7 +8303,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &1576870581
 PrefabInstance:
@@ -8372,7 +8396,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -8441,7 +8465,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -8505,6 +8529,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1362906547}
     m_Modifications:
+    - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: a824d1a05d7ed394eb49c0985457ad32, type: 3}
     - target: {fileID: 3727136573886022636, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_InScenePlaced
       value: 1
@@ -8650,7 +8678,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &1670389851
 PrefabInstance:
@@ -8670,7 +8698,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -8739,7 +8767,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -8869,7 +8897,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 6.6
+      value: 6.833
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -8975,7 +9003,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!4 &1722862675 stripped
 Transform:
@@ -9065,7 +9093,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -9240,7 +9268,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -9431,7 +9459,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7350329058394650058, guid: e5c9a233b42d9c147b70c4e525deecdd, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -9534,7 +9562,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -9821,7 +9849,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7350329058394650058, guid: e5c9a233b42d9c147b70c4e525deecdd, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -9851,7 +9879,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -9941,7 +9969,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 9.78
+      value: 10.013
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.z
@@ -10047,7 +10075,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &1922647036
 PrefabInstance:
@@ -10364,7 +10392,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -10770,7 +10798,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -10985,7 +11013,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &2105534964
 PrefabInstance:
@@ -11136,7 +11164,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
 --- !u!1001 &2113075796
 PrefabInstance:
@@ -11156,7 +11184,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Material
-      value:
+      value: 
       objectReference: {fileID: 6200000, guid: 4b9f00f0a9b7f0249bbc1d63d7c497c8, type: 2}
     - target: {fileID: 3207380405330233606, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Name
@@ -11238,7 +11266,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
   m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
@@ -11864,7 +11892,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 01614664b831546d2ae94a42149d80ac, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.UI.InputSystemUIInputModule
   m_SendPointerHoverToParent: 1
   m_MoveRepeatDelay: 0.5
@@ -11952,7 +11980,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.EventSystem
   m_FirstSelected: {fileID: 0}
   m_sendNavigationEvents: 1
@@ -12803,7 +12831,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9757b438a9faf564aa6109ed153e7c08, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Stage01FarmPresentation
   character: {fileID: 1464428643}
   chick: {fileID: 1103276588}

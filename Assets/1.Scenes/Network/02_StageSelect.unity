@@ -1240,6 +1240,7 @@ MonoBehaviour:
   leaveRoomButton: {fileID: 531491619}
   chapterTitleText: {fileID: 692987682}
   statusText: {fileID: 77666225}
+  stageSelectionKoreanFont: {fileID: 11400000, guid: f1f0f1d3c0eded54590b9e90b3b037ec, type: 2}
 --- !u!1 &692987680
 GameObject:
   m_ObjectHideFlags: 0

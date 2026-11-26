@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A-2 버거 조립 · 재료칸 80%</title>
+<style>
+:root{color-scheme:light;font:16px/1.5 system-ui,sans-serif;color:#172f2b;background:#f6eed7}
+*{box-sizing:border-box}body{margin:0}main{max-width:1030px;margin:auto;padding:clamp(12px,4vw,40px)}h1{margin:0;font-size:clamp(28px,5vw,48px);letter-spacing:-.06em}p{margin:6px 0 14px;color:#3d544b}
+.stage{position:relative;overflow:hidden;border:2px solid #27564d;border-radius:12px;background:#147c75}
+canvas{display:block;width:100%;height:auto}.hud{position:absolute;inset:clamp(5px,1.6vw,16px) clamp(6px,2vw,20px) auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:5px;pointer-events:none;font-size:clamp(10px,2vw,17px);font-weight:800}
+.recipe,.amount{display:flex;align-items:center;gap:.3em;width:max-content;border-radius:8px;padding:.15em .5em;border:1px solid #703f2e;color:#372719;background:#ffefcc;white-space:nowrap}
+.amount{margin-top:4px;background:#943a28;color:white;border-color:#f3dab0}.roles{display:flex;gap:clamp(3px,.65vw,8px)}.role{display:grid;place-items:center;border:1px solid #fff1cc;border-radius:100%;width:1.6em;height:1.6em;color:white;background:#183b37}.role[data-empty=true]{opacity:.38}.role[hidden]{display:none}.role:nth-child(1){background:#9f352d}.role:nth-child(2){background:#2465a5}.role:nth-child(3){background:#f0b94a;color:#211f18}.role:nth-child(4){background:#38723d}
+.clock{justify-self:end;position:relative;margin-top:.35em;width:2.4em;height:2.4em;border:3px solid #e9a84e;outline:1px solid #693719;border-radius:100%;background:conic-gradient(#b84005 var(--elapsed,0%),white 0)}.clock:before{content:"";position:absolute;width:.55em;height:.24em;background:#e9a84e;border:1px solid #693719;left:50%;top:-.45em;transform:translateX(-50%);border-radius:3px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}select{font:inherit;padding:6px;border-radius:6px}button{font:inherit;font-weight:750;background:#fff6dd;color:#172f2b;border:1px solid #647d65;border-radius:7px;padding:7px 12px;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid #a34e22;outline-offset:2px}button:disabled{opacity:.6;cursor:default}#start{background:#24685a;color:white}#status{min-height:1.5em;margin-top:12px}#jump{user-select:none}
+</style>
+</head>
+<body>
+<main>
+<h1>A-2 버거 조립 · 재료칸 80%</h1>
+<p>105초 안에 주문 5개를 완성하세요. 오제출은 2회까지 허용됩니다. 낙사하면 처음부터 다시 시작합니다. 빼야 할 재료는 공중 점프를 이어서 넘으세요. <strong>1–4</strong>는 각 플레이어의 점프 키이고, <strong>Space</strong>는 1번입니다.</p>
+<div class="stage">
+<canvas id="game" width="820" height="460" aria-label="양쪽 서빙대와 가운데 재료칸이 있는 평평한 주방"></canvas>
+<div class="hud">
+<div><div class="recipe">주문 <span id="recipe"></span></div><output class="amount" id="score" aria-label="주문 성공 수량">🍔 – 0 / 5</output></div>
+<div class="roles" id="roles" aria-label="플레이어별 남은 점프권"><span class="role">1</span><span class="role">2</span><span class="role">3</span><span class="role">4</span></div>
+<div class="clock" id="clock" role="progressbar" aria-label="경과 시간" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+</div>
+</div>
+<div class="row">
+<label>인원 <select id="players"><option value="2">2인</option><option value="3">3인</option><option value="4" selected>4인</option></select></label>
+<button id="start">직접 시작</button><button id="jump">1번 점프 · Space</button><button id="pause">일시정지</button><button id="demo">공략 보기</button>
+</div>
+<p id="status" aria-live="polite">직접 시작 또는 공략 보기를 누르세요.</p>
+</main>
+<script id="simulation">
+const TICKS = 120;
+const STEP = 1 / TICKS;
+const LIMIT = 105 * TICKS;
+const TARGET = 5;
+const MISTAKE_LIMIT = 2;
+const LEFT = 66, RIGHT = 2240, EXIT = 2365, WORLD = 2450;
+const PITS = [[245,385],[1865,2005]];
+const SPEED = 172;
+const GRAVITY = 760;
+const TAKEOFF = 720;
+const RELEASE_SPEED = 350;
+const INGREDIENTS = [
+  { name: '토마토', icon: '🍅', color: '#d7483b', left: 425 },
+  { name: '양상추', icon: '🥬', color: '#75ae41', left: 705 },
+  { name: '패티', icon: '🥩', color: '#964e37', left: 985 },
+  { name: '치즈', icon: '🧀', color: '#e7ac28', left: 1265 },
+  { name: '양파', icon: '🧅', color: '#dfbc96', left: 1545 }
+];
+const TILE_WIDTH = 280;
+// Bit masks identify the ingredients to skip, in map order.
+const RECIPE_POOL = [1,2,3,4,6,9,10,12,16,17,18,24];
+const GUIDE = {"1":{"1":[[111,222],[333,4],[1242,6]],"-1":[[150,6],[1057,222],[1279,4]]},"2":{"1":[[111,6],[432,57],[1242,6]],"-1":[[150,6],[862,57],[1281,6]]},"3":{"1":[[111,222],[333,222],[555,1],[1242,6]],"-1":[[150,6],[862,222],[1084,222],[1306,1]]},"4":{"1":[[111,6],[628,56],[1242,6]],"-1":[[150,6],[667,56],[1281,6]]},"5":{"1":[[111,222],[333,4],[628,56],[1242,6]],"-1":[[150,6],[667,56],[1057,222],[1279,4]]},"6":{"1":[[111,6],[432,222],[654,37],[1242,6]],"-1":[[150,6],[667,222],[889,37],[1281,6]]},"8":{"1":[[111,6],[823,57],[1242,6]],"-1":[[150,6],[471,57],[1281,6]]},"9":{"1":[[111,222],[333,4],[823,57],[1242,6]],"-1":[[150,6],[471,57],[1057,222],[1279,4]]},"10":{"1":[[111,6],[432,57],[823,57],[1242,6]],"-1":[[150,6],[471,57],[862,57],[1281,6]]},"12":{"1":[[111,6],[628,222],[850,37],[1242,6]],"-1":[[150,6],[471,222],[693,37],[1281,6]]},"16":{"1":[[111,6],[1018,222],[1240,4]],"-1":[[150,222],[372,4],[1281,6]]},"17":{"1":[[111,222],[333,4],[1018,222],[1240,4]],"-1":[[150,222],[372,4],[1057,222],[1279,4]]},"18":{"1":[[111,6],[432,57],[1018,222],[1240,4]],"-1":[[150,222],[372,4],[862,57],[1281,6]]},"20":{"1":[[111,6],[628,56],[1018,222],[1240,4]],"-1":[[150,222],[372,4],[667,56],[1281,6]]},"24":{"1":[[111,6],[823,222],[1045,222],[1267,1]],"-1":[[150,222],[372,222],[594,1],[1281,6]]}};
+const CAPACITY = {2:[2,2],3:[2,1,1],4:[1,1,1,1]};
+const GUIDE_PLAYERS = {2:[0,1,0,1],3:[0,1,0,2],4:[0,1,2,3]};
+const REFILL_LEFT = LEFT+66, REFILL_RIGHT = RIGHT-66;
+
+function chooseOrders() {
+  const pool = [...RECIPE_POOL];
+  return Array.from({length:TARGET}, () => pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+}
+
+function recipeFor(mask) {
+  return INGREDIENTS.flatMap((_,i) => mask & (1 << i) ? [] : [i]);
+}
+
+function newRun(players = 4, orders = chooseOrders()) {
+  return { x:LEFT, y:0, vy:0, dir:1, elapsed:0, frame:0, score:0, orders, plate:[],
+    capacity:CAPACITY[players], rights:[...CAPACITY[players]], jumpOwner:-1, refillPending:true,
+    phase:'playing', capped:false, lastOrder:null, falls:0, passes:0,
+    passStart:0, mistakes:0, failure:null };
+}
+
+function makeMistake(run) {
+  run.mistakes++;
+  if (run.mistakes > MISTAKE_LIMIT) {
+    run.phase = 'lost';
+    run.failure = 'mistakes';
+  }
+}
+
+function checkTimeout(run) {
+  if (run.phase === 'playing' && run.elapsed >= LIMIT) {
+    run.phase = 'lost';
+    run.failure = 'timeout';
+  }
+}
+
+function tick(run, jumpFrom = -1, heldMask = 0) {
+  if (run.phase === 'lost' || run.phase === 'clear') return;
+  run.frame++;
+  if (run.phase === 'playing') run.elapsed++;
+  if (!run.refillPending && run.rights[jumpFrom] > 0) {
+    run.rights[jumpFrom]--;
+    run.jumpOwner = jumpFrom;
+    run.vy = TAKEOFF;
+    run.capped = false;
+  }
+  const ownerHeld = run.jumpOwner >= 0 && (heldMask & (1 << run.jumpOwner)) !== 0;
+  if (!ownerHeld && !run.capped && run.vy > 0) {
+    run.vy = Math.min(run.vy, RELEASE_SPEED);
+    run.capped = true;
+  }
+  run.vy -= GRAVITY * STEP;
+  const previousY = run.y;
+  run.y += run.vy * STEP;
+  run.x += run.dir * SPEED * STEP;
+  const abovePit = run.score < TARGET && PITS.some(([start,end]) => run.x >= start && run.x < end);
+  if (!abovePit && previousY >= 0 && run.y <= 0) {
+    run.y = 0;
+    run.vy = 0;
+  }
+  if (run.phase === 'playing' && run.y <= -105) {
+    const falls = run.falls + 1;
+    Object.assign(run, newRun(run.capacity.length, run.orders));
+    run.falls = falls;
+    return;
+  }
+
+  if (run.phase === 'playing') {
+    const refillX = run.dir > 0 ? REFILL_LEFT : REFILL_RIGHT;
+    if (run.refillPending && Math.abs(run.x-refillX)<=16 && run.y>=0 && run.y<=42) {
+      run.rights = [...run.capacity];
+      run.refillPending = false;
+    }
+    if (run.y === 0) {
+      const tile = INGREDIENTS.findIndex(({left}) => run.x >= left && run.x < left + TILE_WIDTH);
+      if (tile >= 0 && !run.plate.includes(tile)) run.plate.push(tile);
+    }
+  }
+
+  const arrivedLeft = run.dir < 0 && run.x <= LEFT;
+  const arrivedRight = run.dir > 0 && run.x >= RIGHT;
+  if (run.phase === 'playing' && (arrivedLeft || arrivedRight)) {
+    const order = recipeFor(run.orders[run.score]);
+    const correct = run.plate.length === order.length && order.every(id => run.plate.includes(id));
+    run.lastOrder = { correct, picked:[...run.plate], order, frame:run.frame };
+    run.passes++;
+    run.passStart = run.frame;
+    run.refillPending = true;
+    run.plate = [];
+    if (correct) {
+      run.score++;
+      if (run.score === TARGET) run.phase = 'exit';
+    } else makeMistake(run);
+  }
+
+  if (arrivedLeft) {
+    run.x = LEFT;
+    run.dir = 1;
+  } else if (arrivedRight && run.phase !== 'exit') {
+    run.x = RIGHT;
+    run.dir = -1;
+  }
+
+  checkTimeout(run);
+  if (run.phase === 'exit' && run.x >= EXIT) run.phase = 'clear';
+}
+</script>
+<script>
+const canvas = document.querySelector('#game');
+const ctx = canvas.getContext('2d');
+const roleSlots = [...document.querySelectorAll('.role')];
+const floor = 346;
+let run = newRun();
+let mode = 'ready';
+let paused = false;
+let pendingInputs = [];
+const heldKeys = new Set();
+let pointerId = null;
+let camera = 0;
+let cameraFalls = 0;
+let previous;
+let remainder = 0;
+
+const ui = Object.fromEntries(['clock','recipe','score','status','start','jump','pause','demo','players'].map(id => [id,document.getElementById(id)]));
+const paint = (x,y,w,h,color) => {ctx.fillStyle=color;ctx.fillRect(x,y,w,h);};
+function rounded(x,y,w,h,r,color) {
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fillStyle=color; ctx.fill();
+}
+function circle(x,y,r,color) {
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+}
+function text(value,x,y,size=16,color='#263a34',align='center') {
+  ctx.textAlign=align; ctx.textBaseline='middle';ctx.font='700 '+size+'px system-ui,sans-serif';
+  ctx.fillStyle=color;ctx.fillText(value,x,y);
+}
+function bun(x,y,width) {
+  rounded(x-width/2,y,width,12,5,'#a95d31');
+  rounded(x-width/2,y-2,width,9,6,'#f6b54a');
+}
+function counter(x) {
+  paint(x-38,floor-39,76,39,'#e1a36e');
+  rounded(x-44,floor-46,88,11,3,'#a83e2c');
+  rounded(x+4,floor-52,28,7,4,'#fff5dd');
+  bun(x-17,floor-62,30);
+  text('서빙',x,floor-24,16,'#612d20');
+}
+function draw() {
+  paint(0,0,820,460,'#317c71');
+  ctx.save();ctx.translate(-camera,0);
+  paint(0,100,WORLD,248,'#f4d9a3');
+  for(let x=0;x<WORLD;x+=46) paint(x,100,1,247,'#e1bf88');
+  for(let y=100;y<348;y+=40) paint(0,y,WORLD,1,'#e1bf88');
+  paint(0,188,WORLD,17,'#b2b690');
+  for(let x=0;x<WORLD;x+=34) paint(x,188,17,17,'#6d9e89');
+  for(let x=150;x<WORLD-120;x+=260) {
+    paint(x,264,178,79,'#8bb39b');
+    paint(x,256,178,10,'#a36c45');
+    paint(x+83,265,2,78,'#648c78');
+    paint(x+34,224,104,5,'#a36c45');
+    for(let i=0;i<3;i++) rounded(x+50+i*27,209,16,14,2,'#c79e67');
+  }
+  paint(8,95,15,floor-95,'#365f59');
+  paint(WORLD-28,95,15,floor-95,'#365f59');
+  let leftEdge = 0;
+  for (const [pitLeft,pitRight] of [...(run.score<TARGET ? PITS : []),[WORLD,WORLD]]) {
+    paint(leftEdge,floor,pitLeft-leftEdge,114,'#438476');
+    paint(leftEdge,floor,pitLeft-leftEdge,14,'#f2d398');
+    if (pitRight>pitLeft) paint(pitLeft,floor,pitRight-pitLeft,114,'#203f38');
+    leftEdge=pitRight;
+  }
+  for (const tile of INGREDIENTS) {
+    paint(tile.left,floor,TILE_WIDTH,114,tile.color);
+    paint(tile.left,floor,1,114,'#3f4c39');
+    paint(tile.left,floor,TILE_WIDTH,4,'#fff1bf');
+    text(tile.icon,tile.left+TILE_WIDTH/2,floor+49,44);
+    text(tile.name,tile.left+TILE_WIDTH/2,floor+87,17,'#201e15');
+  }
+  counter(LEFT);counter(RIGHT);
+  if (run.phase==='playing' && run.refillPending) {
+    const refillX = run.dir>0 ? REFILL_LEFT : REFILL_RIGHT;
+    rounded(refillX-11,floor-31,22,22,5,'#28744a');
+    paint(refillX-6,floor-22,12,3,'#fff5dd');
+    paint(refillX-1,floor-27,3,13,'#fff5dd');
+  }
+  rounded(EXIT-24,floor-86,48,86,5,run.score===TARGET?'#1c6f59':'#687b64');
+  rounded(EXIT-16,floor-76,32,23,4,'#b9dfc3');
+  text('출구',EXIT,floor-32,13,'#fff4d4');
+  const y=floor-run.y*0.50;
+  circle(run.x,y-14,13,'#f5bf4d');
+  circle(run.x+run.dir*5,y-25,9,'#ffd456');
+  circle(run.x+run.dir*8,y-26,2,'#2d3528');
+  paint(run.x+run.dir*13-3,y-23,6,4,'#cd572b');
+  rounded(run.x-12,y-15,24,12,5,'#2b7c82');
+  paint(run.x-7,y-3,5,3,'#ad5425');paint(run.x+4,y-3,5,3,'#ad5425');
+  if (run.phase==='playing') {
+    rounded(run.x-21,y-38,42,6,3,'#fffbed');
+    bun(run.x,y-47,34);
+    for (let i=0;i<run.plate.length;i++) {
+      const tile=INGREDIENTS[run.plate[i]];
+      rounded(run.x-16,y-51-i*6,32,6,3,tile.color);
+    }
+  }
+  ctx.restore();
+}
+
+function sync() {
+  const order = run.score < TARGET ? recipeFor(run.orders[run.score]) : null;
+  const recipe = order ? order.map(i=>INGREDIENTS[i].icon).join(' + ') : '제출 완료';
+  if (ui.recipe.textContent !== recipe) ui.recipe.textContent = recipe;
+  ui.recipe.setAttribute('aria-label',order ? order.map(i=>INGREDIENTS[i].name).join(', ') : '제출 완료');
+  const score = '🍔 – '+run.score+' / '+TARGET;
+  if (ui.score.textContent !== score) ui.score.textContent = score;
+  const elapsed = run.elapsed / LIMIT * 100;
+  ui.clock.style.setProperty('--elapsed',elapsed+'%');
+  ui.clock.setAttribute('aria-valuenow',Math.floor(elapsed));
+  roleSlots.forEach((slot,i)=>{
+    slot.hidden=i>=run.capacity.length;
+    if(slot.hidden)return;
+    const count=run.rights[i];
+    const label=(i+1)+'번 남은 점프권 '+count+'개';
+    slot.title=label;
+    slot.setAttribute('aria-label',label);
+    slot.dataset.empty=String(count===0);
+    slot.textContent=String(count);
+  });
+  const result = run.lastOrder;
+  let status = '각자 가진 점프권으로 필요한 재료만 담으세요. 양끝의 초록 회복 오브젝트가 전원의 권한을 채웁니다.';
+  if (mode==='ready') status='직접 시작 또는 공략 보기를 누르세요.';
+  else if (run.phase==='clear') status='근무 완료! 출구를 통과했습니다.';
+  else if (run.phase==='lost') status=run.failure==='mistakes'
+    ? '세 번째 오제출로 근무 실패! 직접 시작으로 다시 도전하세요.'
+    : '105초 시간 초과! 직접 시작으로 다시 도전하세요.';
+  else if (run.phase==='exit') status='목표 수량을 채웠습니다. 통로가 연결되고 오른쪽 출구가 열렸습니다!';
+  else if (run.falls && run.frame<TICKS*2) status='낙사 · 첫 주문부터 다시 시작합니다.';
+  else if (result && run.frame-result.frame<TICKS*2) {
+    const missing = result.order.filter(i=>!result.picked.includes(i)).map(i=>INGREDIENTS[i].name);
+    const extra = result.picked.filter(i=>!result.order.includes(i)).map(i=>INGREDIENTS[i].name);
+    status=result.correct?'주문 성공! 다음 주문을 확인하세요.':
+      ['주문 실패',missing.length?'누락 '+missing.join(', '):'',extra.length?'추가 '+extra.join(', '):''].filter(Boolean).join(' · ');
+  } else if(mode==='demo') status='공략 재생 중 · 공중에서 다음 플레이어의 점프를 이어갑니다.';
+  if(ui.status.textContent!==status) ui.status.textContent=status;
+  ui.pause.disabled=mode==='ready'||run.phase==='clear'||run.phase==='lost';
+  ui.jump.disabled=mode==='demo'||paused||run.phase==='clear'||run.phase==='lost';
+}
+function releaseInputs() {
+  pendingInputs=[]; heldKeys.clear(); pointerId=null;
+}
+function start(selected) {
+  run=newRun(Number(ui.players.value)); mode=selected; paused=false;
+  releaseInputs(); camera=0;cameraFalls=0;remainder=0;ui.pause.textContent='일시정지';
+}
+function slotForKey(code) {
+  if (code==='Space') return 0;
+  const match=/^(?:Digit|Numpad)([1-4])$/.exec(code);
+  return match ? Number(match[1])-1 : -1;
+}
+function jumpPress(player) {
+  if(mode==='ready') {start('manual'); return;}
+  if(mode==='manual' && !paused && !run.refillPending && run.rights[player]>0) pendingInputs.push(player);
+}
+ui.players.onchange=()=>start('ready');
+ui.start.onclick=()=>start('manual');
+ui.demo.onclick=()=>start('demo');
+ui.pause.onclick=()=>{
+  paused=!paused; releaseInputs();
+  ui.pause.textContent=paused?'계속하기':'일시정지';
+};
+ui.jump.onpointerdown=e=>{
+  jumpPress(0);pointerId=e.pointerId;ui.jump.setPointerCapture(pointerId);
+};
+const releasePointer=e=>{if(e.pointerId===pointerId)pointerId=null;};
+ui.jump.onpointerup=releasePointer;
+ui.jump.onpointercancel=releasePointer;
+ui.jump.onlostpointercapture=releasePointer;
+ui.jump.onclick=e=>{if(e.detail===0)jumpPress(0);};
+document.addEventListener('keydown', e=>{
+  const player=slotForKey(e.code);
+  if(player<0 || e.target?.tagName==='SELECT')return;
+  e.preventDefault();
+  if(!e.repeat && mode!=='demo' && !paused && player<run.capacity.length) {
+    jumpPress(player);
+    heldKeys.add(e.code);
+  }
+});
+document.addEventListener('keyup', e=>{heldKeys.delete(e.code);});
+window.addEventListener('blur',releaseInputs);
+function animate(now) {
+  const dt=previous===undefined?0:Math.min((now-previous)/1000,0.05);
+  previous=now;
+  if(mode!=='ready'&&!paused&&run.phase!=='clear'&&run.phase!=='lost'){
+    remainder+=dt;
+    while(remainder>=STEP) {
+      if(mode==='demo') {
+        const localFrame=run.frame-run.passStart;
+        const route=GUIDE[run.orders[run.score]]?.[String(run.dir)] ?? [];
+        const index=route.findIndex(([at,duration])=>localFrame>=at && localFrame<at+duration);
+        const player=GUIDE_PLAYERS[run.capacity.length][index];
+        tick(run,index>=0 && route[index][0]===localFrame ? player : -1,index>=0 ? 1 << player : 0);
+      } else {
+        let heldMask=pointerId!==null ? 1 : 0;
+        for (const code of heldKeys) heldMask |= 1 << slotForKey(code);
+        tick(run,pendingInputs.shift() ?? -1,heldMask);
+      }
+      remainder-=STEP;
+    }
+    const target=Math.max(0,Math.min(WORLD-canvas.width,run.x-canvas.width/2));
+    if(cameraFalls!==run.falls) {
+      camera=target;
+      cameraFalls=run.falls;
+      releaseInputs();
+    }
+    else camera+=(target-camera)*(1-Math.exp(-12*dt));
+  }
+  draw();sync();requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

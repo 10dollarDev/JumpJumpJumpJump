@@ -73,7 +73,6 @@ namespace JumpJumpJumpJump.Parcel
         private uint displayedAttempt;
         private bool displayedActive;
         private int displayedLoads = -1;
-        private ParcelCue displayedCue;
 
         public ParcelState State => synchronized.Value;
 
@@ -269,26 +268,12 @@ namespace JumpJumpJumpJump.Parcel
             displayedAttempt = state.Attempt;
             Vector3 truckTarget = truckParked + Vector3.right * state.TruckOffset;
             truck.position = Vector3.Lerp(truck.position, truckTarget, 1f - Mathf.Exp(-25f * Time.deltaTime));
-            if (displayedLoads != state.Loaded || displayedCue != state.Cue)
+            if (displayedLoads != state.Loaded)
             {
-                deliveryText.text = $"Parcels {state.Loaded}/{Target}   {Describe(state.Cue)}";
+                deliveryText.text = $"{state.Loaded}/{Target}";
                 displayedLoads = state.Loaded;
-                displayedCue = state.Cue;
             }
         }
-
-        private static string Describe(ParcelCue cue) => cue switch
-        {
-            ParcelCue.Launched => "Space to head the parcel",
-            ParcelCue.SoftBounce => "Low bounce",
-            ParcelCue.Center => "Center hit",
-            ParcelCue.Front => "Front edge",
-            ParcelCue.Back => "Back edge",
-            ParcelCue.Dropped => "Dropped. Return to the launcher.",
-            ParcelCue.Loaded => "Loaded. Return for another parcel.",
-            ParcelCue.Departed => "Truck departing. Finish open.",
-            _ => "Parcel loading"
-        };
     }
 }
 

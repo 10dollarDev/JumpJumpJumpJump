@@ -11,10 +11,14 @@ public sealed class StageSelectionCard : MonoBehaviour
     [SerializeField] private TMP_Text label;
 
     public Button Button => button;
+    private TMP_FontAsset defaultLabelFont;
 
-    public void Show(string number, Sprite art, bool unlocked, bool selected, bool canChoose)
+    private void Awake() => defaultLabelFont = label.font;
+
+    public void Show(string title, Sprite art, bool unlocked, bool selected, bool canChoose, TMP_FontAsset titleFont)
     {
-        label.text = number;
+        label.font = titleFont ? titleFont : defaultLabelFont;
+        label.text = title;
         thumbnail.sprite = art;
         thumbnail.enabled = art;
         thumbnail.color = unlocked ? Color.white : new Color(0.58f, 0.58f, 0.64f);

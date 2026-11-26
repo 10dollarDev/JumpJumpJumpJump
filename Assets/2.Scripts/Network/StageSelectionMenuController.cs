@@ -25,6 +25,7 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField] private Button leaveRoomButton;
         [SerializeField] private TMP_Text chapterTitleText;
         [SerializeField] private TMP_Text statusText;
+        [SerializeField] private TMP_FontAsset stageSelectionKoreanFont;
 
         // -1은 챕터 목록입니다. 한 빌드의 모든 PC가 같은 카탈로그 순서를 사용합니다.
         private readonly NetworkVariable<int> selectedChapter = new(-1,
@@ -36,7 +37,7 @@ namespace JumpJumpJumpJump.Networking
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly List<(Button Button, UnityAction Action)> bindings = new();
         private readonly List<StageSelectionCard> cards = new();
-        private (GameObject LockIcon, TMP_Text Label)[] chapterButtonVisuals;
+        private (GameObject LockIcon, TMP_Text Label, TMP_FontAsset Font)[] chapterButtonVisuals;
         private RoomReturnController session;
         private RoomConnection room;
 
@@ -88,9 +89,9 @@ namespace JumpJumpJumpJump.Networking
         }
 
         // 활성화할 때 버튼 문구와 직계 자물쇠 Image를 한 번씩 찾아 둡니다.
-        private (GameObject LockIcon, TMP_Text Label)[] BindSelectionButtons(Button[] buttons, Action<int> select)
+        private (GameObject LockIcon, TMP_Text Label, TMP_FontAsset Font)[] BindSelectionButtons(Button[] buttons, Action<int> select)
         {
-            var visuals = new (GameObject LockIcon, TMP_Text Label)[buttons.Length];
+            var visuals = new (GameObject LockIcon, TMP_Text Label, TMP_FontAsset Font)[buttons.Length];
             for (int i = 0; i < buttons.Length; i++)
             {
                 Button button = buttons[i];
@@ -98,6 +99,7 @@ namespace JumpJumpJumpJump.Networking
                 int index = i;
                 Bind(button, () => select(index));
                 visuals[i].Label = button.GetComponentInChildren<TMP_Text>(true);
+                if (visuals[i].Label) visuals[i].Font = visuals[i].Label.font;
 
                 Transform child = button.transform.Find("LockIcon");
                 if (!child) child = button.transform.Find("LockImage");
@@ -198,8 +200,11 @@ namespace JumpJumpJumpJump.Networking
                 var stage = chapter.Stages[i];
                 cards[i].gameObject.SetActive(stage != null);
                 if (stage == null) continue;
-                cards[i].Show($"{selectedChapter.Value + 1}-{i + 1}", stage.Thumbnail, IsStageUnlocked(stage),
-                    i == selectedStage.Value, canChoose);
+                bool hasTitle = !string.IsNullOrWhiteSpace(stage.DisplayName);
+                cards[i].Show(hasTitle ? stage.DisplayName : $"{selectedChapter.Value + 1}-{i + 1}",
+                    stage.Thumbnail, IsStageUnlocked(stage), i == selectedStage.Value, canChoose,
+                    hasTitle && stageSelectionKoreanFont && stageSelectionKoreanFont.HasCharacters(stage.DisplayName)
+                        ? stageSelectionKoreanFont : null);
             }
             for (int i = count; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
         }
@@ -230,8 +235,7 @@ namespace JumpJumpJumpJump.Networking
                 if (!chapterButtons[i]) continue;
                 var chapter = GetChapter(i);
                 chapterButtons[i].gameObject.SetActive(chapter != null);
-                if (chapter != null && chapterButtonVisuals[i].Label) chapterButtonVisuals[i].Label.text = chapter.Name;
-                RefreshButton(chapterButtons[i], chapterButtonVisuals[i], HasUnlockedStage(chapter), canChoose);
+                if (chapter != null) RefreshChapterButton(i, chapter, canChoose);
             }
             RefreshCards(currentChapter, canChoose);
             if (playButton)
@@ -253,13 +257,20 @@ namespace JumpJumpJumpJump.Networking
             if (statusText) statusText.text = session ? session.Status : "Start from the title scene to connect.";
         }
 
-        // 잠긴 버튼은 자물쇠를, 열린 버튼은 문구를 보여 줍니다.
-        private static void RefreshButton(Button button, (GameObject LockIcon, TMP_Text Label) visual,
-            bool unlocked, bool canChoose)
+        private void RefreshChapterButton(int index, StageCatalog.Chapter chapter, bool canChoose)
         {
-            if (button) button.interactable = canChoose && unlocked;
-            if (visual.Label) visual.Label.enabled = unlocked;
-            if (visual.LockIcon) visual.LockIcon.SetActive(!unlocked);
+            bool comingSoon = chapter.Stages.Count == 0;
+            bool unlocked = HasUnlockedStage(chapter);
+            chapterButtons[index].interactable = canChoose && unlocked;
+            var visual = chapterButtonVisuals[index];
+            if (visual.Label)
+            {
+                visual.Label.enabled = true;
+                visual.Label.font = comingSoon && stageSelectionKoreanFont ? stageSelectionKoreanFont : visual.Font;
+                visual.Label.text = comingSoon ? $"{chapter.Name}\n<size=55%>준비 중</size>" :
+                    unlocked ? chapter.Name : $"{chapter.Name}\n<size=55%>Locked</size>";
+            }
+            if (visual.LockIcon) visual.LockIcon.SetActive(!comingSoon && !unlocked && !visual.Label);
         }
     }
 }
