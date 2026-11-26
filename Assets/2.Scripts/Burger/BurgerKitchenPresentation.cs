@@ -24,18 +24,18 @@ namespace JumpJumpJumpJump.Burger
         [SerializeField] private float plateHeight;
         [SerializeField] private float standingFootY;
         [SerializeField] private Camera stageCamera;
-        [SerializeField] private SpriteRenderer background;
+        [SerializeField] private Vector2 cameraLimits;
+        [SerializeField] private float cameraLookAhead = 1.65f;
 
         private Vector2 previousPosition, displayedVelocity;
         private bool facingRight = true;
         private float runTime;
-        private float lastAspect, lastCameraHeight;
 
         private void OnEnable()
         {
             previousPosition = character.transform.position;
             ApplyFrame(right[0]);
-            FitBackground();
+            FollowCamera(previousPosition.x, true);
         }
 
         private void LateUpdate()
@@ -69,7 +69,7 @@ namespace JumpJumpJumpJump.Burger
             else runTime = 0f;
 
             if (chick.sprite != direction[index].chick) ApplyFrame(direction[index]);
-            FitBackground();
+            FollowCamera(position.x, Mathf.Abs(displacement.x) > 4f);
         }
 
         private void ApplyFrame(Frame frame)
@@ -105,16 +105,16 @@ namespace JumpJumpJumpJump.Burger
             }
         }
 
-        private void FitBackground()
+        private void FollowCamera(float characterX, bool snap)
         {
-            float aspect = stageCamera.aspect;
-            float height = stageCamera.orthographicSize * 2f;
-            if (lastAspect == aspect && lastCameraHeight == height) return;
-            lastAspect = aspect;
-            lastCameraHeight = height;
-            Vector2 size = background.sprite.bounds.size;
-            float scale = Mathf.Max(height / size.y, height * aspect / size.x);
-            background.transform.localScale = new Vector3(scale, scale, 1f);
+            float halfWidth = stageCamera.orthographicSize * stageCamera.aspect;
+            float left = cameraLimits.x + halfWidth;
+            float right = cameraLimits.y - halfWidth;
+            float lead = facingRight ? cameraLookAhead : -cameraLookAhead;
+            float target = left <= right ? Mathf.Clamp(characterX + lead, left, right) : (left + right) * .5f;
+            Vector3 position = stageCamera.transform.position;
+            position.x = snap ? target : Mathf.Lerp(position.x, target, 1f - Mathf.Exp(-8f * Time.deltaTime));
+            stageCamera.transform.position = position;
         }
     }
 }

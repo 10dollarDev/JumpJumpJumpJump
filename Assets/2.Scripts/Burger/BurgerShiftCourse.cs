@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Text;
 using JJJJ.ChapterA.StageA02;
 using JumpJumpJumpJump.Networking;
 using TMPro;
@@ -55,6 +54,7 @@ namespace JumpJumpJumpJump.Burger
         [SerializeField] private GameObject leftRefillArt, rightRefillArt;
         [SerializeField] private BurgerKitchenPresentation kitchen;
         [SerializeField] private TMP_Text orderLabel, scoreLabel;
+        [SerializeField] private BurgerOrderCard orderCard;
         [SerializeField] private Image clockFill;
 
         private readonly NetworkVariable<ShiftSnapshot> snapshot = new();
@@ -68,8 +68,6 @@ namespace JumpJumpJumpJump.Burger
         private bool preserveOrders;
         private bool refillPending;
         private ushort plateOrder;
-        private readonly StringBuilder ingredientNames = new();
-        private static readonly string[] Names = { "Tomato", "Lettuce", "Patty", "Cheese", "Onion" };
 
         private void Awake()
         {
@@ -208,15 +206,8 @@ namespace JumpJumpJumpJump.Burger
             if (!IsServer) SetPassage(open);
             bool working = state.Phase == BurgerStagePhase.Working;
             kitchen.ShowPlate(state.PlateOrder, working || open);
-            ingredientNames.Clear();
-            for (int i = 0; i < Names.Length; i++)
-            {
-                var ingredient = (BurgerIngredients)(1 << i);
-                if ((state.Recipe & ingredient) == 0) continue;
-                if (ingredientNames.Length != 0) ingredientNames.Append(" + ");
-                ingredientNames.Append(Names[i]);
-            }
-            string label = working ? "Order  " + ingredientNames :
+            orderCard.Show(working ? state.Recipe : BurgerIngredients.None, state.Departure);
+            string label = working ? "Order" :
                 open ? "Orders complete   ·   Exit →" :
                 state.Phase == BurgerStagePhase.FailedTimeLimit ? "Time is up" : "Too many wrong orders";
             if (orderLabel.text != label) orderLabel.text = label;
