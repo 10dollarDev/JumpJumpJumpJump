@@ -25,6 +25,7 @@ namespace JumpJumpJumpJump.Burger
             public ushort PlateOrder;
             public BurgerStagePhase Phase;
             public ServingSide Departure;
+            public bool BottomBun, TopBun;
             public int Accepted;
             public ushort ElapsedTenths;
 
@@ -34,18 +35,22 @@ namespace JumpJumpJumpJump.Burger
                 serializer.SerializeValue(ref PlateOrder);
                 serializer.SerializeValue(ref Phase);
                 serializer.SerializeValue(ref Departure);
+                serializer.SerializeValue(ref BottomBun);
+                serializer.SerializeValue(ref TopBun);
                 serializer.SerializeValue(ref Accepted);
                 serializer.SerializeValue(ref ElapsedTenths);
             }
 
             public bool Equals(ShiftSnapshot other) => Recipe == other.Recipe && PlateOrder == other.PlateOrder &&
-                Phase == other.Phase && Departure == other.Departure && Accepted == other.Accepted &&
+                Phase == other.Phase && Departure == other.Departure && BottomBun == other.BottomBun &&
+                TopBun == other.TopBun && Accepted == other.Accepted &&
                 ElapsedTenths == other.ElapsedTenths;
         }
 
         [SerializeField] private IngredientPad[] pads;
         [SerializeField, Min(.01f)] private float ingredientWidth = 2.6f;
         [SerializeField] private Transform leftService, rightService, exit;
+        [SerializeField] private Transform leftBread, rightBread;
         [SerializeField] private float fallHeight = -1.5f;
         [SerializeField] private GameObject[] bridges;
         [SerializeField] private GameObject serviceGate, exitSign;
@@ -68,6 +73,8 @@ namespace JumpJumpJumpJump.Burger
         private bool preserveOrders;
         private bool refillPending;
         private ushort plateOrder;
+        private bool hasBread;
+        private float servingUntil;
 
         private void Awake()
         {
@@ -103,7 +110,7 @@ namespace JumpJumpJumpJump.Burger
             {
                 rules = new BurgerStageRules(new System.Random());
                 refillPending = true;
-                plateOrder = 0;
+                EmptyPlate();
             }
             if (character.Phase == SharedGamePhase.Playing)
             {
@@ -117,9 +124,12 @@ namespace JumpJumpJumpJump.Burger
         {
             if (!IsServer || !IsSpawned || rules == null || character.Phase != SharedGamePhase.Playing) return;
             float x = body.position.x;
+            bool servingFinished = servingUntil > 0f && Time.fixedTime >= servingUntil;
+            if (servingFinished) EmptyPlate();
             if (rules.PassageOpen)
             {
-                if (x >= exit.position.x && rules.ReachExit() && character.TryClearStage()) Publish();
+                if (x >= exit.position.x && rules.ReachExit() && character.TryClearStage() || servingFinished)
+                    Publish();
                 return;
             }
 
@@ -127,7 +137,7 @@ namespace JumpJumpJumpJump.Burger
             {
                 preserveOrders = true;
                 refillPending = true;
-                plateOrder = 0;
+                EmptyPlate();
                 Publish();
                 character.TryFailStage();
                 return;
@@ -143,8 +153,14 @@ namespace JumpJumpJumpJump.Burger
                     permissions.SetGameplayEnabled(true);
                     permissions.TryRecover(true, default);
                     refillPending = false;
+                    EmptyPlate();
                 }
             }
+
+            bool leavingLeft = rules.DepartureSide == ServingSide.Left;
+            if (!refillPending && !hasBread && movement.IsMovingRight == leavingLeft &&
+                (leavingLeft ? x >= leftBread.position.x : x <= rightBread.position.x))
+                hasBread = true;
 
             if (!refillPending && jump.IsGrounded())
             {
@@ -163,7 +179,7 @@ namespace JumpJumpJumpJump.Burger
                 if (arrivedLeft || arrivedRight)
                 {
                     rules.Submit(arrivedLeft ? ServingSide.Left : ServingSide.Right);
-                    plateOrder = 0;
+                    servingUntil = Time.fixedTime + .50f;
                     if (rules.Phase == BurgerStagePhase.Working)
                     {
                         refillPending = true;
@@ -174,8 +190,15 @@ namespace JumpJumpJumpJump.Burger
 
             rules.AdvanceTime(Time.fixedDeltaTime);
             Publish();
-            if (rules.Phase == BurgerStagePhase.FailedOrderLimit || rules.Phase == BurgerStagePhase.FailedTimeLimit)
+            if (rules.Phase == BurgerStagePhase.FailedTimeLimit)
                 character.TryFailStage();
+        }
+
+        private void EmptyPlate()
+        {
+            plateOrder = 0;
+            hasBread = false;
+            servingUntil = 0f;
         }
 
         private void Publish()
@@ -184,6 +207,7 @@ namespace JumpJumpJumpJump.Burger
             {
                 Recipe = rules.CurrentOrder, PlateOrder = plateOrder, Phase = rules.Phase,
                 Departure = rules.DepartureSide, Accepted = rules.AcceptedOrders,
+                BottomBun = hasBread, TopBun = servingUntil > 0f,
                 ElapsedTenths = (ushort)Mathf.RoundToInt((float)rules.ElapsedSeconds * 10f)
             };
             SetPassage(rules.PassageOpen);
@@ -205,11 +229,10 @@ namespace JumpJumpJumpJump.Burger
             bool open = state.Phase == BurgerStagePhase.ExitOpen || state.Phase == BurgerStagePhase.Cleared;
             if (!IsServer) SetPassage(open);
             bool working = state.Phase == BurgerStagePhase.Working;
-            kitchen.ShowPlate(state.PlateOrder, working || open);
+            kitchen.ShowPlate(state.PlateOrder, working || open, state.BottomBun, state.TopBun);
             orderCard.Show(working ? state.Recipe : BurgerIngredients.None, state.Departure);
             string label = working ? "Order" :
-                open ? "Orders complete   ·   Exit →" :
-                state.Phase == BurgerStagePhase.FailedTimeLimit ? "Time is up" : "Too many wrong orders";
+                open ? "Orders complete   ·   Exit →" : "Time is up";
             if (orderLabel.text != label) orderLabel.text = label;
             string count = $"{state.Accepted}/{BurgerStageRules.OrderTarget}";
             if (scoreLabel.text != count) scoreLabel.text = count;

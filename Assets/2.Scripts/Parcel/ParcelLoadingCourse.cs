@@ -38,7 +38,7 @@ namespace JumpJumpJumpJump.Parcel
     [RequireComponent(typeof(SharedCharacterNetworkController), typeof(BoxCollider2D))]
     public sealed class ParcelLoadingCourse : NetworkBehaviour
     {
-        public const int Target = 3;
+        public const int Target = 4;
 
         [SerializeField] private Transform launcher;
         [SerializeField] private Transform bedLeft;
@@ -46,6 +46,7 @@ namespace JumpJumpJumpJump.Parcel
         [SerializeField] private Transform returnPoint;
         [SerializeField] private Transform parcelArt;
         [SerializeField] private Transform truck;
+        [SerializeField] private GameObject[] loadedParcels;
         [SerializeField] private GameObject turnWall;
         [SerializeField] private GameObject finish;
         [SerializeField] private Transform finishLine;
@@ -184,6 +185,7 @@ namespace JumpJumpJumpJump.Parcel
                 float x = Mathf.Lerp(from.x, to.x, crossing);
                 if (x - halfBox >= bedLeft.position.x && x + halfBox <= bedRight.position.x)
                 {
+                    state.Position = new Vector2(x, bedHeight + halfBox);
                     state.Loaded++;
                     state.Active = false;
                     state.Cue = state.Loaded == Target ? ParcelCue.Departed : ParcelCue.Loaded;
@@ -271,6 +273,8 @@ namespace JumpJumpJumpJump.Parcel
             if (displayedLoads != state.Loaded)
             {
                 deliveryText.text = $"{state.Loaded}/{Target}";
+                for (int i = 0; i < loadedParcels.Length; i++)
+                    loadedParcels[i].SetActive(i < state.Loaded);
                 displayedLoads = state.Loaded;
             }
         }
