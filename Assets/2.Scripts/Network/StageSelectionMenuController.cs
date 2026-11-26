@@ -203,7 +203,8 @@ namespace JumpJumpJumpJump.Networking
                 bool hasTitle = !string.IsNullOrWhiteSpace(stage.DisplayName);
                 cards[i].Show(hasTitle ? stage.DisplayName : $"{selectedChapter.Value + 1}-{i + 1}",
                     stage.Thumbnail, IsStageUnlocked(stage), i == selectedStage.Value, canChoose,
-                    hasTitle ? stageSelectionKoreanFont : null);
+                    hasTitle && stageSelectionKoreanFont && stageSelectionKoreanFont.HasCharacters(stage.DisplayName)
+                        ? stageSelectionKoreanFont : null);
             }
             for (int i = count; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
         }
