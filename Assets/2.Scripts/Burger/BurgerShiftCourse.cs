@@ -22,26 +22,25 @@ namespace JumpJumpJumpJump.Burger
 
         private struct ShiftSnapshot : INetworkSerializable, IEquatable<ShiftSnapshot>
         {
-            public BurgerIngredients Recipe, Plate;
+            public BurgerIngredients Recipe;
+            public ushort PlateOrder;
             public BurgerStagePhase Phase;
             public ServingSide Departure;
-            public bool Serving;
             public int Accepted;
             public ushort ElapsedTenths;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
                 serializer.SerializeValue(ref Recipe);
-                serializer.SerializeValue(ref Plate);
+                serializer.SerializeValue(ref PlateOrder);
                 serializer.SerializeValue(ref Phase);
                 serializer.SerializeValue(ref Departure);
-                serializer.SerializeValue(ref Serving);
                 serializer.SerializeValue(ref Accepted);
                 serializer.SerializeValue(ref ElapsedTenths);
             }
 
-            public bool Equals(ShiftSnapshot other) => Recipe == other.Recipe && Plate == other.Plate &&
-                Phase == other.Phase && Departure == other.Departure && Serving == other.Serving && Accepted == other.Accepted &&
+            public bool Equals(ShiftSnapshot other) => Recipe == other.Recipe && PlateOrder == other.PlateOrder &&
+                Phase == other.Phase && Departure == other.Departure && Accepted == other.Accepted &&
                 ElapsedTenths == other.ElapsedTenths;
         }
 
@@ -51,9 +50,10 @@ namespace JumpJumpJumpJump.Burger
         [SerializeField] private float fallHeight = -1.5f;
         [SerializeField] private GameObject[] bridges;
         [SerializeField] private GameObject serviceGate, exitSign;
+        [SerializeField] private SpriteRenderer exitDoor;
+        [SerializeField] private Sprite closedDoor, openDoor;
         [SerializeField] private GameObject leftRefillArt, rightRefillArt;
-        [SerializeField] private Transform plateBase, topBun;
-        [SerializeField] private Transform[] ingredientStack;
+        [SerializeField] private BurgerKitchenPresentation kitchen;
         [SerializeField] private TMP_Text orderLabel, scoreLabel;
         [SerializeField] private Image clockFill;
 
@@ -67,7 +67,7 @@ namespace JumpJumpJumpJump.Burger
         private BurgerStageRules rules;
         private bool preserveOrders;
         private bool refillPending;
-        private BurgerIngredients servedPlate;
+        private ushort plateOrder;
         private readonly StringBuilder ingredientNames = new();
         private static readonly string[] Names = { "Tomato", "Lettuce", "Patty", "Cheese", "Onion" };
 
@@ -105,7 +105,7 @@ namespace JumpJumpJumpJump.Burger
             {
                 rules = new BurgerStageRules(new System.Random());
                 refillPending = true;
-                servedPlate = BurgerIngredients.None;
+                plateOrder = 0;
             }
             if (character.Phase == SharedGamePhase.Playing)
             {
@@ -129,7 +129,7 @@ namespace JumpJumpJumpJump.Burger
             {
                 preserveOrders = true;
                 refillPending = true;
-                servedPlate = BurgerIngredients.None;
+                plateOrder = 0;
                 Publish();
                 character.TryFailStage();
                 return;
@@ -145,7 +145,6 @@ namespace JumpJumpJumpJump.Burger
                     permissions.SetGameplayEnabled(true);
                     permissions.TryRecover(true, default);
                     refillPending = false;
-                    servedPlate = BurgerIngredients.None;
                 }
             }
 
@@ -155,15 +154,18 @@ namespace JumpJumpJumpJump.Burger
                 float firstEdge = pads[0].marker.position.x - ingredientWidth * .5f;
                 // A grounded foot center belongs to exactly one half-open interval.
                 int padIndex = Mathf.FloorToInt((center - firstEdge) / ingredientWidth);
-                if ((uint)padIndex < (uint)pads.Length)
-                    rules.Collect(pads[padIndex].ingredient);
+                if ((uint)padIndex < (uint)pads.Length && rules.Collect(pads[padIndex].ingredient))
+                {
+                    // Three bits per ingredient, with the first pickup at the high end.
+                    plateOrder = (ushort)((plateOrder << 3) | (padIndex + 1));
+                }
 
                 bool arrivedLeft = rules.DepartureSide == ServingSide.Right && x <= leftService.position.x;
                 bool arrivedRight = rules.DepartureSide == ServingSide.Left && x >= rightService.position.x;
                 if (arrivedLeft || arrivedRight)
                 {
-                    servedPlate = rules.Plate;
                     rules.Submit(arrivedLeft ? ServingSide.Left : ServingSide.Right);
+                    plateOrder = 0;
                     if (rules.Phase == BurgerStagePhase.Working)
                     {
                         refillPending = true;
@@ -182,8 +184,7 @@ namespace JumpJumpJumpJump.Burger
         {
             var state = new ShiftSnapshot
             {
-                Recipe = rules.CurrentOrder, Plate = refillPending || rules.PassageOpen ? servedPlate : rules.Plate,
-                Phase = rules.Phase, Serving = refillPending && servedPlate != BurgerIngredients.None || rules.PassageOpen,
+                Recipe = rules.CurrentOrder, PlateOrder = plateOrder, Phase = rules.Phase,
                 Departure = rules.DepartureSide, Accepted = rules.AcceptedOrders,
                 ElapsedTenths = (ushort)Mathf.RoundToInt((float)rules.ElapsedSeconds * 10f)
             };
@@ -196,6 +197,7 @@ namespace JumpJumpJumpJump.Burger
             foreach (GameObject bridge in bridges) bridge.SetActive(open);
             serviceGate.SetActive(!open);
             exitSign.SetActive(open);
+            exitDoor.sprite = open ? openDoor : closedDoor;
         }
 
         private void DrawChange(ShiftSnapshot before, ShiftSnapshot after) => Draw(after);
@@ -205,31 +207,15 @@ namespace JumpJumpJumpJump.Burger
             bool open = state.Phase == BurgerStagePhase.ExitOpen || state.Phase == BurgerStagePhase.Cleared;
             if (!IsServer) SetPassage(open);
             bool working = state.Phase == BurgerStagePhase.Working;
-            plateBase.gameObject.SetActive(working || open);
-            topBun.gameObject.SetActive(state.Serving);
-            float height = plateBase.localPosition.y + .13f;
+            kitchen.ShowPlate(state.PlateOrder, working || open);
             ingredientNames.Clear();
-            for (int i = 0; i < ingredientStack.Length; i++)
+            for (int i = 0; i < Names.Length; i++)
             {
                 var ingredient = (BurgerIngredients)(1 << i);
-                var layer = ingredientStack[i];
-                bool added = (working || open) && (state.Plate & ingredient) != 0;
-                layer.gameObject.SetActive(added);
-                if (added)
-                {
-                    Vector3 position = layer.localPosition;
-                    position.y = height;
-                    layer.localPosition = position;
-                    height += .09f;
-                }
-
                 if ((state.Recipe & ingredient) == 0) continue;
                 if (ingredientNames.Length != 0) ingredientNames.Append(" + ");
                 ingredientNames.Append(Names[i]);
             }
-            Vector3 bunPosition = topBun.localPosition;
-            bunPosition.y = height;
-            topBun.localPosition = bunPosition;
             string label = working ? "Order  " + ingredientNames :
                 open ? "Orders complete   ·   Exit →" :
                 state.Phase == BurgerStagePhase.FailedTimeLimit ? "Time is up" : "Too many wrong orders";
