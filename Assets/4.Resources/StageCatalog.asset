@@ -38,6 +38,10 @@ MonoBehaviour:
       sceneName: CA_S02_Burger
       displayName: "A-2 \xB7 Burger Assembly"
       thumbnail: {fileID: 0}
+    - id: CA_S03_WindowCleaning
+      sceneName: CA_S03_WindowCleaning
+      displayName: "A-3 \xB7 Window Cleaning"
+      thumbnail: {fileID: 0}
   - chapterName: Chapter B
     stages: []
   - chapterName: Chapter C
