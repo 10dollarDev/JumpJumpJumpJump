@@ -42,6 +42,10 @@ MonoBehaviour:
       sceneName: CA_S03_WindowCleaning
       displayName: "A-3 \xB7 Window Cleaning"
       thumbnail: {fileID: 0}
+    - id: CA_S04_Conveyor
+      sceneName: CA_S04_Conveyor
+      displayName: "A-4 \xB7 \uBB3C\uB958 \uBD84\uB958"
+      thumbnail: {fileID: 0}
   - chapterName: Chapter B
     stages: []
   - chapterName: Chapter C

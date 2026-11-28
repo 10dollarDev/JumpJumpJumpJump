@@ -8,6 +8,12 @@ using UnityEngine.InputSystem;
 
 namespace JumpJumpJumpJump.Networking
 {
+    internal interface IStageJumpInput
+    {
+        bool CanAcceptJump { get; }
+        void QueueJumpInput(int slot, bool pressed);
+    }
+
     public enum SharedGamePhase : byte
     {
         Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected,
@@ -39,6 +45,7 @@ namespace JumpJumpJumpJump.Networking
         private JumpPermissionManager permissions;
         private NetworkTransform networkTransform;
         private Rigidbody2D body;
+        private IStageJumpInput stageJumpInput;
         private Vector3 initialPosition;
         private Quaternion initialRotation;
         private Vector3 initialScale;
@@ -88,6 +95,7 @@ namespace JumpJumpJumpJump.Networking
             permissions = GetComponent<JumpPermissionManager>();
             networkTransform = GetComponent<NetworkTransform>();
             body = GetComponent<Rigidbody2D>();
+            stageJumpInput = GetComponent<IStageJumpInput>();
             initialPosition = transform.position;
             initialRotation = transform.rotation;
             initialScale = transform.localScale;
@@ -184,7 +192,8 @@ namespace JumpJumpJumpJump.Networking
                 || !AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)) return;
             if (!inputGate.TryAccept(rpcParams.Receive.SenderClientId, sequence, window,
                 inputWindow.Value, pressed, out int slot)) return;
-            if (pressed) permissions.TryUsePermission(slot);
+            if (stageJumpInput != null) stageJumpInput.QueueJumpInput(slot, pressed);
+            else if (pressed) permissions.TryUsePermission(slot);
             else jump.ReleaseJumpForPlayer(slot);
         }
 
@@ -346,8 +355,8 @@ namespace JumpJumpJumpJump.Networking
             if (enabled == gameplayEnabled) return;
             gameplayEnabled = enabled;
             if (!enabled) localPressed = false;
-            movement.SetGameplayEnabled(enabled);
-            jump.SetGameplayEnabled(enabled);
+            movement.SetGameplayEnabled(enabled && stageJumpInput == null);
+            jump.SetGameplayEnabled(enabled && stageJumpInput == null);
             permissions.SetGameplayEnabled(enabled);
         }
 
