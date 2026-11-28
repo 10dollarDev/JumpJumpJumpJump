@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JumpX4 · 중력 릴레이 플레이테스트</title>
+<style>
+  :root { color-scheme: light; --ink:#152e49; --muted:#4b637f; --border:#bbcee2; --panel:#f9fcff; --blue:#155994; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#e6eff9; color:var(--ink); font:15px/1.55 system-ui,sans-serif; }
+  main { width:min(1140px,100%); margin:auto; padding:28px 20px 32px; }
+  h1 { margin:0 0 7px; font-size:clamp(27px,4vw,40px); line-height:1.18; }
+  h2 { margin:0; font-size:16px; }
+  p { margin:0; }
+  .intro { color:var(--muted); max-width:66ch; }
+  .board { margin-top:19px; border:1px solid var(--border); border-radius:16px; overflow:hidden; background:var(--panel); box-shadow:0 12px 36px #1d4e7720; }
+  .tools,.hud,.controls { padding:12px 15px; }
+  .tools,.hud { display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; }
+  .tools { border-bottom:1px solid var(--border); }
+  .hud { border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+  button,select { min-height:38px; padding:5px 10px; border:1px solid #9db8d3; border-radius:7px; background:#fff; color:var(--ink); font:inherit; font-weight:650; }
+  button { cursor:pointer; }
+  button:hover:not(:disabled) { background:#e5f0fd; }
+  button:disabled { opacity:.52; cursor:default; }
+  button:focus-visible,select:focus-visible,summary:focus-visible,canvas:focus-visible { outline:3px solid #256fb3; outline-offset:2px; }
+  .primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .primary:hover:not(:disabled) { background:#114875; }
+  .viewport { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,215px); background:#dbe9f8; }
+  canvas { display:block; width:100%; }
+  #playfield { aspect-ratio:520/600; max-height:680px; object-fit:contain; }
+  aside { border-left:1px solid var(--border); background:#edf5fc; padding:10px 9px; display:flex; flex-direction:column; align-items:center; }
+  #overview { width:min(100%,160px); height:auto; background:#e2edf8; margin-top:7px; border:1px solid #b8cce2; border-radius:7px; }
+  #clock { font-size:19px; min-width:6ch; font-variant-numeric:tabular-nums; }
+  #mode { display:inline-block; min-width:8ch; font-weight:750; color:var(--blue); }
+  #gravity,#input-mode { color:#2c4f77; }
+  #status { margin-left:auto; color:var(--muted); font-size:13px; }
+  .controls { display:grid; gap:10px; }
+  .players { display:flex; flex-wrap:wrap; gap:8px; }
+  .player { min-width:86px; flex:1; border-bottom:3px solid var(--player); touch-action:manipulation; }
+  .player[data-last="true"] { box-shadow:inset 0 0 0 2px var(--player); }
+  kbd { font:inherit; }
+  details { border-top:1px solid var(--border); padding:9px 0 0; }
+  summary { cursor:pointer; font-weight:690; }
+  dl,ol { margin:7px 0 0; }
+  dl { display:grid; grid-template-columns:1fr auto; gap:3px 14px; }
+  dd { margin:0; font-variant-numeric:tabular-nums; }
+  .minor { color:var(--muted); font-size:13px; }
+  @media(max-width:630px) { main { padding:14px 8px; } .viewport { grid-template-columns:minmax(0,1fr) 75px; } aside { padding:8px 4px; } aside h2 { font-size:12px; } #status { margin-left:0; width:100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>중력 릴레이 실험실</h1>
+  <p class="intro">좌우로 자동 이동합니다. 벽에 닿으면 방향이 바뀝니다. 중력 반전은 누른 참가자의 점프권을 1개 쓰고, 공중에서는 직전과 다른 참가자가 이어서 누릅니다.</p>
+  <section class="board" aria-label="중력 릴레이 플레이테스트">
+    <div class="tools">
+      <button type="button" id="guide" class="primary">공략 재생</button>
+      <button type="button" id="start">직접 시작</button>
+      <button type="button" id="reset">다시 시작 <kbd>R</kbd></button>
+      <button type="button" id="pause" disabled>일시정지 <kbd>P</kbd></button>
+      <label>인원 <select id="count"><option value="2">2명</option><option value="3">3명</option><option value="4">4명</option></select></label>
+      <label>속도 <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+    </div>
+    <div class="viewport">
+      <canvas id="playfield" width="780" height="900" tabindex="0" aria-label="캐릭터 주변의 세로 실험실"></canvas>
+      <aside><h2>전체 맵</h2><canvas id="overview" width="150" height="650" aria-label="전체 코스와 현재 화면 범위"></canvas></aside>
+    </div>
+    <div class="hud"><span id="mode">READY</span><strong id="clock">0.00s</strong><b id="gravity">중력 ↓</b><b id="quota"></b><span id="input-mode"></span><output id="status" role="status" aria-live="polite"></output></div>
+    <div class="controls">
+      <div class="players" id="players" aria-label="참가자별 중력 반전 키"></div>
+      <p class="minor">혼자 테스트할 때는 두 키를 번갈아 누르면 됩니다. 노란 레이저는 4초 중 2초 켜지고, 빨간 발사기는 위·아래 순서로 2초마다 발사합니다.</p>
+      <details><summary>조작과 통과 순서</summary><ol>
+        <li>발판에 닿아 있을 때 첫 반전을 시작할 수 있습니다. 자연 낙하와 보라색 점프대 체공 중에는 입력이 잠깁니다.</li>
+        <li>팀 점프권 4개를 참가자에게 나눕니다. 민트 다이아는 팀 전원, 색 다이아는 해당 참가자의 점프권 1개를 한 번만 채웁니다.</li>
+        <li>초록 버튼을 눌러 초록 바닥을 열고, 마주 보는 가시 사이에서는 다른 참가자가 연속으로 반전합니다.</li>
+        <li>레이저 아래에는 보라색 점프대와 오른쪽 낙하구가 있습니다. 두 톱니와 큰 톱니 발판 왼쪽의 가시를 지나 파랑 버튼으로 갑니다.</li>
+        <li>파랑 바닥을 열고 두 발사선을 건넙니다. 마지막 가시길은 천장과 바닥을 번갈아 밟고, 끝에서 공중에 떠 있는 동안 한 번 교대합니다.</li>
+      </ol></details>
+      <details open><summary>구간 기록</summary><dl id="splits"></dl></details>
+    </div>
+  </section>
+</main>
+<script id="physics">
+"use strict";
+const STEP = 1/120;
+const UNIT_SCALE = .68;
+// 스케치 높이를 실제 높이에 대응시켜 방마다 천장과 바닥 간격을 조정합니다.
+const LEVEL_HEIGHTS = [
+  [203,138.04], [428,224.04], [440,232.20], [550,312.20],
+  [693,409.44], [1051,606.44], [1063,614.60], [1282,712.60],
+  [1294,720.76], [1484,796.76], [1496,804.92], [1708,882.92],
+  [1720,891.08], [1894,951.08], [1906,959.24], [2046,1023.24]
+];
+function Y(value) {
+  const index=LEVEL_HEIGHTS.findIndex(([source])=>source>=value);
+  if(index<1){
+    const [source,height]=index===0?LEVEL_HEIGHTS[0]:LEVEL_HEIGHTS.at(-1);
+    return height+(value-source)*UNIT_SCALE;
+  }
+  const [start,height]=LEVEL_HEIGHTS[index-1];
+  const [end,nextHeight]=LEVEL_HEIGHTS[index];
+  return height+(value-start)*(nextHeight-height)/(end-start);
+}
+const WIDTH = 520, HEIGHT = Y(2220), VIEW_HEIGHT = 600;
+const LEFT = 25, RIGHT = 495;
+const BODY = { halfWidth:8, halfHeight:9, speed:124, gravity:620*UNIT_SCALE, speedLimit:480*UNIT_SCALE };
+const SPRING = { speed:615*UNIT_SCALE, gravity:790*UNIT_SCALE };
+const BLUE_FLOOR_Y = 1708, PROJECTILE_FLOOR_Y = 1894, SLAB_THICKNESS = 12;
+const TEAM_MAX = 4;
+const KEYS = ["Space","KeyA","KeyS","KeyD"];
+const COLORS = ["#b63d57","#2567a0","#946417","#28785c"];
+const NAMES = ["Red","Blue","Yellow","Green"];
+const STAGGER_DEPTH = 12;
+const STAGGERED_SPIKES = [[92,2046,54,-1],[173,1906,36,1],[237,2046,36,-1],[302,1906,36,1]];
+
+// 각 줄은 벽 또는 발판의 왼쪽, 위, 너비, 두께입니다.
+const PLATFORMS = [
+  [LEFT,22,RIGHT-LEFT,12,"frame"],
+  [LEFT,192,400,11],
+  [96,428,399,12], [LEFT,428,71,12,"green"],
+  [LEFT,681,115,12], [140,550,12,143], [152,550,270,12],
+  [349,739,12,112], [361,840,134,11],
+  [LEFT,1051,155,12,"spring"], [180,1051,221,12], [180,1013,11,38],
+  [126,1282,369,12],
+  [85,1484,334,12], [134,1496,12,212],
+  [LEFT,BLUE_FLOOR_Y,393,SLAB_THICKNESS], [418,BLUE_FLOOR_Y,77,SLAB_THICKNESS,"blue"], [403,1667,11,41],
+  [106,PROJECTILE_FLOOR_Y,389,SLAB_THICKNESS],
+  [LEFT,2046,380,12],
+  [LEFT,2185,RIGHT-LEFT,12,"frame"]
+].map(([x,y,w,h,type="fixed"])=>({x,y:Y(y),w,h:Y(y+h)-Y(y),type}))
+  .concat(STAGGERED_SPIKES.map(([x,y,w,dir])=>({x,y:Y(y)+(dir<0?-STAGGER_DEPTH:0),w,h:STAGGER_DEPTH,type:"fixed"})));
+
+const SPIKE_SIZE = { width:18, height:17 };
+// 각 구간의 가시는 폭과 높이가 같은 삼각형을 중앙부터 정렬합니다.
+const SPIKE_ROWS = [
+  [252,192,162,-1],[90,203,83,1],[257,203,156,1],
+  [183,440,184,1],[183,550,184,-1],
+  [282,1063,45,1],[213,1282,54,-1],[88,1484,49,-1],
+  [238,1708,20,-1],[332,1708,20,-1],
+  [367,1906,36,1],[422,1906,36,1],[367,2046,36,-1],
+  ...STAGGERED_SPIKES.map(([x,y,w,dir])=>[x,y,w,dir,dir*STAGGER_DEPTH])
+];
+const SPIKES = SPIKE_ROWS.flatMap(([x,y,length,dir,offset=0])=>{
+  const count=Math.max(1,Math.round(length/SPIKE_SIZE.width));
+  const start=x+(length-count*SPIKE_SIZE.width)/2;
+  return Array.from({length:count},(_,i)=>({x:start+i*SPIKE_SIZE.width,y:Y(y)+offset,w:SPIKE_SIZE.width,height:SPIKE_SIZE.height,dir}));
+});
+const SWITCHES = [
+  {key:"green",x:185,y:203,w:52,h:11,side:1,color:"#36bd76"},
+  {key:"blue",x:153,y:1697,w:46,h:11,side:-1,color:"#418cdc"}
+].map(b=>({...b,y:Y(b.y),h:Y(b.y+b.h)-Y(b.y)}));
+const LASERS = [
+  {start:LEFT,end:349,y:821,emitter:LEFT},
+  {start:LEFT,end:RIGHT,y:934,emitter:RIGHT}
+].map(l=>({...l,y:Y(l.y)}));
+const SAWS = [
+  {start:207,end:420,y:Y(1294)+18,r:18,period:4.4,offset:.8},
+  {start:186,end:398,y:Y(1487),r:26,period:4.8,offset:1.4}
+];
+// 발사실을 세 등분해 발사선과 양쪽 지지면 간격을 맞춥니다.
+const SHOT_CEILING = Y(BLUE_FLOOR_Y+SLAB_THICKNESS);
+const SHOT_SPACING = (Y(PROJECTILE_FLOOR_Y)-SHOT_CEILING)/3;
+const SHOOTERS = [.65,2.65].map((offset,index)=>({y:SHOT_CEILING+SHOT_SPACING*(index+1),offset}));
+const EXIT = {x:54,y:Y(2135),w:42,h:Y(2185)-Y(2135)};
+// 색이 없는 회복은 팀 전체, 색이 있는 회복은 한 참가자의 권한 하나를 채웁니다.
+const RECOVERIES = [
+  // 배치 순서가 바뀌어도 기존 전원 회복 번호는 유지합니다.
+  [138,501,null,"R2"],[448,737,null,"R3"],[427,1868,null,"R7"],
+  // 초록 버튼 경로에서 개인 권한을 보충한 뒤 R2에서 전원 권한을 채웁니다.
+  [357,404,1],[241,314,2],
+  // 레이저와 점프대 출구를 지나 톱니에 진입하기 전에 권한을 보충합니다.
+  [182,734,3],[351,1035,1],[390,1035,0],[464,1122,2],[324,1241,3],
+  [67,1598,0],[112,1342,1],
+  // 기존 R5 자리는 빨강 회복이며, 큰 톱니를 넘는 경로에 각 색을 나눠 둡니다.
+  [270,1398,0],[324,1396,1],[405,1393,3],[396,1520,0],
+  // 기존 R6의 회복을 파랑 버튼 전후에 나눕니다.
+  [215,1650,3],[169,1684,1],[276,1519,0],
+  // 기존 R8과 R9의 회복은 가시길에 들어갈 때와 마지막 교대 전후에 나눕니다.
+  [89,1838,1],[50,2016,2],[255,1933,2],[292,2022,3],[391,1971,3]
+].map(([x,y,slot,label])=>({x,y:Y(y),slot,label}));
+const SPLITS = [
+  ["green","초록 버튼"],["spring","천장 가시와 레이저"],["blue","점프대와 톱니"],
+  ["bullets","발사기 구간"],["exit","마지막 가시와 출구"]
+];
+
+function createRun(count) {
+  const capacity=Array.from({length:count},(_,i)=>Math.floor(TEAM_MAX/count)+Number(i<TEAM_MAX%count));
+  return {count,tick:0,x:64,y:Y(192)-BODY.halfHeight,dir:1,vy:0,gravity:1,supported:true,
+    mode:"surface",last:-1,flips:0,capacity,charges:[...capacity],collected:0,
+    green:false,blue:false,springs:0,splits:{},state:"ready",message:"Ready."};
+}
+
+function clock(run) { return run.tick*STEP; }
+function phaseAt(time,period) { return ((time%period)+period)%period; }
+function laserOn(time) { return phaseAt(time,4)<2; }
+function sawX(saw,time) {
+  const phase=phaseAt(time+saw.offset,saw.period)/saw.period;
+  return saw.start+(saw.end-saw.start)*(1-Math.abs(phase*2-1));
+}
+function bulletX(shooter,time) {
+  if (time<shooter.offset) return null;
+  const x=LEFT+phaseAt(time-shooter.offset,4)*345;
+  return x<=RIGHT+8?x:null;
+}
+function platformOpen(run,platform) {
+  return (platform.type==="green"&&run.green)||(platform.type==="blue"&&run.blue);
+}
+function overlapsX(run,shape) { return run.x+BODY.halfWidth>shape.x&&run.x-BODY.halfWidth<shape.x+shape.w; }
+function stamp(run,id) { if (run.splits[id]===undefined) run.splits[id]=clock(run); }
+function finish(run,state,message) { run.state=state;run.message=message; }
+function remaining(run) { return run.charges.reduce((total,count)=>total+count,0); }
+
+function requestFlip(run,slot) {
+  if (run.state!=="playing"||slot<0||slot>=run.count) return false;
+  if (run.mode==="spring") { run.message="Gravity is locked during the spring launch.";return false; }
+  if (!run.supported&&run.mode!=="relay") { run.message="Gravity is locked during free fall.";return false; }
+  if (run.mode==="relay"&&slot===run.last) { run.message="Pass the input to another player.";return false; }
+  if (!run.charges[slot]) {
+    run.message=remaining(run)?"This player has no jumps left. Ask a teammate.":"No jumps left. Reach a recovery or restart.";
+    return false;
+  }
+  // 가속 방향만 바꿉니다. 직전 세로 속도가 남아 공중에서 감속하는 구간이 생깁니다.
+  run.charges[slot]--;
+  run.gravity*=-1;
+  run.supported=false;run.mode="relay";run.last=slot;run.flips++;
+  run.message=NAMES[slot]+" flipped gravity "+(run.gravity<0?"up.":"down.");
+  return true;
+}
+
+function moveHorizontal(run,solids) {
+  const half=BODY.halfWidth, from=run.x+run.dir*half;
+  let next=run.x+run.dir*BODY.speed*STEP;
+  let edge=run.dir>0?RIGHT:LEFT;
+  for (const box of solids) {
+    if (run.y+BODY.halfHeight<=box.y||run.y-BODY.halfHeight>=box.y+box.h) continue;
+    if (run.dir>0&&from<=box.x&&box.x<edge) edge=box.x;
+    if (run.dir<0&&from>=box.x+box.w&&box.x+box.w>edge) edge=box.x+box.w;
+  }
+  if ((next+run.dir*half-edge)*run.dir>=0) { next=edge-run.dir*half;run.dir*=-1; }
+  run.x=next;
+}
+
+function moveVertical(run,solids) {
+  const half=BODY.halfHeight;
+  if (run.supported) {
+    const edge=run.y+run.gravity*half;
+    run.supported=solids.some(p=>overlapsX(run,p)&&Math.abs(edge-(run.gravity>0?p.y:p.y+p.h))<1e-7);
+    if (run.supported) return;
+    run.mode="fall";
+  }
+  const spring=run.mode==="spring";
+  const acceleration=spring?SPRING.gravity:BODY.gravity;
+  const speedLimit=spring?SPRING.speed:BODY.speedLimit;
+  run.vy=Math.max(-speedLimit,Math.min(speedLimit,run.vy+run.gravity*acceleration*STEP));
+  const direction=Math.sign(run.vy);
+  if (!direction) return;
+  const from=run.y+direction*half, to=from+run.vy*STEP;
+  let collision=null, edge=to;
+  for (const p of solids) {
+    if (!overlapsX(run,p)) continue;
+    const face=direction>0?p.y:p.y+p.h;
+    if ((face-from)*direction>=-1e-7&&(face-edge)*direction<=0) { collision=p;edge=face; }
+  }
+  run.y=edge-direction*half;
+  if (!collision) return;
+  run.vy=0;
+  if (direction!==run.gravity) return;
+  if (collision.type==="spring"&&direction>0) {
+    // 강제 점프는 착지로 시작하며 다음 지지면까지 반전 입력을 잠급니다.
+    run.vy=-SPRING.speed;run.mode="spring";run.last=-1;run.springs++;
+    stamp(run,"spring");run.message="Spring launch. Gravity locked.";
+    return;
+  }
+  if (spring) run.message="Spring launch complete.";
+  else if (run.mode!=="surface") run.message="Surface reached. Gravity flip ready.";
+  run.supported=true;run.mode="surface";run.last=-1;
+}
+
+function pressSwitches(run) {
+  const contact=run.y+run.gravity*BODY.halfHeight;
+  for (const button of SWITCHES) {
+    const face=button.side===1?button.y:button.y+button.h;
+    if (!run[button.key]&&run.supported&&run.gravity===-button.side&&Math.abs(contact-face)<.01&&overlapsX(run,button)) {
+      run[button.key]=true;stamp(run,button.key);
+      run.message=button.key==="green"?"Green floor opened.":"Blue floor opened.";
+    }
+  }
+}
+
+function recoverySlot(run,item) {
+  // 없는 참가자 몫은 2인에서 노랑을 파랑으로, 2·3인에서 초록을 빨강으로 넘깁니다.
+  if (item.slot>=run.count) return item.slot===2?1:0;
+  return item.slot;
+}
+
+function collectRecovery(run) {
+  if (remaining(run)===TEAM_MAX) return;
+  for (const [index,item] of RECOVERIES.entries()) {
+    const team=item.slot===null;
+    if ((run.collected&(1<<index))||Math.hypot(run.x-item.x,run.y-item.y)>=(team?18:12))continue;
+    if (team) {
+      if (remaining(run)===TEAM_MAX)continue;
+      run.charges=[...run.capacity];run.message="Team jumps restored.";
+    } else {
+      const slot=recoverySlot(run,item);
+      if (run.charges[slot]>=run.capacity[slot])continue;
+      run.charges[slot]++;run.message=NAMES[slot]+" recovered one jump.";
+    }
+    run.collected|=1<<index;
+  }
+}
+
+function hitsCircle(run,x,y,r) {
+  const dx=Math.max(0,Math.abs(x-run.x)-BODY.halfWidth+1);
+  const dy=Math.max(0,Math.abs(y-run.y)-BODY.halfHeight+1);
+  return dx*dx+dy*dy<r*r;
+}
+
+function hitHazard(run) {
+  const time=clock(run);
+  const top=run.y-BODY.halfHeight+2.5,bottom=run.y+BODY.halfHeight-2.5;
+  if (SPIKES.some(s=>run.x+BODY.halfWidth-3>s.x&&run.x-BODY.halfWidth+3<s.x+s.w&&
+      top<Math.max(s.y,s.y+s.dir*s.height)-2&&bottom>Math.min(s.y,s.y+s.dir*s.height)+2)) return "Spike contact.";
+  if (laserOn(time)&&LASERS.some(l=>run.x+BODY.halfWidth>l.start&&run.x-BODY.halfWidth<l.end&&Math.abs(run.y-l.y)<BODY.halfHeight+1)) return "Laser contact.";
+  if (SAWS.some(s=>hitsCircle(run,sawX(s,time),s.y,s.r-1))) return "Saw contact.";
+  for (const gun of SHOOTERS) {
+    const x=bulletX(gun,time);
+    if (x!==null&&hitsCircle(run,x,gun.y,5)) return "Projectile contact.";
+  }
+  return "";
+}
+
+function advance(run) {
+  if (run.state!=="playing") return;
+  run.tick++;
+  const solids=PLATFORMS.filter(p=>!platformOpen(run,p));
+  moveHorizontal(run,solids);moveVertical(run,solids);pressSwitches(run);
+  const hazard=hitHazard(run);
+  if (hazard) { finish(run,"failed",hazard);return; }
+  collectRecovery(run);
+  if (run.blue&&run.y-BODY.halfHeight>Y(PROJECTILE_FLOOR_Y+SLAB_THICKNESS))stamp(run,"bullets");
+  if (run.blue&&run.green&&overlapsX(run,EXIT)&&run.y+BODY.halfHeight>EXIT.y&&run.y<EXIT.y+EXIT.h) {
+    stamp(run,"exit");finish(run,"cleared","Exit reached.");
+  }
+}
+
+// 공략도 실제 반전 입력을 재생합니다. 한 항목은 입력하는 시뮬레이션 틱입니다.
+const GUIDE_TICKS = [
+  96,342,600,676,1018,1082,1164,1196,1232,1289,1762,1914,1978,2074,2725,2776,
+  3133,3202,3392,3422,3467,3512,3651,3847,4023,4114,4149,4212,4583,4639,4747,4817,
+  4878,4940,5001,5034
+];
+</script>
+<script id="playtest">
+"use strict";
+const $=id=>document.getElementById(id);
+const playfield=$("playfield"),overview=$("overview");
+const view=playfield.getContext("2d"),mini=overview.getContext("2d");
+let run,guide=false,guideIndex=0,guideSlot=0,paused=false,accumulator=0,lastFrame=0;
+
+function rectangle(ctx,x,y,w,h,fill,stroke) {
+  if (fill) { ctx.fillStyle=fill;ctx.fillRect(x,y,w,h); }
+  if (stroke) { ctx.strokeStyle=stroke;ctx.strokeRect(x,y,w,h); }
+}
+function trace(ctx,points,color,width=2,dashes=[]) {
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dashes);ctx.beginPath();
+  ctx.moveTo(...points[0]);for (const point of points.slice(1)) ctx.lineTo(...point);
+  ctx.stroke();ctx.restore();
+}
+function circle(ctx,x,y,r,fill,stroke) {
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
+  if (stroke) { ctx.strokeStyle=stroke;ctx.stroke(); }
+}
+function label(ctx,text,x,y,color="#325575",size=12) {
+  ctx.fillStyle=color;ctx.font=`650 ${size}px system-ui, sans-serif`;ctx.fillText(text,x,y);
+}
+function spike(ctx,s) {
+  ctx.beginPath();ctx.moveTo(s.x,s.y);
+  ctx.lineTo(s.x+s.w/2,s.y+s.dir*s.height);
+  ctx.lineTo(s.x+s.w,s.y);
+  ctx.closePath();ctx.fillStyle="#e66a6e";ctx.fill();ctx.strokeStyle="#873b48";ctx.stroke();
+}
+function drawSaw(ctx,s,time,small) {
+  const x=sawX(s,time);
+  trace(ctx,[[s.start,s.y],[s.end,s.y]],"#8aa4be",small?3:2,[5,6]);
+  if(small){circle(ctx,x,s.y,s.r,"#a5b9cd","#4f6683");return;}
+  ctx.save();ctx.translate(x,s.y);ctx.rotate(time*5);ctx.beginPath();
+  for(let i=0;i<36;i++){
+    const angle=i*Math.PI/18,r=i%3===0?s.r:s.r*.82;
+    ctx.lineTo(Math.cos(angle)*r,Math.sin(angle)*r);
+  }
+  ctx.closePath();ctx.fillStyle="#bdcfdf";ctx.fill();ctx.strokeStyle="#3c566f";ctx.stroke();
+  circle(ctx,0,0,5,"#ffbe67","#8e6338");ctx.restore();
+}
+function drawLaser(ctx,laser,time,small) {
+  const on=laserOn(time),phase=phaseAt(time,4),warning=!on&&phase>=3.5;
+  const color=on?"#e5a91e":warning?"#b56517":"#c6aa56";
+  trace(ctx,[[laser.start,laser.y],[laser.end,laser.y]],color,on?3:1,on?[]:[6,7]);
+  if(on&&!small) trace(ctx,[[laser.start,laser.y],[laser.end,laser.y]],"#fff5ae",1);
+  rectangle(ctx,laser.emitter-7,laser.y-6,14,12,on?"#f0b93c":"#f1dfad","#83662d");
+  if(!small) label(ctx,on?`ON  ${(2-phase).toFixed(1)}s`:`OFF  ${(4-phase).toFixed(1)}s`,laser.emitter===LEFT?44:402,laser.y-11,color);
+}
+function drawShooter(ctx,gun,time,small) {
+  const x=bulletX(gun,time),warning=time>=gun.offset-.35&&phaseAt(time-gun.offset,4)>=3.65;
+  trace(ctx,[[LEFT,gun.y],[RIGHT,gun.y]],"#ce6d7a",1,[4,7]);
+  rectangle(ctx,LEFT-7,gun.y-6,15,12,warning?"#f09d63":"#c98798","#883548");
+  if(x===null)return;
+  if(!small) trace(ctx,[[x-13,gun.y],[x,gun.y]],"#f28a86",3);
+  circle(ctx,x,gun.y,5,"#dd3e4b","#8b2639");
+}
+function drawGate(ctx,p) {
+  const tint={green:"#52cb86",blue:"#61aaf1",spring:"#ac81dc",frame:"#8ba8c5"}[p.type]??"#f8fcff";
+  if(platformOpen(run,p)){
+    trace(ctx,[[p.x,p.y+p.h/2],[p.x+p.w,p.y+p.h/2]],tint,2,[5,4]);
+  }else rectangle(ctx,p.x,p.y,p.w,p.h,tint,"#425f7f");
+}
+function drawSwitch(ctx,b) {
+  const anchor=b.side>0?b.y:b.y+b.h,tip=anchor+b.side*(run[b.key]?4:b.h);
+  ctx.beginPath();ctx.moveTo(b.x,anchor);ctx.lineTo(b.x+b.w,anchor);
+  ctx.lineTo(b.x+b.w-6,tip);ctx.lineTo(b.x+6,tip);ctx.closePath();
+  ctx.fillStyle=b.color;ctx.fill();ctx.strokeStyle="#33597c";ctx.stroke();
+}
+function drawChick(ctx,small) {
+  if(small){circle(ctx,run.x,run.y,11,"#ffd554","#304666");return;}
+  ctx.save();ctx.translate(run.x,run.y);ctx.scale(run.dir,run.gravity);
+  circle(ctx,-1,-1,7.4,"#ffd667","#553b2f");circle(ctx,2,-3,1.1,"#3d2f2c");
+  ctx.beginPath();ctx.moveTo(5,-2);ctx.lineTo(10,0);ctx.lineTo(5,2);ctx.closePath();ctx.fillStyle="#e79332";ctx.fill();
+  trace(ctx,[[-4,6],[-4,9]],"#b56628",1.5);trace(ctx,[[3,6],[3,9]],"#b56628",1.5);
+  ctx.restore();
+}
+function drawStage(ctx,top,height,small) {
+  const time=clock(run);
+  rectangle(ctx,0,top,WIDTH,height,"#e8f2fc");
+  if(!small){
+    for(let y=Math.floor(top/88)*88;y<=top+height;y+=88){
+      rectangle(ctx,LEFT+7,y,RIGHT-LEFT-14,83,null,"#cbddee");
+      trace(ctx,[[183,y],[183,y+83]],"#d2e1ee",1);
+      trace(ctx,[[352,y],[352,y+83]],"#d2e1ee",1);
+    }
+  }
+  rectangle(ctx,15,top,10,height,"#9cb5ce");rectangle(ctx,RIGHT,top,10,height,"#9cb5ce");
+  const visible=y=>y>=top-50&&y<=top+height+50;
+  for(const p of PLATFORMS) if(p.y+p.h>=top&&p.y<=top+height) drawGate(ctx,p);
+  for(const s of SPIKES) if(visible(s.y)) spike(ctx,s);
+  for(const b of SWITCHES) if(visible(b.y)) drawSwitch(ctx,b);
+  for(const l of LASERS) if(visible(l.y)) drawLaser(ctx,l,time,small);
+  for(const saw of SAWS) if(visible(saw.y)) drawSaw(ctx,saw,time,small);
+  for(const gun of SHOOTERS) if(visible(gun.y)) drawShooter(ctx,gun,time,small);
+  for(const [i,item] of RECOVERIES.entries()){
+    if(!visible(item.y)||(run.collected&(1<<i)))continue;
+    const team=item.slot===null;
+    const ink=team?"#287e71":COLORS[recoverySlot(run,item)];
+    ctx.save();ctx.translate(item.x,item.y);ctx.rotate(Math.PI/4);
+    rectangle(ctx,-6,-6,12,12,team?"#a9ebd7":ink+"55",ink);ctx.restore();
+    if(!small)label(ctx,item.label??"+1",item.x+(team?11:-7),item.y+(team?5:3),ink,team?11:9);
+  }
+  if(visible(EXIT.y)){
+    rectangle(ctx,EXIT.x,EXIT.y+5,EXIT.w,EXIT.h-5,"#c5e7e8","#3d7781");
+    ctx.beginPath();ctx.ellipse(EXIT.x+EXIT.w/2,EXIT.y+5,EXIT.w/2,6,0,0,Math.PI*2);
+    ctx.fillStyle="#80d0d5";ctx.fill();ctx.strokeStyle="#3d7781";ctx.stroke();
+    if(!small)label(ctx,"EXIT",EXIT.x+6,EXIT.y+31);
+  }
+  if(!small){
+    if(visible(Y(171)))label(ctx,"START",43,Y(174));
+    if(visible(Y(486))){
+      trace(ctx,[[191,503],[220,483],[249,511],[278,483],[308,511],[338,485],[364,503]].map(([x,y])=>[x,Y(y)]),"#4495cc",1.4,[3,5]);
+      label(ctx,"공중 교대",243,Y(479),"#3373a8",11);
+    }
+    if(visible(Y(1082)))label(ctx,"점프대 · 반전 잠금",37,Y(1082),"#7556a2",11);
+  }
+  drawChick(ctx,small);
+}
+
+function render() {
+  const top=Math.max(0,Math.min(HEIGHT-VIEW_HEIGHT,run.y-205));
+  view.save();view.scale(playfield.width/WIDTH,playfield.height/VIEW_HEIGHT);view.translate(0,-top);
+  drawStage(view,top,VIEW_HEIGHT,false);view.restore();
+  mini.save();mini.scale(overview.width/WIDTH,overview.height/HEIGHT);
+  drawStage(mini,0,HEIGHT,true);
+  mini.lineWidth=5;rectangle(mini,21,top,WIDTH-42,VIEW_HEIGHT,null,"#1b70bd");mini.restore();
+}
+
+const keyLabels=["Space","A","S","D"];
+const playerButtons=KEYS.map((_,slot)=>{
+  const button=document.createElement("button");button.type="button";
+  button.className="player";button.style.setProperty("--player",COLORS[slot]);
+  button.addEventListener("click",()=>applyInput(slot));$("players").append(button);return button;
+});
+const splitRows=SPLITS.map(([,title])=>{
+  const name=document.createElement("dt"),value=document.createElement("dd");
+  name.textContent=title;$("splits").append(name,value);return value;
+});
+
+function refresh() {
+  $("clock").textContent=clock(run).toFixed(2)+"s";
+  $("mode").textContent=paused?"PAUSED":guide&&run.state==="playing"?"GUIDE":run.state.toUpperCase();
+  $("gravity").textContent=run.gravity<0?"중력 ↑":"중력 ↓";
+  $("quota").textContent=`팀 점프권 ${remaining(run)}/${TEAM_MAX} · 사용 ${run.flips}회`;
+  const inputState={surface:"첫 반전 가능",fall:"자연 낙하 · 입력 잠금",spring:"점프대 · 입력 잠금",relay:`공중 교대 · ${keyLabels[run.last]} 다음은 다른 참가자`};
+  $("input-mode").textContent=inputState[run.mode];
+  const status=paused?"Paused.":run.message;
+  if($("status").textContent!==status)$("status").textContent=status;
+  $("pause").disabled=run.state!=="playing";$("pause").textContent=paused?"계속하기 P":"일시정지 P";
+  $("count").disabled=run.state==="playing";
+  playerButtons.forEach((button,slot)=>{
+    button.hidden=slot>=run.count;
+    button.disabled=guide||paused||run.state!=="playing";
+    button.dataset.last=String(run.mode==="relay"&&run.last===slot);
+    if(slot<run.count)button.textContent=`${["빨강","파랑","노랑","초록"][slot]} · ${keyLabels[slot]} · ${run.charges[slot]}/${run.capacity[slot]}`;
+  });
+  let last=0;
+  SPLITS.forEach(([key],i)=>{
+    const time=run.splits[key];
+    splitRows[i].textContent=time===undefined?"—":`${(time-last).toFixed(2)}s · 누적 ${time.toFixed(2)}s`;
+    if(time!==undefined)last=time;
+  });
+}
+
+function setup(auto,start=true) {
+  run=createRun(Number($("count").value));guide=auto;paused=false;guideIndex=0;guideSlot=0;accumulator=0;
+  if(start){run.state="playing";run.message=auto?"Guide playback running.":"Test running.";playfield.focus({preventScroll:true});}
+  render();refresh();
+}
+function applyInput(slot) {
+  if(guide||paused||run.state!=="playing"||slot>=run.count)return;
+  requestFlip(run,slot);render();refresh();
+}
+function playGuide() {
+  if(run.tick!==GUIDE_TICKS[guideIndex])return;
+  // 권한이 가장 많이 남은 참가자부터 쓰면 3인에서 권한 2개를 가진 참가자도 교대할 수 있습니다.
+  let slot=-1;
+  for(let i=0;i<run.count;i++){
+    const candidate=(guideSlot+i)%run.count;
+    if(candidate===run.last||!run.charges[candidate])continue;
+    if(slot<0||run.charges[candidate]>run.charges[slot])slot=candidate;
+  }
+  if(!requestFlip(run,slot)) { finish(run,"failed","Guide input missed.");return; }
+  guideSlot=(slot+1)%run.count;guideIndex++;
+}
+function togglePause() {
+  if(run.state!=="playing")return;
+  paused=!paused;accumulator=0;if(!paused)playfield.focus({preventScroll:true});refresh();
+}
+function restart() { setup(guide,run.state!=="ready"); }
+$("guide").addEventListener("click",()=>setup(true));
+$("start").addEventListener("click",()=>setup(false));
+$("reset").addEventListener("click",restart);
+$("pause").addEventListener("click",togglePause);
+$("count").addEventListener("change",()=>setup(false,false));
+document.addEventListener("keydown",event=>{
+  if(event.ctrlKey||event.metaKey||event.altKey||event.target.tagName==="SELECT")return;
+  const slot=KEYS.indexOf(event.code);
+  if(slot>=0){
+    if(run.state!=="playing"||(event.code==="Space"&&["BUTTON","SUMMARY"].includes(event.target.tagName)))return;
+    event.preventDefault();if(!event.repeat)applyInput(slot);
+  }else if(event.repeat)return;
+  else if(event.code==="KeyP")togglePause();
+  else if(event.code==="KeyR")restart();
+});
+document.addEventListener("visibilitychange",()=>{ if(document.hidden&&run.state==="playing"&&!paused)togglePause(); });
+
+function frame(now) {
+  const elapsed=lastFrame?Math.min(.05,(now-lastFrame)/1000):0;lastFrame=now;
+  if(!paused&&run.state==="playing"){
+    accumulator+=elapsed*Number($("speed").value);
+    while(accumulator>=STEP&&run.state==="playing"){
+      if(guide)playGuide();
+      advance(run);accumulator-=STEP;
+    }
+    render();refresh();
+  }
+  requestAnimationFrame(frame);
+}
+setup(false,false);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

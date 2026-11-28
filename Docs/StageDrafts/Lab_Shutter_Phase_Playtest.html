@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JumpX4 · 3층 셔터 실험</title>
+<!--
+  읽을 순서: FLOORS와 FLOOR_SPANS → SHUTTERS와 ACTIONS → ShutterPhaseRun → playGuide와 render.
+  Unity 적용 시 호스트의 전환 담당자, 활성 색, 개인 점프권으로 입력과 Collider2D를 판정합니다.
+  Canvas에는 참가자별 역할 선택 버튼, 활성 색 표시, 다음 색 표시, 참가자별 잔량을 연결합니다.
+-->
+<style>
+  :root { color-scheme:light; --ink:#213751; --muted:#45617d; --line:#bacce4; --paper:#fbfdff; --blue:#354f79; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#eaf0f9; color:var(--ink); font:16px/1.55 system-ui,"Malgun Gothic",sans-serif; }
+  main { width:min(1190px,100%); margin:auto; padding:19px 18px 25px; }
+  h1,p { margin:0; }
+  h1 { font-size:clamp(24px,5vw,34px); letter-spacing:-.045em; }
+  header,.row,.signal,.readout { display:flex; align-items:center; flex-wrap:wrap; gap:6px 11px; }
+  header,.signal { justify-content:space-between; }
+  .muted,label { color:var(--muted); }
+  label,.meta,.readout { font-size:14px; }
+  button,select { color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:7px; padding:7px 11px; font:650 14px system-ui,"Malgun Gothic",sans-serif; }
+  button { cursor:pointer; }
+  button:hover:not(:disabled) { background:#e6eefb; }
+  button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #2b8b7d; outline-offset:2px; }
+  .primary { background:var(--blue); color:white; border-color:var(--blue); }
+  .primary:hover:not(:disabled) { background:#283e61; }
+  .card { margin-top:13px; border:1px solid var(--line); border-radius:12px; background:var(--paper); overflow:hidden; box-shadow:0 9px 26px #365a9014; }
+  .setup { padding:10px 13px; background:#f1f6fc; border-bottom:1px solid var(--line); }
+  .walkthrough { padding:8px 13px; background:#f7faff; border-bottom:1px solid var(--line); font-size:14px; }
+  .walkthrough summary { cursor:pointer; color:#314e74; font-weight:750; }
+  .walkthrough summary:focus-visible { outline:3px solid #2b8b7d; outline-offset:2px; }
+  .walkthrough p { margin-top:7px; }
+  .walkthrough ol { margin:7px 0 4px; padding-left:24px; }
+  .walkthrough li + li { margin-top:4px; }
+  .signal { padding:9px 13px; min-height:58px; }
+  .signal strong { display:block; }
+  .chip { display:inline-flex; align-items:center; gap:5px; background:#f3f6fc; border:1px solid var(--line); border-radius:6px; padding:4px 8px; font-size:14px; font-weight:700; }
+  .chip span { width:10px; height:10px; border-radius:2px; background:var(--phase); }
+  .sequence { font-size:13px; color:#506883; }
+  canvas { display:block; width:100%; height:auto; background:#dce7f9; }
+  .track { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:4px 5px; background:#e3edf8; }
+  .track span { height:5px; border-radius:2px; background:#c5d2eb; }
+  .track span[data-state="past"] { background:#71afa3; }
+  .track span[data-state="active"] { background:#3b6088; }
+  .readout { padding:7px 13px; border-block:1px solid var(--line); background:#f1f6fc; font-variant-numeric:tabular-nums; }
+  #mode { color:#236051; }
+  #status { color:var(--muted); }
+  .panel { display:grid; gap:8px; padding:10px 13px; }
+  .pads { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+  .pad { min-width:0; text-align:left; border-top:3px solid var(--slot); touch-action:none; user-select:none; }
+  .pad[data-held="true"] { opacity:1; background:#e1edfb; }
+  .pad span { display:block; margin-top:2px; color:var(--muted); font-size:13px; }
+  kbd { display:inline-block; min-width:20px; padding:0 2px; text-align:center; border:1px solid var(--line); border-radius:4px; background:#f1f5fc; color:var(--ink); font:700 13px system-ui,sans-serif; }
+  @media(max-width:620px) { main { padding:12px 8px; } .pads { gap:4px; } .pad { padding:5px 4px; } .pad span,.sequence { font-size:11px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>정밀 실험실 · 3층 셔터 실험</h1><p class="muted">1층 ← · 2층 → · 3층 ←. 팀 점프권은 최대 4개입니다.</p></div>
+    <label>진행 속도 <select id="speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="2">2×</option></select></label>
+  </header>
+  <section class="card" aria-label="3층 셔터 플레이 화면">
+    <div class="row setup">
+      <button id="guide" class="primary" type="button">공략 재생</button>
+      <label for="count">참가 인원</label><select id="count"><option value="2">2명</option><option value="3">3명</option><option value="4" selected>4명</option></select>
+      <label for="operator">전환 담당자</label><select id="operator"></select>
+      <button id="start" type="button">전체 직접 시작</button>
+      <label><input type="checkbox" id="marks"> 공략 위치 표시</label>
+    </div>
+    <details class="walkthrough">
+      <summary>공략 보기 · 3층 통과 순서</summary>
+      <p class="muted"><strong>공략 재생</strong>을 누르면 출구까지 자동으로 플레이합니다. 담당자 미선택 시 빨강이 전환합니다. 직접 조작할 때 <strong>공략 위치 표시</strong>를 켜면 점프 위치와 전환 키가 코스에 표시됩니다.</p>
+      <ol>
+        <li><strong>1층 ←.</strong> 일반 가시는 뛰어넘습니다. 중간 파랑 발판에서 R1을 챙긴 뒤 길게 점프하고, 공중에서 빨강으로 바꿔 C를 통과합니다. R2로 짧게 점프할 때는 빨강으로 바꿔 파랑 가시를 끕니다. 왼쪽 마지막 계단에 착지하기 전에 파랑으로 바꿉니다.</li>
+        <li><strong>2층 →.</strong> A1은 파랑으로 바꿔 가운데 셔터를 지나고 빨강으로 되돌립니다. 다음 고정 발판으로 점프하며 파랑으로 바꿔 빨강 가시를 끕니다. B를 파랑으로 통과한 뒤 빨강으로 바꿔 18번 발판에 착지합니다. 오른쪽 계단은 아래 파랑, 위 빨강 순서입니다.</li>
+        <li><strong>3층 ←.</strong> 4→5번 A2는 빨강으로 바꿔 가운데 셔터를 지나고 파랑으로 되돌립니다. 7→8번에서 빨강으로 바꾼 뒤, 8→9번 D를 건널 때도 빨강을 유지합니다. 마지막 점프를 짧게 뛰고, 출구 앞 빨강 가시 직전에 파랑으로, 두 가시 사이에서 빨강으로 바꿉니다.</li>
+      </ol>
+    </details>
+    <div class="signal">
+      <div><strong id="room-title"></strong><p class="meta muted" id="room-note"></p></div>
+      <div class="row">
+        <span class="sequence">빨강 ↔ 파랑</span>
+        <span id="active" class="chip"><span aria-hidden="true"></span><b></b></span>
+        <span id="next" class="chip"><span aria-hidden="true"></span><b></b></span>
+      </div>
+    </div>
+    <canvas id="lab" width="1100" height="502" aria-label="1층 오른쪽에서 출발해 3층 왼쪽 출구로 향하는 빨강과 파랑 셔터 실험"></canvas>
+    <div id="track" class="track" aria-hidden="true"></div>
+    <div class="readout"><b id="mode">READY</b><span id="clock">0.00s</span><span id="quota"></span><output id="status" role="status" aria-live="polite"></output></div>
+    <div class="panel">
+      <div class="pads" id="pads" aria-label="참가자별 입력과 점프권"></div>
+      <div class="row">
+        <button id="reset">다시 시작 <kbd>R</kbd></button><button id="pause" disabled>일시정지 <kbd>P</kbd></button>
+        <label for="practice">구간 연습</label><select id="practice"></select><button id="practice-start">연습 시작</button>
+      </div>
+      <p class="meta muted">각 참가자의 입력은 <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd>입니다. 점선 발판은 꺼져 있고, 같은 색의 셔터가 닫힙니다. 십자 표시가 있는 민트 다이아는 전원 회복입니다. 빨강·파랑·노랑·초록 다이아는 해당 참가자의 점프권 1개를 채웁니다. 다른 참가자가 대신 받는 경우 아이템 번호 옆에 그 참가자의 키가 표시됩니다.</p>
+    </div>
+  </section>
+</main>
+<script id="model">
+"use strict";
+const STEP = 1 / 120;
+const TEAM_JUMPS = 4;
+const RED = 0, BLUE = 1, YELLOW = 2, GREEN = 3;
+const WIDTH = 1790, HEIGHT = 816;
+const BODY = { half:12, height:25, speed:205, gravity:1050, falling:1460, impulse:400, holdAccel:620, maxHold:.3, release:.55 };
+const COLORS = [
+  { label:"빨강", name:"Red", fill:"#ea899b", ink:"#a63048" },
+  { label:"파랑", name:"Blue", fill:"#88b6ee", ink:"#305ea5" },
+  { label:"노랑", name:"Yellow", fill:"#f8d377", ink:"#85590f" },
+  { label:"초록", name:"Green", fill:"#a3d883", ink:"#3b6e26" }
+];
+const KEYS = ["A","S","D","F"];
+const X = value => 46+(value-149)*.77;
+const Y = value => 115+(value-440)*.62;
+const LEFT = X(149), RIGHT = X(2337);
+const RIGHT_STAIR_TOP = 635, UPPER_BLUE_TOP = 501;
+
+const FLOORS = [
+  { title:"1층 · C 셔터와 왼쪽 계단", note:"중간 파랑 발판의 R1을 챙기고, 긴 점프로 C 셔터를 통과합니다.", x:2255,y:1459,dir:-1,phase:RED },
+  { title:"2층 · A1과 B 셔터", note:"A1은 빨강 → 파랑 → 빨강. B는 파랑으로 통과한 뒤 18번 발판에 빨강으로 착지합니다.", x:386,y:1052,dir:1,phase:BLUE },
+  { title:"3층 · A2와 D 셔터", note:"4→5번은 두 번 전환합니다. 8→9번 D에서는 양쪽 발판과 벽의 색을 확인하세요.", x:2288,y:512,dir:-1,phase:RED }
+];
+
+const FLOOR_SPANS = [
+  [[2142,2335,1459],[1937,2072,1459,BLUE],[1734,1872,1446,RED],[1524,1667,1453],
+   [1300,1458,1450,BLUE],[976,1091,1434,RED],[775,917,1411],
+   [573,712,1376,BLUE],[345,511,1349],[155,277,1282],[342,490,1208],[155,276,1128,BLUE]],
+  [[335,470,1052],[470,595,1052,RED],[776,912,1052,RED],[977,1112,1052],
+   [1175,1314,1042,BLUE],[1380,1515,1042],[1515,1620,1042,BLUE],[1800,1915,1042,RED],
+   [1977,2081,1024],[2135,2335,996,RED],[2234,2335,899],[2008,2151,799,BLUE],
+   [2208,2335,705],[2009,2162,RIGHT_STAIR_TOP,RED]],
+  [[2219,2335,512,RED],[1992,2125,UPPER_BLUE_TOP,BLUE],[1774,1907,508,RED],[1555,1689,516,BLUE],
+   [1335,1468,515,BLUE],[1107,1242,504,RED],[883,1019,514,BLUE],[695,830,481,RED],
+   [435,570,439,RED],[149,349,445]]
+];
+const PLATFORMS = FLOOR_SPANS.flatMap((spans,floor)=>spans.map(([start,end,y,color=null],index)=>({
+  start:X(start),end:X(end),top:Y(y),bottom:Y(y)+12,color,floor,index,entry:floor>0&&index===0
+})));
+const WALLS = [[0,490,1175,1208],[1,2008,767,799],[1,2009,RIGHT_STAIR_TOP-35,RIGHT_STAIR_TOP]].map(([floor,x,top,bottom])=>({
+  floor,start:X(x)-4,end:X(x)+4,top:Y(top),bottom:Y(bottom)+4,color:null
+}));
+
+// A1·A2와 D는 양쪽 발판 사이 중앙에 놓습니다. D는 빨강 상태에서 열려 있습니다.
+const SHUTTERS = [
+  [0,1195.5,1260,1450,BLUE,"C"],
+  [1,685.5,875,1052,RED,"A1"],
+  [1,1713,865,1042,RED,"B"],
+  [2,1511.5,336,516,BLUE,"A2"],
+  [2,632.5,315,484,BLUE,"D"]
+].map(([floor,x,top,bottom,color,group])=>({
+  floor,start:X(x)-4,end:X(x)+4,top:Y(top),bottom:Y(bottom)+9,color,group
+}));
+const SPIKES = [[0,1537,1453,null,2],[0,874,1411,null,2],[0,475,1349,BLUE,2],[1,1047,1052,RED,3],
+ [2,303,445,RED,2],[2,221,445,BLUE,2]].map(([floor,start,y,color,n])=>({
+  floor,start:X(start),end:X(start+n*18),top:Y(y)-11,bottom:Y(y),color,n
+}));
+// 참가자 색을 생략하면 전원 회복입니다. 기존 R1~R9 뒤에 새 아이템을 추가합니다.
+const REFILLS = [
+  [0,1370,1450],[0,410,1349,BLUE],[0,254,1282,YELLOW],[1,407,1052],
+  [1,1448,1042,YELLOW],[1,2297,899],[2,2281,512,GREEN],[2,1400,515],[2,520,439,RED],
+  [0,625,1376,RED],[0,391,1208,GREEN],
+  [1,1240,1042,GREEN],[1,1841,1042,RED],[1,2068,1024,BLUE],
+  [1,2068,RIGHT_STAIR_TOP,BLUE],[2,2066,UPPER_BLUE_TOP,YELLOW],[2,1842,508,RED]
+].map(([floor,x,y,slot=null])=>({floor,x:X(x),y:Y(y)-15,slot}));
+const EXIT = {x:X(183),y:Y(445)};
+const LABELS = [
+  {floor:0,x:1195.5,y:1235,text:"C · 빨강으로 전환",color:RED},
+  {floor:1,x:685.5,y:837,text:"A1 · 빨강 → 파랑 → 빨강",color:RED},
+  {floor:1,x:1711,y:828,text:"B · 통과 후 빨강",color:BLUE},
+  {floor:2,x:1511.5,y:311,text:"A2 · 파랑 → 빨강 → 파랑",color:BLUE},
+  {floor:2,x:632.5,y:292,text:"D · 파랑 벽",color:BLUE}
+];
+
+let jumpIndex=0;
+const jump=(floor,x,y,dir,hold=.17)=>({kind:"jump",floor,x:X(x),y:Y(y),dir,hold,index:++jumpIndex});
+const flip=(floor,x,y,dir,target)=>({kind:"switch",floor,x:X(x),y:Y(y)-65,dir,target});
+const ACTIONS = [
+  jump(0,2168,1459,-1),flip(0,2138,1459,-1,BLUE),
+  jump(0,1964,1459,-1),flip(0,1933,1459,-1,RED),
+  jump(0,1766,1446,-1,.115),
+  jump(0,1611,1453,-1,.21),flip(0,1583,1453,-1,BLUE),
+  jump(0,1306,1450,-1,.282),flip(0,1272,1450,-1,RED),
+  jump(0,997,1434,-1),
+  jump(0,796,1411,-1),flip(0,765,1411,-1,BLUE),
+  jump(0,605,1376,-1,.05),flip(0,573,1376,-1,RED),
+  jump(0,354,1349,-1,.25),jump(0,268,1282,1,.27),
+  jump(0,350,1208,-1,.28),flip(0,320,1208,-1,BLUE),jump(0,223,1128,1,.27),
+  flip(1,443,1052,1,RED),
+  jump(1,567,1052,1,.282),flip(1,595,1052,1,BLUE),flip(1,718,1052,1,RED),
+  jump(1,881,1052,1),flip(1,934,1052,1,BLUE),
+  jump(1,1090,1052,1),jump(1,1292,1042,1),
+  jump(1,1590,1042,1,.282),flip(1,1754,1042,1,RED),
+  jump(1,1888,1042,1,.12),jump(1,2040,1024,1,.04),
+  jump(1,2157,996,1,.28),
+  jump(1,2232,899,-1,.28),flip(1,2212,899,-1,BLUE),
+  jump(1,2133,799,1,.28),jump(1,2265,705,-1,.15),flip(1,2212,705,-1,RED),
+  jump(1,2131,RIGHT_STAIR_TOP,1,.28),
+  jump(2,2223,512,-1),flip(2,2196,512,-1,BLUE),
+  jump(2,2017,UPPER_BLUE_TOP,-1),flip(2,1982,UPPER_BLUE_TOP,-1,RED),
+  jump(2,1800,508,-1),flip(2,1767,508,-1,BLUE),
+  jump(2,1605,516,-1,.22),flip(2,1586,516,-1,RED),flip(2,1480,516,-1,BLUE),
+  jump(2,1360,515,-1),flip(2,1327,515,-1,RED),
+  jump(2,1131,504,-1),flip(2,1098,504,-1,BLUE),
+  jump(2,907,514,-1,.11),flip(2,874,514,-1,RED),
+  jump(2,709,481,-1,.18),
+  jump(2,482,439,-1,.09),flip(2,370,445,-1,BLUE),flip(2,280,445,-1,RED)
+];
+
+const POSITION_HINTS = [
+  [[2110,BLUE],[1915,RED],[1490,BLUE],[1272,RED],[735,BLUE],[573,RED],[320,BLUE]],
+  [[465,RED],[595,BLUE],[718,RED],[934,BLUE],[1754,RED],[2210,RED]],
+  [[2127,BLUE],[1910,RED],[1690,BLUE],[1586,RED],[1480,BLUE],[1244,RED],[1022,BLUE],[874,RED],[420,null],[370,BLUE],[280,RED]]
+];
+
+class ShutterPhaseRun {
+  constructor(count,operator,room=0,practice=false) {
+    this.count=count;
+    this.operator=operator;
+    this.fromRoom=room;
+    this.floor=room;
+    this.practice=practice;
+    this.jumpers=Array.from({length:count},(_,i)=>i).filter(i=>i!==operator);
+    this.capacity=[0,0,0,0];
+    for (const [i,slot] of this.jumpers.entries()) {
+      this.capacity[slot]=Math.floor(TEAM_JUMPS/this.jumpers.length)+Number(i<TEAM_JUMPS%this.jumpers.length);
+    }
+    this.charges=[...this.capacity];
+    const {x,y,phase,dir}=FLOORS[room];
+    this.player={x:X(x),y:Y(y),dir,vy:0,grounded:true,airJump:false};
+    this.phase=phase;
+    this.tick=0;
+    this.state="ready";
+    this.message="Ready. Play the guide or choose an operator for manual play.";
+    this.held=new Set();
+    this.owner=-1;
+    this.lastJump=-1;
+    this.hold=0;
+    this.pulseUntil=0;
+    this.refillAt=REFILLS.map(()=>0);
+    this.stats={jumps:0,switches:0,shutterHits:0,refills:0};
+    this.passed=new Set();
+  }
+  get time() { return this.tick*STEP; }
+  get room() { return this.practice ? this.fromRoom : this.floor; }
+  get remaining() { return this.charges.reduce((sum,n)=>sum+n,0); }
+  active(box) { return box.color===null||box.color===this.phase; }
+  overlaps(box,x) { return x+BODY.half>box.start&&x-BODY.half<box.end; }
+  support() {
+    const p=this.player;
+    return PLATFORMS.some(box=>box.floor===this.floor&&this.active(box)&&this.overlaps(box,p.x)&&box.top===p.y);
+  }
+  start() { this.state="playing";this.message=this.practice?"Practice running.":"Test running. Four jumps available."; }
+  press(slot) {
+    if (this.state!=="playing"||slot<0||slot>=this.count||this.held.has(slot)) return false;
+    this.held.add(slot);
+    const p=this.player;
+    if (slot===this.operator) {
+      this.phase=this.phase===RED?BLUE:RED;
+      this.stats.switches++;
+      this.pulseUntil=this.tick+12;
+      this.message=COLORS[this.phase].name+" phase active.";
+      const closing=SHUTTERS.find(s=>s.floor===this.floor&&this.active(s)&&this.overlaps(s,p.x)&&p.y>s.top&&p.y-BODY.height<s.bottom);
+      if (closing) this.reflectAtShutter(closing);
+      if (p.grounded&&!this.support()) p.grounded=false;
+      return true;
+    }
+    if (!this.charges[slot]) {
+      this.message=this.remaining?"This player has no jumps left. Ask a teammate.":"No jumps left. Collect a recovery or restart.";
+      return false;
+    }
+    if (!p.grounded&&!p.airJump) { this.message="Free fall. Jump unavailable.";return false; }
+    if (this.lastJump===this.tick) return false;
+    this.charges[slot]--;
+    this.stats.jumps++;
+    this.owner=slot;
+    this.hold=0;
+    this.lastJump=this.tick;
+    p.grounded=false;p.airJump=true;p.vy=-BODY.impulse;
+    this.message=COLORS[slot].name+" jumped. Team jumps left: "+this.remaining+".";
+    return true;
+  }
+  release(slot) { this.held.delete(slot);if (this.owner===slot) this.endHold(true); }
+  endHold(cut) { if (cut&&this.player.vy<0) this.player.vy*=BODY.release;this.owner=-1; }
+
+  reflectAtShutter(box) {
+    const p=this.player;
+    p.x=p.dir>0?box.start-BODY.half:box.end+BODY.half;
+    p.dir*=-1;
+    this.stats.shutterHits++;
+    this.message="Closed shutter. Check the required phase.";
+  }
+
+  step() {
+    if (this.state!=="playing") return;
+    this.tick++;
+    const p=this.player,oldX=p.x;
+    const solids=[...PLATFORMS,...WALLS,...SHUTTERS].filter(box=>this.active(box)&&box.floor>=this.floor&&box.floor<=this.floor+1);
+    p.x+=p.dir*BODY.speed*STEP;
+    if (p.x<LEFT+BODY.half) { p.x=LEFT+BODY.half;p.dir=1; }
+    if (p.x>RIGHT-BODY.half) { p.x=RIGHT-BODY.half;p.dir=-1; }
+    for (const box of solids) {
+      if (p.y<=box.top||p.y-BODY.height>=box.bottom) continue;
+      const right=p.dir>0&&oldX+BODY.half<=box.start&&p.x+BODY.half>=box.start;
+      const left=p.dir<0&&oldX-BODY.half>=box.end&&p.x-BODY.half<=box.end;
+      if (!right&&!left) continue;
+      if (box.group) this.reflectAtShutter(box);
+      else { p.x=right?box.start-BODY.half:box.end+BODY.half;p.dir*=-1; }
+      break;
+    }
+    if (p.grounded&&!this.support()) p.grounded=false;
+    if (!p.grounded) this.moveVertically(solids);
+    if (this.state!=="playing") return;
+    this.recordShutters(oldX);
+    if (SPIKES.some(box=>box.floor===this.floor&&this.active(box)&&p.x+BODY.half-3>box.start&&p.x-BODY.half+3<box.end&&p.y>box.top&&p.y-BODY.height<box.bottom)) {
+      this.finish("failed","Spike contact. Check the active color and jump timing.");
+      return;
+    }
+    if (p.y>this.fallLimit(oldX)) {
+      this.finish("failed","Fell through the floor. Check the landing color.");
+      return;
+    }
+    this.collectRefills();
+    if (this.practice&&this.floor>this.fromRoom) this.finish("cleared","Practice floor cleared.");
+    else if (this.floor===2&&p.grounded&&p.y===EXIT.y&&p.x<=EXIT.x) {
+      const required=SHUTTERS.filter(box=>box.floor===2);
+      if (required.every(box=>this.passed.has(box))) this.finish("cleared","Test cleared. Exit reached with "+this.stats.jumps+" jumps.");
+      else this.finish("failed","A third-floor shutter was skipped. Follow the marked route.");
+    }
+  }
+
+  fallLimit(oldX) {
+    const p=this.player;
+    // 낙하할 때 아래층 발판을 타고 다른 층으로 넘어갈 수 없게 합니다.
+    const nearest=PLATFORMS.filter(box=>box.floor===this.floor&&(this.overlaps(box,p.x)||this.overlaps(box,oldX)));
+    const lowest=nearest.length?Math.max(...nearest.map(box=>box.top)):Y(FLOORS[this.floor].y);
+    return Math.max(lowest,Y(FLOORS[this.floor].y))+28;
+  }
+
+  recordShutters(oldX) {
+    const p=this.player;
+    const direction=FLOORS[this.floor].dir;
+    for (const box of SHUTTERS) {
+      if (box.floor!==this.floor||this.active(box)||p.y<=box.top||p.y-BODY.height>=box.bottom) continue;
+      // 캐릭터의 몸 전체가 해당 층의 진행 방향으로 열린 셔터를 지나면 기록합니다.
+      const edge=direction>0?box.end+BODY.half:box.start-BODY.half;
+      if ((oldX-edge)*direction<=0&&(p.x-edge)*direction>0) this.passed.add(box);
+    }
+  }
+
+  moveVertically(solids) {
+    const p=this.player;
+    if (this.owner>=0) {
+      this.hold+=STEP;
+      if (this.hold>=BODY.maxHold||p.vy>=0) this.endHold(this.hold>=BODY.maxHold);
+      else p.vy-=BODY.holdAccel*STEP;
+    }
+    p.vy+=(p.vy>0?BODY.falling:BODY.gravity)*STEP;
+    const nextY=p.y+p.vy*STEP;
+    if (p.vy>=0) {
+      const floor=PLATFORMS.filter(box=>box.floor>=this.floor&&box.floor<=this.floor+1&&this.active(box)&&this.overlaps(box,p.x)&&p.y<=box.top&&nextY>=box.top)
+        .sort((a,b)=>a.top-b.top)[0];
+      if (floor) {
+        if (floor.floor>this.floor) {
+          const required=SHUTTERS.filter(box=>box.floor===this.floor);
+          if (!floor.entry||!required.every(box=>this.passed.has(box))) {
+            this.finish("failed","Follow the stairs and pass the shutters before entering the next floor.");
+            return;
+          }
+          this.floor=floor.floor;
+          this.message="Floor "+(this.floor+1)+" reached.";
+        }
+        p.y=floor.top;p.vy=0;p.grounded=true;p.airJump=false;
+        this.endHold(false);
+        return;
+      }
+    } else {
+      const ceiling=solids.filter(box=>this.overlaps(box,p.x)&&p.y-BODY.height>=box.bottom&&nextY-BODY.height<=box.bottom)
+        .sort((a,b)=>b.bottom-a.bottom)[0];
+      if (ceiling) { p.y=ceiling.bottom+BODY.height;p.vy=0;this.endHold(false);return; }
+    }
+    p.y=nextY;
+  }
+
+  recoveryRecipient(slot) {
+    // Unity의 인원별 대체 색을 적용하고, 전환 전담자는 회복 대상에서 뺍니다.
+    if (this.count===2&&slot===YELLOW) slot=BLUE;
+    if (this.count<4&&slot===GREEN) slot=RED;
+    return slot===this.operator?this.jumpers[0]:slot;
+  }
+
+  collectRefills() {
+    if (this.remaining===TEAM_JUMPS) return;
+    const p=this.player;
+    for (const [i,item] of REFILLS.entries()) {
+      if (this.floor!==item.floor||this.time<this.refillAt[i]||Math.hypot(p.x-item.x,p.y-BODY.height/2-item.y)>=24) continue;
+      if (item.slot===null) {
+        this.charges=[...this.capacity];
+        this.message="Team jumps restored.";
+      } else {
+        const slot=this.recoveryRecipient(item.slot);
+        if (this.charges[slot]>=this.capacity[slot]) continue;
+        this.charges[slot]++;
+        this.message=COLORS[slot].name+" recovered one jump.";
+      }
+      this.refillAt[i]=this.time+3;
+      this.stats.refills++;
+      return;
+    }
+  }
+  finish(state,message) { this.state=state;this.message=message;this.held.clear();this.endHold(false); }
+}
+
+function makeGuide(run) {
+  return {marks:ACTIONS.filter(action=>action.floor>=run.fromRoom),index:0,cursor:0,release:null};
+}
+// 공략은 정해진 위치에서 실제 점프·전환 입력만 보냅니다.
+function playGuide(run,guide) {
+  if (guide.release&&run.tick>=guide.release.tick) { run.release(guide.release.slot);guide.release=null; }
+  const action=guide.marks[guide.index],p=run.player;
+  if (!action||run.floor!==action.floor||p.dir!==action.dir||(action.dir>0?p.x<action.x:p.x>action.x)) return;
+  if (action.kind==="switch") {
+    if (run.phase!==action.target) { run.press(run.operator);run.release(run.operator); }
+    guide.index++;
+    return;
+  }
+  if (!p.grounded||p.y!==action.y) return;
+  for (let offset=0;offset<run.jumpers.length;offset++) {
+    const i=(guide.cursor+offset)%run.jumpers.length,slot=run.jumpers[i];
+    if (!run.charges[slot]||run.held.has(slot)) continue;
+    if (!run.press(slot)) { run.release(slot);return; }
+    guide.release={slot,tick:run.tick+Math.round(action.hold/STEP)};
+    guide.cursor=(i+1)%run.jumpers.length;
+    guide.index++;
+    return;
+  }
+}
+</script>
+<script id="screen">
+"use strict";
+const $=id=>document.getElementById(id);
+const ctx=$("lab").getContext("2d");
+const inputs=new Map();
+let run,guide,paused,accumulator,lastFrame=0;
+
+const VIEW_SCALE=1100/WIDTH;
+function rect(x,y,w,h,fill,stroke,radius=4) {
+  ctx.beginPath();ctx.roundRect(x,y,w,h,radius);ctx.fillStyle=fill;ctx.fill();
+  if (stroke) { ctx.strokeStyle=stroke;ctx.stroke(); }
+}
+function label(text,x,y,color="#466181",size=14,align="left") {
+  ctx.font="700 "+size+"px system-ui, sans-serif";ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(text,x,y);
+}
+function line(x,y,endX,endY,color,width=1) {
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(endX,endY);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+}
+function background() {
+  ctx.fillStyle="#e8eef9";ctx.fillRect(0,0,WIDTH,HEIGHT);
+  const zones=[[22,Y(664)],[Y(675),Y(1128)],[Y(1139),Y(1502)]];
+  for (const [i,[top,bottom]] of zones.entries()) {
+    rect(20,top,WIDTH-40,bottom-top,i===1?"#e1ebf9":"#eff4fc","#b6c9e5",12);
+    for (let x=60;x<WIDTH-60;x+=169) {
+      rect(x,top+35,154,bottom-top-50,"#dce8fa","#c1d2ed",8);
+      line(x+76,top+38,x+76,bottom-15,"#c2d3eb");
+    }
+  }
+  rect(LEFT-10,Y(449),10,Y(1479)-Y(449),"#eaf4fc","#54708f",3);
+  rect(RIGHT,Y(474),10,Y(1479)-Y(474),"#eaf4fc","#54708f",3);
+  label("3층  ←",50,47,"#35577c",22);
+  label("2층  →",50,Y(704),"#35577c",22);
+  label("1층  ←",465,Y(1175),"#35577c",22);
+}
+function drawPlatform(box) {
+  const color=box.color===null?null:COLORS[box.color],active=run.active(box),w=box.end-box.start;
+  ctx.save();
+  if (!active) { ctx.setLineDash([6,5]);ctx.globalAlpha=.6; }
+  rect(box.start,box.top,w,box.bottom-box.top,active?(color?color.fill:"#fcfdff"):color.fill+"68",active?"#415b7d":color.ink,3);
+  ctx.restore();
+  if (box.floor===2&&color) label((box.index+1)+" "+color.label,box.start+w/2,box.top+31,color.ink,19,"center");
+}
+function drawShutter(box) {
+  const color=COLORS[box.color],closed=run.active(box);
+  ctx.save();
+  if (!closed) {ctx.globalAlpha=.42;ctx.setLineDash([6,5]);}
+  rect(box.start,box.top,box.end-box.start,box.bottom-box.top,closed?color.fill:color.fill+"35",color.ink,2);
+  if (closed) for(let y=box.top+10;y<box.bottom;y+=11) line(box.start+1,y,box.end-1,y,color.ink);
+  ctx.restore();
+  rect(box.start-9,box.top-7,26,18,"#f7fbff",color.ink,3);
+  label(box.color===RED?"R":"B",box.start+4,box.top+7,color.ink,14,"center");
+}
+function drawSpikes(box) {
+  const color=box.color===null?{fill:"#273443",ink:"#141e2b"}:COLORS[box.color],w=(box.end-box.start)/box.n;
+  ctx.save();ctx.globalAlpha=run.active(box)?1:.35;
+  for(let i=0;i<box.n;i++){
+    const x=box.start+i*w;
+    ctx.beginPath();ctx.moveTo(x,box.bottom);ctx.lineTo(x+w/2,box.top);ctx.lineTo(x+w,box.bottom);ctx.closePath();
+    ctx.fillStyle=color.fill;ctx.fill();ctx.strokeStyle=color.ink;ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawChick() {
+  const p=run.player;
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.dir,1);ctx.lineWidth=1.6;
+  line(-5,-5,-5,-1,"#986428");line(5,-5,5,-1,"#986428");
+  ctx.beginPath();ctx.ellipse(-1,-13,11,11,0,0,Math.PI*2);ctx.fillStyle="#ffda68";ctx.fill();ctx.strokeStyle="#926328";ctx.stroke();
+  ctx.beginPath();ctx.moveTo(8,-16);ctx.lineTo(15,-13);ctx.lineTo(8,-10);ctx.closePath();ctx.fillStyle="#f4a04a";ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(4,-16,1.6,0,Math.PI*2);ctx.fillStyle="#553b2c";ctx.fill();
+  ctx.restore();
+}
+function render() {
+  ctx.save();ctx.scale(VIEW_SCALE,VIEW_SCALE);
+  background();
+  for(const box of PLATFORMS) drawPlatform(box);
+  for(const box of WALLS) rect(box.start,box.top,box.end-box.start,box.bottom-box.top,"#7589a9","#4d6687",2);
+  for(const box of SHUTTERS) drawShutter(box);
+  for(const box of SPIKES) drawSpikes(box);
+  for(const hint of LABELS) {
+    const x=X(hint.x),y=Y(hint.y),color=COLORS[hint.color].ink;
+    ctx.font="700 17px system-ui, sans-serif";
+    const w=ctx.measureText(hint.text).width+20;
+    rect(x-w/2,y-18,w,27,"#f8fbff",color,6);
+    label(hint.text,x,y+1,color,17,"center");
+  }
+  const showRecoveryKeys=$("operator").value!==""||Boolean(guide);
+  for (const [i,item] of REFILLS.entries()) {
+    if (run.time<run.refillAt[i]) continue;
+    const team=item.slot===null;
+    const color=team?{fill:"#a1e2cb",ink:"#217b6c"}:COLORS[item.slot];
+    ctx.save();ctx.translate(item.x,item.y);ctx.rotate(Math.PI/4);
+    rect(-6,-6,12,12,color.fill,color.ink,2);ctx.restore();
+    if (team) {
+      line(item.x-3,item.y,item.x+3,item.y,color.ink,1.5);
+      line(item.x,item.y-3,item.x,item.y+3,color.ink,1.5);
+    }
+    const recipient=team?null:run.recoveryRecipient(item.slot);
+    const key=showRecoveryKeys&&recipient!==item.slot?" · "+KEYS[recipient]:"";
+    label("R"+(i+1)+key,item.x,item.y-11,color.ink,15,"center");
+  }
+  if ($("marks").checked||guide) {
+    const next=guide?.marks[guide.index];
+    for (const action of ACTIONS) {
+      if (action.floor!==run.floor) continue;
+      const selected=action===next;
+      if (action.kind==="jump") {
+        rect(action.x-3,action.y-4,6,9,"#fff","#386396",1);
+        label(String(action.index).padStart(2,"0"),action.x,action.y-30,selected?"#142e64":"#305c8c",selected?20:15,"center");
+      } else {
+        const color=COLORS[action.target];
+        rect(action.x-10,action.y-14,20,19,selected?color.fill:"#f5faff",color.ink,3);
+        label(KEYS[run.operator],action.x,action.y,color.ink,14,"center");
+      }
+    }
+  }
+  rect(EXIT.x-14,EXIT.y-40,28,40,"#e0f4ec","#3e8273",5);
+  rect(EXIT.x-7,EXIT.y-33,14,25,"#a0d9c8",null,3);
+  label("출구",EXIT.x,EXIT.y-46,"#357a6c",16,"center");
+  drawChick();ctx.restore();
+}
+
+const pads=KEYS.map((key,slot)=>{
+  const button=document.createElement("button");button.className="pad";button.style.setProperty("--slot",COLORS[slot].ink);
+  button.innerHTML="<kbd>"+key+"</kbd> "+COLORS[slot].label+"<span></span>";
+  button.addEventListener("pointerdown",event=>{event.preventDefault();button.setPointerCapture(event.pointerId);down(event.pointerId,slot);});
+  for (const event of ["pointerup","pointercancel","lostpointercapture"]) button.addEventListener(event,e=>up(e.pointerId));
+  button.addEventListener("click",event=>{if (event.detail===0){down(key,slot);up(key);}});
+  $("pads").append(button);
+  return button;
+});
+const segments=FLOORS.map((room,index)=>{
+  const option=document.createElement("option");option.value=index;option.textContent=room.title;$("practice").append(option);
+  const segment=document.createElement("span");$("track").append(segment);
+  return segment;
+});
+
+function replaceOperatorOptions() {
+  const previous=$("operator").value,count=Number($("count").value);
+  const prompt=document.createElement("option");prompt.value="";prompt.textContent="담당자 선택";
+  const options=Array.from({length:count},(_,i)=>{
+    const option=document.createElement("option");option.value=i;option.textContent=COLORS[i].label+" · "+KEYS[i];return option;
+  });
+  $("operator").replaceChildren(prompt,...options);
+  $("operator").value=previous!==""&&Number(previous)<count ? previous : "";
+}
+
+function chip(id,prefix,color) {
+  $(id).style.setProperty("--phase",color ? color.ink : "#a1b2c9");
+  $(id).querySelector("b").textContent=prefix+" "+(color ? color.label : "—");
+}
+
+function refresh() {
+  const room=run.room;
+  const roleChosen=$("operator").value!=="";
+  const showRoles=roleChosen||guide!==null;
+  $("room-title").textContent=FLOORS[room].title;
+  $("room-note").textContent=FLOORS[room].note;
+  const x=run.player.x;
+  const dir=FLOORS[room].dir;
+  const preview=POSITION_HINTS[room].find(([target])=>(X(target)-x)*dir>=-12);
+  // 오른쪽 계단에서는 진행 방향이 번갈아 바뀌므로 높이로 다음 색을 표시합니다.
+  const onRightStairs=room===1&&x>=X(1977)&&run.player.y<Y(996);
+  const nextPhase=onRightStairs?(run.player.y>=Y(799)&&run.phase===RED?BLUE:RED):preview?.[1];
+  chip("active","현재",COLORS[run.phase]);chip("next","다음",COLORS[nextPhase]);
+  segments.forEach((segment,i)=>{segment.dataset.state=i===room?"active":i<room?"past":"";});
+  $("clock").textContent=run.time.toFixed(2)+"s";
+  $("quota").textContent="점프권 "+run.remaining+" / "+TEAM_JUMPS+" · 전환 "+run.stats.switches;
+  $("mode").textContent=paused?"PAUSED":run.state==="playing"&&guide?"GUIDE":run.state==="playing"&&run.practice?"PRACTICE":run.state.toUpperCase();
+  const status=paused?"Paused.":run.message;
+  if ($("status").textContent!==status) $("status").textContent=status;
+  $("pause").disabled=run.state!=="playing";
+  $("pause").firstChild.textContent=paused?"계속하기 ":"일시정지 ";
+  $("count").disabled=run.state==="playing";
+  $("operator").disabled=run.state==="playing";
+  for (const id of ["start","practice-start"]) $(id).disabled=!roleChosen;
+  pads.forEach((button,slot)=>{
+    button.disabled=slot>=run.count || paused || Boolean(guide) || run.state!=="playing";
+    button.dataset.held=String(run.held.has(slot) || (slot===run.operator&&run.tick<run.pulseUntil));
+    button.querySelector("span").textContent=slot>=run.count?"참가 없음":!showRoles?"역할 선택 대기":slot===run.operator?"색 전환":"점프 "+run.charges[slot]+" / "+run.capacity[slot];
+  });
+}
+
+function setup(room=0,practice=false,auto=false,start=true) {
+  const selectedOperator=$("operator").value;
+  if (start&&!auto&&selectedOperator==="") return;
+  // 공략은 기본 담당자로 바로 실행하고, 직접 플레이에서는 담당자 선택을 기다립니다.
+  const operator=selectedOperator==="" ? RED : Number(selectedOperator);
+  inputs.clear();run=new ShutterPhaseRun(Number($("count").value),operator,room,practice);
+  guide=auto?makeGuide(run):null;paused=false;accumulator=0;
+  if (start) run.start();
+  refresh();render();
+}
+function down(source,slot) {
+  if (guide||paused||run.state!=="playing"||slot>=run.count||inputs.has(source)) return;
+  if (![...inputs.values()].includes(slot)) run.press(slot);
+  inputs.set(source,slot);refresh();render();
+}
+function up(source) {
+  const slot=inputs.get(source);inputs.delete(source);
+  if (slot!==undefined&&![...inputs.values()].includes(slot)) run.release(slot);
+}
+function pause() {
+  if (run.state!=="playing") return;
+  paused=!paused;accumulator=0;
+  if (paused) for (const source of inputs.keys()) up(source);
+  refresh();
+}
+function restart() { setup(run.fromRoom,run.practice,Boolean(guide),run.state!=="ready"); }
+
+$("start").addEventListener("click",()=>setup());
+$("guide").addEventListener("click",()=>setup(0,false,true));
+$("practice-start").addEventListener("click",()=>setup(Number($("practice").value),true));
+$("count").addEventListener("change",()=>{replaceOperatorOptions();setup(0,false,false,false);});
+$("operator").addEventListener("change",()=>setup(0,false,false,false));
+$("marks").addEventListener("change",render);
+$("reset").addEventListener("click",restart);
+$("pause").addEventListener("click",pause);
+document.addEventListener("keydown",event=>{
+  if (event.target.tagName==="SELECT"||event.repeat||event.ctrlKey||event.altKey||event.metaKey) return;
+  const slot=KEYS.findIndex(key=>"Key"+key===event.code);
+  if (slot>=0) { event.preventDefault();down(event.code,slot); }
+  else if (event.code==="KeyP") pause();
+  else if (event.code==="KeyR") restart();
+});
+document.addEventListener("keyup",event=>up(event.code));
+window.addEventListener("blur",()=>{if(run.state==="playing"&&!paused) pause();});
+function frame(now) {
+  const delta=lastFrame?Math.min(.05,(now-lastFrame)/1000):0;lastFrame=now;
+  if (!paused&&run.state==="playing") {
+    accumulator+=delta*Number($("speed").value);
+    while (accumulator>=STEP&&run.state==="playing") {
+      if (guide) playGuide(run,guide);
+      run.step();accumulator-=STEP;
+    }
+    refresh();render();
+  }
+  requestAnimationFrame(frame);
+}
+replaceOperatorOptions();setup(0,false,false,false);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
