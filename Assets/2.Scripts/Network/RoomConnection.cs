@@ -43,7 +43,9 @@ namespace JumpJumpJumpJump.Networking
         public string ConnectionInfo { get; private set; } = string.Empty;
         public bool IsGameReady { get; private set; }
         internal string ActiveStageId { get; private set; }
-        internal int UnlockedStageCount => stageCatalog ? stageCatalog.GetUnlockedStageCount(progress) : 0;
+        internal int UnlockedStageCount => stageCatalog ? stageCatalog.GetUnlockedStageCount(progress, AllStagesUnlockedForRoom) : 0;
+        public bool AllStagesUnlockedForRoom { get; private set; }
+        public bool CanUnlockAllStages => State == RoomState.Hosting && IsLocalHost && stageCatalog && !AllStagesUnlockedForRoom;
         private StageProgressStore progress;
         // 씬 복귀와 새 접속 전에 통신 제공자의 실제 종료 완료 여부를 확인합니다.
         public virtual bool IsNetworkStopped => !IsBusy && !IsInRoom;
@@ -79,6 +81,15 @@ namespace JumpJumpJumpJump.Networking
         // 호스트는 이 PC에서 읽은 진행도로 실제 시작을 승인합니다.
         public bool IsStageUnlocked(string stageId)
             => stageCatalog && stageCatalog.IsStageUnlocked(stageId, UnlockedStageCount);
+
+        // 방을 유지하는 동안만 선택 범위를 확장하며 개인 클리어 기록은 그대로 사용합니다.
+        public bool TryUnlockAllStages()
+        {
+            if (!CanUnlockAllStages) return false;
+            AllStagesUnlockedForRoom = true;
+            NotifyChanged();
+            return true;
+        }
 
         protected void LoadProgressProfile(string profileFolder)
         {
@@ -135,7 +146,10 @@ namespace JumpJumpJumpJump.Networking
             IsGameReady = state == RoomState.Playing && (gameReady ?? IsGameReady);
             if (state != RoomState.LoadingGame && state != RoomState.Playing) ActiveStageId = null;
             if (state == RoomState.Idle || state == RoomState.Failed)
+            {
                 players = Array.Empty<RoomPlayer>();
+                AllStagesUnlockedForRoom = false;
+            }
             NotifyChanged();
         }
     }

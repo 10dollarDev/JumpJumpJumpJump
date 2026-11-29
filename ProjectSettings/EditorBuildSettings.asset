@@ -35,6 +35,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterA/CA_S02_Burger.unity
     guid: b29d105cc7a09014dacf9e114f6507de
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterB/CB_S01_Shutter.unity
+    guid: 3b002875022195245b55f18780f9dba6
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterB/CB_S02_GravityRelay.unity
+    guid: 1bcc1d4d9b7e18548a2cce08e76b92ce
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

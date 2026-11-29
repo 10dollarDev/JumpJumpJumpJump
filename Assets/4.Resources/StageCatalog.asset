@@ -39,6 +39,14 @@ MonoBehaviour:
       displayName: "A-2 \xB7 Burger Assembly"
       thumbnail: {fileID: 0}
   - chapterName: Chapter B
-    stages: []
+    stages:
+    - id: CB_S01_Shutter
+      sceneName: CB_S01_Shutter
+      displayName: B-1 - Shutter Phase
+      thumbnail: {fileID: 21300000, guid: 6cfe2c445a0d9d94bbdf808113c33854, type: 3}
+    - id: CB_S02_GravityRelay
+      sceneName: CB_S02_GravityRelay
+      displayName: B-2 - Gravity Relay
+      thumbnail: {fileID: 21300000, guid: 2d054a979082d0543af06e5bb3c50eb1, type: 3}
   - chapterName: Chapter C
     stages: []

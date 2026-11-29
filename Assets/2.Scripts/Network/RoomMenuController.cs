@@ -34,6 +34,8 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField] private Button copyButton;
         [SerializeField, Tooltip("호스트가 전원을 챕터·스테이지 선택 화면으로 이동시키는 버튼")]
         private Button startButton;
+        [SerializeField] private Button unlockAllStagesButton;
+        private TMP_Text unlockAllStagesLabel;
 
         private void OnEnable()
         {
@@ -48,6 +50,8 @@ namespace JumpJumpJumpJump.Networking
             BindButton(quitButton, OnQuitClicked);
             BindButton(copyButton, OnCopyConnectionInfoClicked);
             BindButton(startButton, OnStartGameClicked);
+            BindButton(unlockAllStagesButton, OnUnlockAllStagesClicked);
+            if (unlockAllStagesButton) unlockAllStagesLabel = unlockAllStagesButton.GetComponentInChildren<TMP_Text>(true);
             if (connection) connection.Changed += Refresh;
             Refresh();
         }
@@ -61,6 +65,7 @@ namespace JumpJumpJumpJump.Networking
             if (quitButton) quitButton.onClick.RemoveListener(OnQuitClicked);
             if (copyButton) copyButton.onClick.RemoveListener(OnCopyConnectionInfoClicked);
             if (startButton) startButton.onClick.RemoveListener(OnStartGameClicked);
+            if (unlockAllStagesButton) unlockAllStagesButton.onClick.RemoveListener(OnUnlockAllStagesClicked);
             if (connection) connection.Changed -= Refresh;
         }
 
@@ -91,6 +96,11 @@ namespace JumpJumpJumpJump.Networking
         }
         public async void OnLeaveRoomClicked() => await ExecuteAsync(() => connection.LeaveRoomAsync());
         public async void OnStartGameClicked() => await ExecuteAsync(() => connection.OpenStageSelectionAsync());
+
+        public void OnUnlockAllStagesClicked()
+        {
+            if (connection && connection.TryUnlockAllStages()) ShowMessage("All stages unlocked for this room.");
+        }
 
         public void OnQuitClicked()
         {
@@ -159,6 +169,13 @@ namespace JumpJumpJumpJump.Networking
                 // 참가자에게는 시작 버튼을 숨기고, 실제 시작 권한도 연결 제공자가 검사합니다.
                 startButton.gameObject.SetActive(connection && connection.State == RoomState.Hosting);
                 startButton.interactable = connection && connection.CanOpenStageSelection;
+            }
+            if (unlockAllStagesButton)
+            {
+                unlockAllStagesButton.gameObject.SetActive(connection && connection.State == RoomState.Hosting && connection.IsLocalHost);
+                unlockAllStagesButton.interactable = connection && connection.CanUnlockAllStages;
+                if (unlockAllStagesLabel) unlockAllStagesLabel.text = connection && connection.AllStagesUnlockedForRoom
+                    ? "All Stages Unlocked" : "Unlock All Stages";
             }
             bool steamAddress = connection && connection.JoinInputHint == "Host SteamID64";
             if (connectionInfoHeading) connectionInfoHeading.text = steamAddress ? "SteamID64" : "Host address";

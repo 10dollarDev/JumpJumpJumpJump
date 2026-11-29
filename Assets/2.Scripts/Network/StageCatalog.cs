@@ -59,13 +59,13 @@ namespace JumpJumpJumpJump.Networking
         }
 
         // 시작 스테이지부터 이어서 깬 범위와 그다음 한 스테이지를 엽니다.
-        internal int GetUnlockedStageCount(StageProgressStore progress)
+        internal int GetUnlockedStageCount(StageProgressStore progress, bool unlockAll = false)
         {
             int count = 0;
             foreach (var stage in GetStagesFromFirst())
             {
                 count++;
-                if (progress == null || !progress.HasCleared(stage.Id)) break;
+                if (!unlockAll && (progress == null || !progress.HasCleared(stage.Id))) break;
             }
             return count;
         }
