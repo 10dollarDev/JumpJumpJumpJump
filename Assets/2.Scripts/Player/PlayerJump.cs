@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -32,6 +33,7 @@ public class PlayerJump : NetworkBehaviour
     private bool jumpButtonHeld;
     private int jumpButtonOwner = -1;
     private bool gameplayEnabled = true;
+    public event Action<bool> JumpStarted;
 
     // 공유 캐릭터의 물리와 충돌 컴포넌트를 확보합니다.
     private void Awake()
@@ -62,6 +64,7 @@ public class PlayerJump : NetworkBehaviour
         if (!IsSpawned || !IsServer || !CanJumpFromCurrentState()) return false;
 
         Vector2 velocity = body.linearVelocity;
+        bool chainedWhileRising = airborneFromJump && velocity.y > 0.01f;
         velocity.y = jumpVelocity;
         body.linearVelocity = velocity;
 
@@ -69,6 +72,7 @@ public class PlayerJump : NetworkBehaviour
         jumpButtonHeld = true;
         jumpHoldTime = 0f;
         airborneFromJump = true;
+        JumpStarted?.Invoke(chainedWhileRising);
         return true;
     }
 
