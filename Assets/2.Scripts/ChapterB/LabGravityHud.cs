@@ -1,4 +1,3 @@
-using JumpJumpJumpJump.Networking;
 using TMPro;
 using UnityEngine;
 
@@ -7,7 +6,7 @@ namespace JumpJumpJumpJump.ChapterB
     public sealed class LabGravityHud : MonoBehaviour
     {
         [SerializeField] private LabGravityStage stage;
-        [SerializeField] private SharedCharacterNetworkController character;
+        [SerializeField] private LabCharacterNetworkController character;
         [SerializeField] private TMP_Text gravity, gates, nextPlayer, status;
 
         private void Update()

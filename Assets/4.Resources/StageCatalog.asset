@@ -48,5 +48,9 @@ MonoBehaviour:
       sceneName: CB_S02_GravityRelay
       displayName: B-2 - Gravity Relay
       thumbnail: {fileID: 21300000, guid: 2d054a979082d0543af06e5bb3c50eb1, type: 3}
+    - id: CB_S03_RotationChamber
+      sceneName: CB_S03_RotationChamber
+      displayName: B-3 - Rotation Chamber
+      thumbnail: {fileID: 21300000, guid: 74cc07bc08920904b982edabe9bb5610, type: 3}
   - chapterName: Chapter C
     stages: []

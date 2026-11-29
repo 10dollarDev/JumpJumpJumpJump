@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
-using JumpJumpJumpJump.Networking;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterB
 {
-    [RequireComponent(typeof(SharedCharacterNetworkController))]
-    public sealed class LabShutterStage : NetworkBehaviour
+    public enum LabPhase : byte { Neutral, Red, Blue }
+    public enum LabPieceKind : byte { Platform, Wall, Shutter, Spike }
+
+    [RequireComponent(typeof(LabCharacterNetworkController), typeof(BoxCollider2D))]
+    public sealed class LabShutterStage : NetworkBehaviour, IStageRules, IStageRoleRules, IStagePermissionDistribution
     {
         [Serializable]
         public struct Piece
@@ -19,16 +21,6 @@ namespace JumpJumpJumpJump.ChapterB
             public bool Entry;
         }
 
-        [Serializable]
-        public struct Pickup
-        {
-            public CircleCollider2D Collider;
-            public SpriteRenderer ColorBody;
-            public int Floor;
-            public bool Team;
-            public JumpPlayerColor Color;
-        }
-
         public enum ChickMotion : byte { Running, Rising, Falling }
 
         public struct Display : INetworkSerializable, IEquatable<Display>
@@ -37,7 +29,6 @@ namespace JumpJumpJumpJump.ChapterB
             public byte Floor;
             public bool FacingRight;
             public ChickMotion Motion;
-            public uint Collected;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
@@ -45,22 +36,14 @@ namespace JumpJumpJumpJump.ChapterB
                 serializer.SerializeValue(ref Floor);
                 serializer.SerializeValue(ref FacingRight);
                 serializer.SerializeValue(ref Motion);
-                serializer.SerializeValue(ref Collected);
             }
 
             public bool Equals(Display other) => Phase == other.Phase && Floor == other.Floor
-                && FacingRight == other.FacingRight && Motion == other.Motion && Collected == other.Collected;
+                && FacingRight == other.FacingRight && Motion == other.Motion;
         }
 
-        public const float UnitsPerPixel = .04f;
-        private const int RecoveryTicks = 360;
-        private const float RunFramesPerSecond = 10f;
         [SerializeField] private Piece[] pieces;
-        [SerializeField] private Pickup[] pickups;
-        [SerializeField] private Transform start;
         [SerializeField] private Transform exit;
-        [SerializeField] private BoxCollider2D leftWall;
-        [SerializeField] private BoxCollider2D rightWall;
         [SerializeField] private Transform[] floorStarts;
         [SerializeField] private SpriteRenderer chick;
         [SerializeField] private Sprite chickIdle;
@@ -71,246 +54,280 @@ namespace JumpJumpJumpJump.ChapterB
         [SerializeField] private Color blueGhost = new(.69f, .83f, 1f, .4f);
 
         private readonly NetworkVariable<Display> display = new(new Display { Phase = LabPhase.Red });
-        private SharedCharacterNetworkController character;
-        private JumpPermissionManager permissions;
-        private LabShutterSimulation simulation;
+        private readonly NetworkVariable<int> operatorSlot = new(-1);
+        private readonly ContactPoint2D[] contacts = new ContactPoint2D[16];
+        private readonly Dictionary<Collider2D, Piece> piecesByCollider = new();
+        private readonly HashSet<BoxCollider2D> passedShutters = new();
+        private LabCharacterNetworkController character;
+        private Rigidbody2D body;
+        private BoxCollider2D bodyCollider;
+        private PlayerMove movement;
+        private PlayerJump jump;
         private SpriteRenderer[][] pieceRenderers;
-        private int[] recoveryAt;
-        private double accumulator;
+        private Bounds[] pieceBounds;
+        private float previousX;
         private float runTime;
-        private uint collected;
-        private bool gameplayEnabled;
         private string lastFailure;
 
         public LabPhase CurrentPhase => display.Value.Phase;
         public LabPhase NextPhase => CurrentPhase == LabPhase.Red ? LabPhase.Blue : LabPhase.Red;
         public int CurrentFloor => display.Value.Floor + 1;
-        internal bool CanJump => simulation != null && simulation.CanJump;
+        internal int OperatorSlot => operatorSlot.Value;
+        public event Action DistributionChanged;
 
         private void Awake()
         {
-            character = GetComponent<SharedCharacterNetworkController>();
-            permissions = GetComponent<JumpPermissionManager>();
-            simulation = CreateSimulation();
-            recoveryAt = new int[pickups.Length];
-            pieceRenderers = Array.ConvertAll(pieces, piece =>
-                piece.Collider.transform.parent.GetComponentsInChildren<SpriteRenderer>(true));
+            character = GetComponent<LabCharacterNetworkController>();
+            body = GetComponent<Rigidbody2D>();
+            bodyCollider = GetComponent<BoxCollider2D>();
+            movement = GetComponent<PlayerMove>();
+            jump = GetComponent<PlayerJump>();
+            pieceBounds = new Bounds[pieces.Length];
+            pieceRenderers = new SpriteRenderer[pieces.Length][];
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                Piece piece = pieces[i];
+                piecesByCollider.Add(piece.Collider, piece);
+                // 비활성 색도 셔터 통과와 추락 기준에 쓰이므로 원래 치수를 가져옵니다.
+                Transform shape = piece.Collider.transform;
+                pieceBounds[i] = new Bounds(shape.TransformPoint(piece.Collider.offset),
+                    Vector3.Scale(piece.Collider.size, shape.lossyScale));
+                pieceRenderers[i] = piece.Collider.transform.parent.GetComponentsInChildren<SpriteRenderer>(true);
+            }
         }
 
         public override void OnNetworkSpawn()
         {
             display.OnValueChanged += OnDisplayChanged;
-            permissions.JumpStateChanged += ApplyVisuals;
-            ApplyVisuals();
+            operatorSlot.OnValueChanged += OnOperatorChanged;
+            ApplyLayout();
         }
 
         public override void OnNetworkDespawn()
         {
             display.OnValueChanged -= OnDisplayChanged;
-            permissions.JumpStateChanged -= ApplyVisuals;
-            gameplayEnabled = false;
+            operatorSlot.OnValueChanged -= OnOperatorChanged;
             base.OnNetworkDespawn();
         }
 
-        internal LabShutterSimulation CreateSimulation()
+        private void OnOperatorChanged(int previous, int current) => DistributionChanged?.Invoke();
+
+        void IStageRules.ResetForAttempt()
         {
-            var solids = new List<LabShutterSimulation.Box>();
-            var spikes = new List<LabShutterSimulation.Box>();
-            int shutterIndex = 0;
-            foreach (var piece in pieces)
-            {
-                var (center, halfX, halfY) = ReadBox(piece.Collider);
-                int bit = piece.Kind == LabPieceKind.Shutter ? 1 << shutterIndex++ : 0;
-                var box = new LabShutterSimulation.Box(ModelX(center.x - halfX), ModelX(center.x + halfX),
-                    ModelY(center.y + halfY), ModelY(center.y - halfY), piece.Floor, piece.Kind, piece.Color, piece.Entry, bit);
-                (piece.Kind == LabPieceKind.Spike ? spikes : solids).Add(box);
-            }
-            double[] starts = Array.ConvertAll(floorStarts, marker => ModelY(marker.position.y));
-            // 출발점과 1층 바닥은 스케일 변환 오차가 나지 않게 같은 윗면을 사용합니다.
-            double startY = starts[0];
-            double x = ModelX(start.position.x);
-            double goalX = ModelX(exit.position.x);
-            double goalY = ModelY(exit.position.y);
-            foreach (var box in solids)
-            {
-                if (box.Kind != LabPieceKind.Platform) continue;
-                if (box.Floor == 0 && box.Left <= x && box.Right >= x && Math.Abs(box.Top - startY) < .01)
-                    startY = box.Top;
-                if (box.Floor == starts.Length - 1 && box.Left <= goalX && box.Right >= goalX
-                    && Math.Abs(box.Top - goalY) < .01) goalY = box.Top;
-            }
-            var (leftCenter, leftHalfX, _) = ReadBox(leftWall);
-            var (rightCenter, rightHalfX, _) = ReadBox(rightWall);
-            return new LabShutterSimulation(solids.ToArray(), spikes.ToArray(), starts,
-                ModelX(leftCenter.x + leftHalfX), ModelX(rightCenter.x - rightHalfX), x, startY, goalX, goalY);
+            passedShutters.Clear();
+            previousX = body.position.x;
+            lastFailure = null;
+            display.Value = new Display { Phase = LabPhase.Red };
         }
 
-        // 비활성화된 색의 콜라이더도 원래 경계를 보관해 둘 수 있도록 오프셋과 크기를 직접 읽습니다.
-        private static (Vector3 Center, double HalfX, double HalfY) ReadBox(BoxCollider2D collider)
+        bool IStageRoleRules.NeedsSelection => OperatorSlot < 0;
+
+        void IStageRoleRules.ResetSelection() => operatorSlot.Value = -1;
+
+        bool IStageRoleRules.TrySelect(int slot)
         {
-            Transform t = collider.transform;
-            Vector3 s = t.lossyScale;
-            return (t.TransformPoint(collider.offset), Math.Abs((double)s.x * collider.size.x) / 2,
-                Math.Abs((double)s.y * collider.size.y) / 2);
-        }
-
-        internal static double ModelX(double x) => x / UnitsPerPixel;
-        internal static double ModelY(double y) => -y / UnitsPerPixel;
-        internal static Vector3 WorldPoint(double x, double y) => new((float)x * UnitsPerPixel, -(float)y * UnitsPerPixel, 0);
-
-        internal void ResetForAttempt()
-        {
-            simulation.Reset();
-            Array.Clear(recoveryAt, 0, recoveryAt.Length);
-            accumulator = 0; collected = 0; lastFailure = null;
-            UpdateCharacterPosition();
-            if (IsSpawned && IsServer) PublishDisplay();
-        }
-
-        internal void SetGameplayEnabled(bool value)
-        {
-            gameplayEnabled = value;
-            if (!value) simulation?.StopHold(false);
-        }
-
-        internal bool TryJump(int slot) => gameplayEnabled && simulation.TryJump(slot);
-        internal void ReleaseJump(int slot) => simulation?.Release(slot);
-
-        internal void TrySwitchPhase()
-        {
-            if (!IsSpawned || !IsServer || !gameplayEnabled) return;
-            simulation.SwitchPhase();
-            UpdateCharacterPosition();
-            PublishDisplay();
-        }
-
-        internal string GetInputStatus(int localSlot) => localSlot >= 0 && localSlot == permissions.OperatorSlot
-            ? "Press Space to switch the phase." : "Press Space to jump.";
-
-        internal string RetryStatus => lastFailure ?? "Retrying the stage...";
-
-        private void FixedUpdate()
-        {
-            if (!IsSpawned || !IsServer || !gameplayEnabled || !character.GameplayEnabled) return;
-            accumulator += Time.fixedDeltaTime;
-            while (accumulator >= LabShutterSimulation.StepSeconds && simulation.Result == LabShutterSimulation.Outcome.Running)
-            {
-                accumulator -= LabShutterSimulation.StepSeconds;
-                simulation.Step();
-                UpdateRecoveries();
-            }
-
-            UpdateCharacterPosition();
-            PublishDisplay();
-            if (simulation.Result == LabShutterSimulation.Outcome.Cleared) character.TryClearStage();
-            else if (simulation.Result != LabShutterSimulation.Outcome.Running)
-            {
-                lastFailure = simulation.Result switch
-                {
-                    LabShutterSimulation.Outcome.Spikes => "Spike contact. Retrying...",
-                    LabShutterSimulation.Outcome.Fell => "Missed the landing. Retrying...",
-                    _ => "Pass all shutters before taking the stairs or exit. Retrying..."
-                };
-                character.TryFailStage();
-            }
-        }
-
-        // 이동을 한 칸 진행할 때마다 회복을 판정해 긴 점프 중에도 획득 여부가 호스트에서 일정합니다.
-        private void UpdateRecoveries()
-        {
-            for (int i = 0; i < pickups.Length; i++)
-                if (simulation.Tick >= recoveryAt[i]) collected &= ~(1u << i);
-            if (simulation.Result != LabShutterSimulation.Outcome.Running) return;
-            for (int i = 0; i < pickups.Length; i++)
-            {
-                var item = pickups[i];
-                if (item.Floor != simulation.Floor || simulation.Tick < recoveryAt[i]) continue;
-                var collider = item.Collider;
-                Transform t = collider.transform;
-                Vector3 at = t.TransformPoint(collider.offset);
-                Vector3 scale = t.lossyScale;
-                double radius = collider.radius * Math.Max(Math.Abs(scale.x), Math.Abs(scale.y)) / UnitsPerPixel;
-                double dx = simulation.X - ModelX(at.x);
-                double dy = simulation.Y - LabShutterSimulation.Height / 2 - ModelY(at.y);
-                if (dx * dx + dy * dy >= radius * radius) continue;
-                int slot = (int)JumpPermissionManager.ResolveRecoveryColor(item.Color, permissions.PlayerCount, permissions.OperatorSlot);
-                bool needed = item.Team ? !AllJumpsFull() : permissions.GetRemainingCount(slot) < permissions.GetCapacity(slot);
-                if (!needed || !permissions.TryRecover(item.Team, item.Color)) continue;
-                recoveryAt[i] = simulation.Tick + RecoveryTicks;
-                collected |= 1u << i;
-                break;
-            }
-        }
-
-        private bool AllJumpsFull()
-        {
-            for (int i = 0; i < permissions.PlayerCount; i++)
-                if (permissions.GetRemainingCount(i) < permissions.GetCapacity(i)) return false;
+            if (OperatorSlot >= 0) return false;
+            operatorSlot.Value = slot;
             return true;
         }
 
-        private void UpdateCharacterPosition()
-            => transform.position = WorldPoint(simulation.X, simulation.Y - LabShutterSimulation.Height / 2);
-
-        private void PublishDisplay()
+        bool IStageRoleRules.TryHandleSpacePress(int slot)
         {
-            var next = new Display
-            {
-                Phase = simulation.Phase,
-                Floor = (byte)simulation.Floor,
-                FacingRight = simulation.Direction > 0,
-                Motion = simulation.Grounded ? ChickMotion.Running
-                    : simulation.Rising ? ChickMotion.Rising : ChickMotion.Falling,
-                Collected = collected
-            };
-            if (!next.Equals(display.Value)) display.Value = next;
+            if (slot != OperatorSlot) return false;
+            SwitchPhase();
+            return true;
         }
 
-        // 각 PC는 호스트가 판정한 지면·공중 상태에 맞춰 기존 달리기 스프라이트를 재생합니다.
+        int IStagePermissionDistribution.GetCapacity(int playerCount, int slot)
+        {
+            if (playerCount < 2 || playerCount > 4 || slot < 0 || slot >= playerCount) return 0;
+            int selected = OperatorSlot;
+            if (selected < 0 || selected >= playerCount) return JumpPermissionManager.GetStartingCapacity(playerCount, slot);
+            if (slot == selected) return 0;
+
+            // 색 전환 슬롯을 건너뛰고 나머지 참가자에게 팀 권한을 순서대로 나눕니다.
+            int jumperCount = playerCount - 1;
+            int index = slot > selected ? slot - 1 : slot;
+            int capacity = JumpPermissionManager.TeamJumpCapacity;
+            return capacity / jumperCount + (index < capacity % jumperCount ? 1 : 0);
+        }
+
+        JumpPlayerColor IStagePermissionDistribution.GetRecoveryRecipient(JumpPlayerColor recipient)
+        {
+            if ((int)recipient != OperatorSlot) return recipient;
+            return OperatorSlot == 0 ? JumpPlayerColor.Blue : JumpPlayerColor.Red;
+        }
+
+        string IStageRules.GetStatus(LabGamePhase phase, int localSlot) => phase switch
+        {
+            LabGamePhase.WaitingForStageSetup => "Press Space if you will switch red and blue.",
+            LabGamePhase.Playing when localSlot >= 0 && localSlot == OperatorSlot => "Press Space to switch the phase.",
+            LabGamePhase.Retrying => lastFailure,
+            _ => null
+        };
+
+        private void SwitchPhase()
+        {
+            if (!IsSpawned || !IsServer || !character.GameplayEnabled) return;
+            var next = display.Value;
+            next.Phase = NextPhase;
+
+            // 닫히는 면 앞에 캐릭터를 두면 공용 벽 충돌이 방향을 바꿉니다.
+            Bounds player = bodyCollider.bounds;
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                Piece piece = pieces[i];
+                if (piece.Floor != next.Floor || piece.Kind != LabPieceKind.Shutter
+                    || piece.Color != next.Phase || !player.Intersects(pieceBounds[i])) continue;
+                Bounds shutter = pieceBounds[i];
+                Vector2 position = body.position;
+                position.x += movement.IsMovingRight
+                    ? shutter.min.x - player.max.x + .001f
+                    : shutter.max.x - player.min.x - .001f;
+                body.position = position;
+                previousX = position.x;
+                break;
+            }
+            display.Value = next;
+        }
+
+        private void FixedUpdate()
+        {
+            if (!IsSpawned || !IsServer || !character.GameplayEnabled) return;
+
+            var state = display.Value;
+            Bounds player = bodyCollider.bounds;
+            RecordShutterPasses(state.Floor, player);
+            bool grounded = jump.IsGrounded();
+            if (grounded && !TryAdvanceFloor(ref state)) return;
+
+            float lowest = floorStarts[state.Floor].position.y;
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                if (pieces[i].Floor != state.Floor || pieces[i].Kind != LabPieceKind.Platform) continue;
+                Bounds platform = pieceBounds[i];
+                if (Mathf.Max(player.max.x, previousX + player.extents.x) > platform.min.x
+                    && Mathf.Min(player.min.x, previousX - player.extents.x) < platform.max.x)
+                    lowest = Mathf.Min(lowest, platform.max.y);
+            }
+
+            previousX = player.center.x;
+            if (player.min.y < lowest - 1.12f)
+            {
+                Fail("Missed the landing. Retrying...");
+                return;
+            }
+            if (state.Floor == floorStarts.Length - 1 && grounded && Mathf.Abs(player.min.y - exit.position.y) < .12f
+                && player.center.x <= exit.position.x)
+            {
+                if (HasPassedFloor(state.Floor)) character.TryClearStage();
+                else Fail("Pass all shutters before taking the stairs or exit. Retrying...");
+                return;
+            }
+
+            state.FacingRight = movement.IsMovingRight;
+            state.Motion = grounded ? ChickMotion.Running : body.linearVelocity.y > 0f ? ChickMotion.Rising : ChickMotion.Falling;
+            if (!state.Equals(display.Value)) display.Value = state;
+        }
+
+        private bool TryAdvanceFloor(ref Display state)
+        {
+            int count = body.GetContacts(contacts);
+            for (int i = 0; i < count; i++)
+            {
+                var contact = contacts[i];
+                Collider2D other = contact.collider == bodyCollider ? contact.otherCollider : contact.collider;
+                if (contact.normal.y <= .5f || !piecesByCollider.TryGetValue(other, out Piece piece)
+                    || piece.Kind != LabPieceKind.Platform || piece.Floor <= state.Floor) continue;
+                if (piece.Entry && HasPassedFloor(state.Floor))
+                {
+                    state.Floor = (byte)piece.Floor;
+                    return true;
+                }
+                Fail("Pass all shutters before taking the stairs or exit. Retrying...");
+                return false;
+            }
+            return true;
+        }
+
+        private void RecordShutterPasses(int floor, Bounds player)
+        {
+            // 열린 셔터를 캐릭터 전체가 층 진행 방향으로 통과해야 인정합니다.
+            bool right = floor == 1;
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                Piece piece = pieces[i];
+                Bounds shutter = pieceBounds[i];
+                if (piece.Floor != floor || piece.Kind != LabPieceKind.Shutter || piece.Collider.enabled
+                    || player.max.y <= shutter.min.y || player.min.y >= shutter.max.y) continue;
+                if (right ? previousX - player.extents.x <= shutter.max.x && player.min.x > shutter.max.x
+                    : previousX + player.extents.x >= shutter.min.x && player.max.x < shutter.min.x)
+                    passedShutters.Add(piece.Collider);
+            }
+        }
+
+        private bool HasPassedFloor(int floor)
+        {
+            foreach (var piece in pieces)
+                if (piece.Floor == floor && piece.Kind == LabPieceKind.Shutter && !passedShutters.Contains(piece.Collider))
+                    return false;
+            return true;
+        }
+
+        private void OnTriggerEnter2D(Collider2D other) => CheckSpike(other);
+        private void OnTriggerStay2D(Collider2D other) => CheckSpike(other);
+
+        private void CheckSpike(Collider2D other)
+        {
+            if (!IsSpawned || !IsServer || !character.GameplayEnabled || !other.enabled
+                || !piecesByCollider.TryGetValue(other, out Piece piece) || piece.Kind != LabPieceKind.Spike) return;
+
+            Bounds player = bodyCollider.bounds;
+            Bounds spike = other.bounds;
+            if (player.max.x - .12f > spike.min.x && player.min.x + .12f < spike.max.x)
+                Fail("Spike contact. Retrying...");
+        }
+
+        private void Fail(string reason)
+        {
+            lastFailure = reason;
+            character.TryFailStage();
+        }
+
         private void LateUpdate()
         {
             if (!chick) return;
             var state = display.Value;
             chick.flipX = !state.FacingRight;
-            if (gameplayEnabled && state.Motion == ChickMotion.Running && chickRun.Length > 0)
+            if (character.GameplayEnabled && state.Motion == ChickMotion.Running && chickRun.Length > 0)
             {
                 runTime += Time.deltaTime;
-                int frame = (int)(runTime * RunFramesPerSecond) % chickRun.Length;
-                chick.sprite = chickRun[frame];
+                chick.sprite = chickRun[(int)(runTime * 10f) % chickRun.Length];
                 return;
             }
 
             runTime = 0f;
-            chick.sprite = !gameplayEnabled || state.Motion == ChickMotion.Running ? chickIdle
+            chick.sprite = !character.GameplayEnabled || state.Motion == ChickMotion.Running ? chickIdle
                 : state.Motion == ChickMotion.Rising ? chickRise : chickFall;
         }
 
         private void OnDisplayChanged(Display previous, Display current)
         {
-            if (previous.Phase != current.Phase || previous.Collected != current.Collected) ApplyVisuals();
+            if (previous.Phase != current.Phase || previous.Floor != current.Floor) ApplyLayout();
         }
 
-        private void ApplyVisuals()
+        private void ApplyLayout()
         {
             var state = display.Value;
             for (int i = 0; i < pieces.Length; i++)
             {
-                var piece = pieces[i];
+                Piece piece = pieces[i];
+                bool active = piece.Color == LabPhase.Neutral || piece.Color == state.Phase;
+                bool inRange = piece.Floor == state.Floor || piece.Kind != LabPieceKind.Spike && piece.Floor == state.Floor + 1;
+                piece.Collider.enabled = active && inRange;
                 if (piece.Color == LabPhase.Neutral) continue;
-                bool active = piece.Color == state.Phase;
-                piece.Collider.enabled = active;
-                Color tint = active ? Color.white :
-                    piece.Color == LabPhase.Red ? redGhost : blueGhost;
+                Color tint = active ? Color.white : piece.Color == LabPhase.Red ? redGhost : blueGhost;
                 foreach (var renderer in pieceRenderers[i]) renderer.color = tint;
-            }
-            int count = permissions.PlayerCount;
-            for (int i = 0; i < pickups.Length; i++)
-            {
-                var pickup = pickups[i];
-                pickup.Collider.gameObject.SetActive((state.Collected & (1u << i)) == 0);
-                if (!pickup.ColorBody) continue;
-                JumpPlayerColor color = JumpPermissionManager.ResolveRecoveryColor(pickup.Color, count, permissions.OperatorSlot);
-                pickup.ColorBody.color = JumpPermissionManager.GetPlayerColor(color);
             }
         }
     }

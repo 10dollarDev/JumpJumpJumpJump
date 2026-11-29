@@ -127,17 +127,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 9bd77d040fbaf644fa568cc8047c119f, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.48
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.86
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -191,6 +203,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 07 - Green
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3339063913
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -199,16 +227,6 @@ PrefabInstance:
 --- !u!4 &5115479 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 5115478}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &5115480 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 5115478}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &5115481 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 5115478}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &16713103
@@ -521,13 +539,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -581,6 +603,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 08 - Red
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1168691962
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -589,16 +627,6 @@ PrefabInstance:
 --- !u!4 &68278980 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 68278979}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &68278981 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 68278979}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &68278982 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 68278979}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &83528497
@@ -1018,9 +1046,33 @@ PrefabInstance:
       propertyPath: m_LocalPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1425969013590286041, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: moveSpeed
+      value: 7.936
+      objectReference: {fileID: 0}
+    - target: {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 1364203656
+      objectReference: {fileID: 0}
+    - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 1806117957
+      objectReference: {fileID: 0}
+    - target: {fileID: 4157496353478784775, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_GravityScale
+      value: 2.7504995
+      objectReference: {fileID: 0}
+    - target: {fileID: 4157496353478784775, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_CollisionDetection
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4367911870615306084, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1067,28 +1119,33 @@ PrefabInstance:
       value: SharedCharacter
       objectReference: {fileID: 0}
     - target: {fileID: 8712501141483282451, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value:
+      objectReference: {fileID: 2100000, guid: 9c7bb3702ab740568d13cc4623b34fba, type: 2}
+    - target: {fileID: 8712501141483282451, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: m_Sprite
       value: 
       objectReference: {fileID: 21300000, guid: 246e967a718e4c6193a9fb4e5653c8f5, type: 3}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+    - {fileID: 8835704748388312698, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+    - {fileID: 9024473603077431813, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 179762154}
+    - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 179762155}
+    - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 179762157}
+    - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 179762156}
   m_SourcePrefab: {fileID: 100100000, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
---- !u!114 &179762149 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8835704748388312698, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-  m_PrefabInstance: {fileID: 179762148}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 179762153}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 865cf2a341544640b0d028eaa3a4c883, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.SharedCharacterNetworkController
 --- !u!212 &179762150 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 8712501141483282451, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
@@ -1099,17 +1156,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4367911870615306084, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
   m_PrefabInstance: {fileID: 179762148}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &179762152 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 9024473603077431813, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-  m_PrefabInstance: {fileID: 179762148}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 179762153}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cf744290e11960e4c873f4d5af75cd1c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionManager
 --- !u!1 &179762153 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
@@ -1306,104 +1352,6 @@ MonoBehaviour:
   - Emitter: {fileID: 2088879076}
     Projectile: {fileID: 497695042}
     Offset: 2.65
-  recoveries:
-  - Collider: {fileID: 947330377}
-    ColorBody: {fileID: 0}
-    Team: 1
-    Color: 0
-  - Collider: {fileID: 2001215133}
-    ColorBody: {fileID: 0}
-    Team: 1
-    Color: 0
-  - Collider: {fileID: 1481605814}
-    ColorBody: {fileID: 0}
-    Team: 1
-    Color: 0
-  - Collider: {fileID: 1666916254}
-    ColorBody: {fileID: 1666916253}
-    Team: 0
-    Color: 1
-  - Collider: {fileID: 975093195}
-    ColorBody: {fileID: 975093194}
-    Team: 0
-    Color: 2
-  - Collider: {fileID: 747661068}
-    ColorBody: {fileID: 747661067}
-    Team: 0
-    Color: 3
-  - Collider: {fileID: 1557982845}
-    ColorBody: {fileID: 1557982844}
-    Team: 0
-    Color: 1
-  - Collider: {fileID: 1452405164}
-    ColorBody: {fileID: 1452405163}
-    Team: 0
-    Color: 0
-  - Collider: {fileID: 295757591}
-    ColorBody: {fileID: 295757590}
-    Team: 0
-    Color: 2
-  - Collider: {fileID: 5115481}
-    ColorBody: {fileID: 5115480}
-    Team: 0
-    Color: 3
-  - Collider: {fileID: 68278982}
-    ColorBody: {fileID: 68278981}
-    Team: 0
-    Color: 0
-  - Collider: {fileID: 1780857454}
-    ColorBody: {fileID: 1780857453}
-    Team: 0
-    Color: 1
-  - Collider: {fileID: 2114846304}
-    ColorBody: {fileID: 2114846303}
-    Team: 0
-    Color: 0
-  - Collider: {fileID: 1042763675}
-    ColorBody: {fileID: 1042763674}
-    Team: 0
-    Color: 1
-  - Collider: {fileID: 1763770190}
-    ColorBody: {fileID: 1763770189}
-    Team: 0
-    Color: 3
-  - Collider: {fileID: 855963395}
-    ColorBody: {fileID: 855963394}
-    Team: 0
-    Color: 0
-  - Collider: {fileID: 567031008}
-    ColorBody: {fileID: 567031007}
-    Team: 0
-    Color: 3
-  - Collider: {fileID: 918302093}
-    ColorBody: {fileID: 918302092}
-    Team: 0
-    Color: 1
-  - Collider: {fileID: 1002190926}
-    ColorBody: {fileID: 1002190925}
-    Team: 0
-    Color: 0
-  - Collider: {fileID: 418469244}
-    ColorBody: {fileID: 418469243}
-    Team: 0
-    Color: 1
-  - Collider: {fileID: 312523003}
-    ColorBody: {fileID: 312523002}
-    Team: 0
-    Color: 2
-  - Collider: {fileID: 800343868}
-    ColorBody: {fileID: 800343867}
-    Team: 0
-    Color: 2
-  - Collider: {fileID: 2095833263}
-    ColorBody: {fileID: 2095833262}
-    Team: 0
-    Color: 3
-  - Collider: {fileID: 1337506916}
-    ColorBody: {fileID: 1337506915}
-    Team: 0
-    Color: 3
-  start: {fileID: 552750137}
   leftWall: {fileID: 1839001598}
   rightWall: {fileID: 1409116697}
   exit: {fileID: 1264187102}
@@ -1416,6 +1364,82 @@ MonoBehaviour:
   - {fileID: 21300000, guid: f3d8c648cbee4f5f80b998b39b16500d, type: 3}
   - {fileID: 21300000, guid: 6aa9b0c0cba1415cb0a226e64705522b, type: 3}
   - {fileID: 21300000, guid: 65b64dc2229c49e8ad14d8b105043c35, type: 3}
+--- !u!61 &179762155
+BoxCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 179762153}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Density: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_CompositeOperation: 0
+  m_CompositeOrder: 0
+  m_Offset: {x: 0, y: 0}
+  m_SpriteTilingProperty:
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pivot: {x: 0.5, y: 0.5}
+    oldSize: {x: 0.64, y: 0.64}
+    newSize: {x: 0.64, y: 0.64}
+    adaptiveTilingThreshold: 0.5
+    drawMode: 0
+    adaptiveTiling: 0
+  m_AutoTiling: 0
+  m_Size: {x: 1.5753847, y: 1.7723076}
+  m_EdgeRadius: 0
+--- !u!114 &179762156
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 179762153}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3af68eac906d4ba9b64229311f0069a0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabCharacterNetworkController
+  ShowTopMostFoldoutHeaderGroup: 1
+  connectionWaitSeconds: 3
+  retryDelaySeconds: 0.65
+  clearTransitionDelaySeconds: 2
+  statusText: {fileID: 0}
+--- !u!114 &179762157
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 179762153}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b92c64e30b94f859715626a6893919e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabJumpPermissionManager
+  ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1 &207895094
 GameObject:
   m_ObjectHideFlags: 0
@@ -2093,13 +2117,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 3cba49b5a8c79b142ae214bdb6c82382, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.18
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.83
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -2153,6 +2189,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 06 - Yellow
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1628874273
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2161,16 +2213,6 @@ PrefabInstance:
 --- !u!4 &295757589 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 295757588}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &295757590 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 295757588}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &295757591 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 295757588}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &308754656
@@ -2261,13 +2303,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 3cba49b5a8c79b142ae214bdb6c82382, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.18
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.83
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -2321,6 +2375,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 18 - Yellow
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1680112204
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2329,16 +2399,6 @@ PrefabInstance:
 --- !u!4 &312523001 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 312523000}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &312523002 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 312523000}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &312523003 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 312523000}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &329085512
@@ -2652,13 +2712,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 23652062e848d52499f213fb8c23cbbe, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.62
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -2712,6 +2784,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 17 - Blue
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 2755793652
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2720,16 +2808,6 @@ PrefabInstance:
 --- !u!4 &418469242 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 418469241}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &418469243 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 418469241}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &418469244 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 418469241}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &454894557
@@ -3263,17 +3341,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 9bd77d040fbaf644fa568cc8047c119f, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.48
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.86
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -3327,6 +3417,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 14 - Green
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3570830481
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -3335,16 +3441,6 @@ PrefabInstance:
 --- !u!4 &567031006 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 567031005}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &567031007 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 567031005}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &567031008 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 567031005}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &604443313
@@ -4156,17 +4252,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 9bd77d040fbaf644fa568cc8047c119f, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.48
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.86
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -4220,6 +4328,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 03 - Green
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3532451329
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -4228,16 +4352,6 @@ PrefabInstance:
 --- !u!4 &747661066 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 747661065}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &747661067 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 747661065}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &747661068 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 747661065}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &783667686
@@ -4255,7 +4369,11 @@ PrefabInstance:
     - target: {fileID: 1943832748805366585, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
       propertyPath: stageController
       value: 
-      objectReference: {fileID: 179762149}
+      objectReference: {fileID: 0}
+    - target: {fileID: 1943832748805366585, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
+      propertyPath: retryStageButton
+      value:
+      objectReference: {fileID: 0}
     - target: {fileID: 3979114310270229429, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -4339,8 +4457,29 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6084585922210801955, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 783667688}
   m_SourcePrefab: {fileID: 100100000, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
+--- !u!1 &783667687 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6084585922210801955, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
+  m_PrefabInstance: {fileID: 783667686}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &783667688
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 783667687}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4776136cc2614a84bb8c885cab3871cb, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabRetryButton
+  character: {fileID: 179762156}
 --- !u!1001 &790408502
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4428,13 +4567,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 3cba49b5a8c79b142ae214bdb6c82382, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.18
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.83
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -4488,6 +4639,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 19 - Yellow
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3058465062
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -4496,16 +4663,6 @@ PrefabInstance:
 --- !u!4 &800343866 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 800343865}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &800343867 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 800343865}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &800343868 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 800343865}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &821371173
@@ -4670,13 +4827,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -4730,6 +4891,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 13 - Red
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3684467391
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -4738,16 +4915,6 @@ PrefabInstance:
 --- !u!4 &855963393 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 855963392}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &855963394 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 855963392}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &855963395 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 855963392}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &867429177
@@ -4987,13 +5154,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 23652062e848d52499f213fb8c23cbbe, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.62
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -5047,6 +5226,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 15 - Blue
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1352790804
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -5055,16 +5250,6 @@ PrefabInstance:
 --- !u!4 &918302091 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 918302090}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &918302092 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 918302090}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &918302093 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 918302090}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &923756527
@@ -5228,6 +5413,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: R2 Team Recovery
       objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 347487395
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3177706033
+      objectReference: {fileID: 0}
     - target: {fileID: 5629480245341773602, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.152
@@ -5276,6 +5477,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6096608412288992570, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -5284,11 +5489,6 @@ PrefabInstance:
 --- !u!4 &947330376 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5629480245341773602, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
-  m_PrefabInstance: {fileID: 947330375}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &947330377 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 4521135117317260353, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
   m_PrefabInstance: {fileID: 947330375}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &955357583
@@ -5607,13 +5807,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 3cba49b5a8c79b142ae214bdb6c82382, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.18
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.83
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -5667,6 +5879,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 02 - Yellow
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 904853525
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -5675,16 +5903,6 @@ PrefabInstance:
 --- !u!4 &975093193 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 975093192}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &975093194 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 975093192}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &975093195 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 975093192}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &996933338
@@ -5770,13 +5988,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -5830,6 +6052,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 16 - Red
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3536560071
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -5838,16 +6076,6 @@ PrefabInstance:
 --- !u!4 &1002190924 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1002190923}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &1002190925 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1002190923}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1002190926 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 1002190923}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1005898353
@@ -6124,13 +6352,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 23652062e848d52499f213fb8c23cbbe, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.62
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -6184,6 +6424,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 11 - Blue
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3229014173
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -6192,16 +6448,6 @@ PrefabInstance:
 --- !u!4 &1042763673 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1042763672}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &1042763674 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1042763672}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1042763675 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 1042763672}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1075483756
@@ -7796,7 +8042,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabGravityHud
   stage: {fileID: 179762154}
-  character: {fileID: 179762149}
+  character: {fileID: 179762156}
   gravity: {fileID: 16713106}
   gates: {fileID: 1687589779}
   nextPlayer: {fileID: 1689015301}
@@ -8396,17 +8642,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 9bd77d040fbaf644fa568cc8047c119f, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.48
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.86
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -8460,6 +8718,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 21 - Green
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1818790571
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -8468,16 +8742,6 @@ PrefabInstance:
 --- !u!4 &1337506914 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1337506913}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &1337506915 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1337506913}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1337506916 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 1337506913}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1343517826
@@ -8890,13 +9154,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -8950,6 +9218,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 05 - Red
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1943258739
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -8958,16 +9242,6 @@ PrefabInstance:
 --- !u!4 &1452405162 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1452405161}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &1452405163 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1452405161}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1452405164 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 1452405161}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1453529281
@@ -9266,6 +9540,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: R7 Team Recovery
       objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 2898270963
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3177706033
+      objectReference: {fileID: 0}
     - target: {fileID: 5629480245341773602, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.152
@@ -9314,6 +9604,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6096608412288992570, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -9322,11 +9616,6 @@ PrefabInstance:
 --- !u!4 &1481605813 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5629480245341773602, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
-  m_PrefabInstance: {fileID: 1481605812}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1481605814 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 4521135117317260353, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
   m_PrefabInstance: {fileID: 1481605812}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1487602784
@@ -9954,12 +10243,141 @@ PrefabInstance:
     - target: {fileID: 8696208427031988926, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
       propertyPath: permissionManager
       value: 
-      objectReference: {fileID: 179762152}
-    m_RemovedComponents: []
+      objectReference: {fileID: 0}
+    m_RemovedComponents:
+    - {fileID: 8696208427031988926, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6506663149669184333, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1549373279}
   m_SourcePrefab: {fileID: 100100000, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+--- !u!114 &1549373270 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5883274024846880215, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &1549373271 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2114725669058345678, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &1549373272 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2966817481727274854, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &1549373273 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4654567418621459000, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &1549373274 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4491389387647698955, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &1549373275 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2037359393318397836, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &1549373276 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1782835983546650278, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &1549373277 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8741865800737794770, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!1 &1549373278 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6506663149669184333, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
+  m_PrefabInstance: {fileID: 1549373269}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1549373279
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1549373278}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b1565c116e64a4a995a995775ac8504, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabJumpPermissionHud
+  permissionManager: {fileID: 179762157}
+  iconSlots:
+  - {fileID: 1549373276}
+  - {fileID: 1549373274}
+  - {fileID: 1549373272}
+  - {fileID: 1549373270}
+  playerShapes:
+  - {fileID: -9068187292460411570, guid: 4473d12316de925468c3227f7e467d95, type: 3}
+  - {fileID: -4779542650367382982, guid: 315bbb7955ccd944ca0f56422a55f8fb, type: 3}
+  - {fileID: 4488473729245625233, guid: 2c183631209a1564aafcfa0c3018059e, type: 3}
+  - {fileID: 8936764436129440788, guid: 4a9ab55cf96a6bf4e9c562447b0212bd, type: 3}
+  slotFrames:
+  - {fileID: 1549373277}
+  - {fileID: 1549373275}
+  - {fileID: 1549373273}
+  - {fileID: 1549373271}
+  litFrame: {fileID: 3211306158410328160, guid: 5502182f9191e7b41aede214b3459a31, type: 3}
+  dimFrame: {fileID: 4642839888066181839, guid: 92de402ca424a7948a34dfbd4361e75c, type: 3}
+  spentOpacity: 0.25
+  blockedOpacity: 0.55
 --- !u!1001 &1557982842
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9968,13 +10386,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 23652062e848d52499f213fb8c23cbbe, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.62
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -10028,6 +10458,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 04 - Blue
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1866421725
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -10036,16 +10482,6 @@ PrefabInstance:
 --- !u!4 &1557982843 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1557982842}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &1557982844 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1557982842}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1557982845 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 1557982842}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1567461741
@@ -10620,13 +11056,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 23652062e848d52499f213fb8c23cbbe, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.62
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -10680,6 +11128,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 01 - Blue
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3396060558
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -10688,16 +11152,6 @@ PrefabInstance:
 --- !u!4 &1666916252 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1666916251}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &1666916253 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1666916251}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1666916254 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 1666916251}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1667336304
@@ -11748,17 +12202,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 9bd77d040fbaf644fa568cc8047c119f, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.48
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.86
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -11812,6 +12278,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 12 - Green
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3539938821
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -11820,16 +12302,6 @@ PrefabInstance:
 --- !u!4 &1763770188 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1763770187}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &1763770189 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1763770187}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1763770190 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 1763770187}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1769728433
@@ -11989,13 +12461,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 23652062e848d52499f213fb8c23cbbe, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.62
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -12049,6 +12533,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 09 - Blue
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 4274994282
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -12057,16 +12557,6 @@ PrefabInstance:
 --- !u!4 &1780857452 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1780857451}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &1780857453 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 1780857451}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &1780857454 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 1780857451}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1784440288
@@ -13409,6 +13899,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: R3 Team Recovery
       objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 2405775657
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1817699059206863792, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3177706033
+      objectReference: {fileID: 0}
     - target: {fileID: 5629480245341773602, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
       propertyPath: m_LocalScale.x
       value: 1.152
@@ -13457,6 +13963,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6096608412288992570, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -13465,11 +13975,6 @@ PrefabInstance:
 --- !u!4 &2001215132 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5629480245341773602, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
-  m_PrefabInstance: {fileID: 2001215131}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &2001215133 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 4521135117317260353, guid: 3d290e584d6b7a14486d1ea2a83908d6, type: 3}
   m_PrefabInstance: {fileID: 2001215131}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2004244500
@@ -13954,17 +14459,29 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: assignedColor
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
+    - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_Sprite
+      value:
+      objectReference: {fileID: 21300000, guid: 9bd77d040fbaf644fa568cc8047c119f, type: 3}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.48
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.86
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.r
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -14018,6 +14535,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 20 - Green
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1943904662
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -14028,16 +14561,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 2095833260}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &2095833262 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 2095833260}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &2095833263 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 2095833260}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2114846301
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14046,13 +14569,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1489627698}
     m_Modifications:
+    - target: {fileID: 499836571159073806, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: respawnSeconds
+      value: Infinity
+      objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.b
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_Color.g
-      value: 0.28
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
       propertyPath: m_LocalScale.x
@@ -14106,6 +14633,22 @@ PrefabInstance:
       propertyPath: m_Name
       value: Personal Recovery 10 - Red
       objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 2446262740
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: SceneMigrationSynchronization
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8164532940450770149, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 3735790964
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -14114,16 +14657,6 @@ PrefabInstance:
 --- !u!4 &2114846302 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2214258409371297504, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 2114846301}
-  m_PrefabAsset: {fileID: 0}
---- !u!212 &2114846303 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 1890097454902855005, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
-  m_PrefabInstance: {fileID: 2114846301}
-  m_PrefabAsset: {fileID: 0}
---- !u!58 &2114846304 stripped
-CircleCollider2D:
-  m_CorrespondingSourceObject: {fileID: 8766141140416474237, guid: 52859ff8e07ab26489cc2dbe7ec59592, type: 3}
   m_PrefabInstance: {fileID: 2114846301}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &2119588961

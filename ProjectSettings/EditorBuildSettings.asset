@@ -41,6 +41,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterB/CB_S02_GravityRelay.unity
     guid: 1bcc1d4d9b7e18548a2cce08e76b92ce
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterB/CB_S03_RotationChamber.unity
+    guid: a576e4bddc44bb24ca40a16ba69317d9
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

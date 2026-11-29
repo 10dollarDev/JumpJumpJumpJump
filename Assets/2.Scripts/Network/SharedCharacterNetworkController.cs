@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using JumpJumpJumpJump.ChapterB;
 using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -12,7 +11,7 @@ namespace JumpJumpJumpJump.Networking
     public enum SharedGamePhase : byte
     {
         Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected,
-        Retrying, Cleared, SelectingShutterOperator
+        Retrying, Cleared
     }
 
     // 기존 방 정보와 팀원의 이동·권한 기능을 연결하며 점프 누르기·떼기를 호스트에 전달합니다.
@@ -40,8 +39,6 @@ namespace JumpJumpJumpJump.Networking
         private JumpPermissionManager permissions;
         private NetworkTransform networkTransform;
         private Rigidbody2D body;
-        private LabShutterStage shutterStage;
-        private LabGravityStage gravityStage;
         private Vector3 initialPosition;
         private Quaternion initialRotation;
         private Vector3 initialScale;
@@ -58,7 +55,6 @@ namespace JumpJumpJumpJump.Networking
         public SharedGamePhase Phase => phase.Value;
         public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
         public string Status => GetStatus();
-        internal bool GameplayEnabled => gameplayEnabled;
         public bool CanRetryStage => IsSpawned && connection && connection.IsGameReady && connection.Players.Count >= 2
             && (phase.Value == SharedGamePhase.Playing || phase.Value == SharedGamePhase.Cleared);
         public event Action StageStateChanged;
@@ -71,8 +67,6 @@ namespace JumpJumpJumpJump.Networking
             permissions = GetComponent<JumpPermissionManager>();
             networkTransform = GetComponent<NetworkTransform>();
             body = GetComponent<Rigidbody2D>();
-            shutterStage = GetComponent<LabShutterStage>();
-            gravityStage = GetComponent<LabGravityStage>();
             initialPosition = transform.position;
             initialRotation = transform.rotation;
             initialScale = transform.localScale;
@@ -119,16 +113,8 @@ namespace JumpJumpJumpJump.Networking
 
             ApplyGameplayState();
             if (statusText) statusText.text = Status;
-            Keyboard keyboard = Keyboard.current;
-            if (!Application.isFocused || keyboard == null) return;
-            if (phase.Value == SharedGamePhase.SelectingShutterOperator)
-            {
-                if (keyboard.spaceKey.wasPressedThisFrame && connection && connection.IsGameReady && LocalPlayerSlot >= 0)
-                    ClaimShutterOperatorRpc(inputWindow.Value);
-                return;
-            }
-            if (!gameplayEnabled) return;
-            if (keyboard.spaceKey.wasPressedThisFrame)
+            if (!gameplayEnabled || !Application.isFocused || Keyboard.current == null) return;
+            if (Keyboard.current.spaceKey.wasPressedThisFrame)
             {
                 int slot = FindLocalSlot();
                 // 호스트가 실제 잔량과 체공 상태를 검사하며 입력을 예약하지 않습니다.
@@ -138,7 +124,7 @@ namespace JumpJumpJumpJump.Networking
                     SendLocalInput(true);
                 }
             }
-            if (keyboard.spaceKey.wasReleasedThisFrame && localPressed)
+            if (Keyboard.current.spaceKey.wasReleasedThisFrame && localPressed)
             {
                 localPressed = false;
                 SendLocalInput(false);
@@ -177,13 +163,8 @@ namespace JumpJumpJumpJump.Networking
                 || !AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)) return;
             if (!inputGate.TryAccept(rpcParams.Receive.SenderClientId, sequence, window,
                 inputWindow.Value, pressed, out int slot)) return;
-            if (pressed)
-            {
-                if (shutterStage && slot == permissions.OperatorSlot) shutterStage.TrySwitchPhase();
-                else permissions.TryUsePermission(slot);
-            }
-            else if (shutterStage) shutterStage.ReleaseJump(slot);
-            else if (!gravityStage) jump.ReleaseJumpForPlayer(slot);
+            if (pressed) permissions.TryUsePermission(slot);
+            else jump.ReleaseJumpForPlayer(slot);
         }
 
         // 각 PC에서 누른 재시도 버튼도 호스트의 단일 재시도 흐름으로 전달합니다.
@@ -276,8 +257,6 @@ namespace JumpJumpJumpJump.Networking
         // 위치·물리·점프·권한을 초기 상태로 되돌리고 현재 참가 인원을 적용합니다.
         private void RestartStage()
         {
-            // 같은 팀의 재시도는 역할을 유지하고 참가자가 바뀌면 호스트가 다시 선택합니다.
-            int operatorSlot = shutterStage && RosterMatches() ? permissions.OperatorSlot : -1;
             progressSaveFailed = false;
             SetPhase(SharedGamePhase.Loading);
             roster.Clear();
@@ -299,28 +278,13 @@ namespace JumpJumpJumpJump.Networking
             body.position = initialPosition;
             body.rotation = initialRotation.eulerAngles.z;
             networkTransform.Teleport(initialPosition, initialRotation, initialScale);
-            if (shutterStage) shutterStage.ResetForAttempt();
-            if (gravityStage) gravityStage.ResetForAttempt();
-            if (!permissions.InitializeOnlineGame(roster.Count, operatorSlot))
+            if (!permissions.InitializeOnlineGame(roster.Count))
             {
                 SetPhase(SharedGamePhase.LoadFailed);
                 return;
             }
             started = true;
-            if (shutterStage && operatorSlot < 0) SetPhase(SharedGamePhase.SelectingShutterOperator);
-            else SetPhase(AllPlayersResponsive(now) ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
-        }
-
-        // 참가 슬롯은 실제 발신자로 확인하고, 호스트에 먼저 도착한 요청 한 건만 확정합니다.
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        private void ClaimShutterOperatorRpc(uint window, RpcParams rpcParams = default)
-        {
-            if (!IsServer || !shutterStage || phase.Value != SharedGamePhase.SelectingShutterOperator
-                || window != inputWindow.Value || !connection || !connection.IsGameReady || !RosterMatches()) return;
-            int slot = roster.IndexOf(rpcParams.Receive.SenderClientId);
-            if (slot < 0 || !permissions.InitializeOnlineGame(roster.Count, slot)) return;
-            SetPhase(AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)
-                ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
+            SetPhase(AllPlayersResponsive(now) ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
         }
 
         // 권한 회복·재시작 전에 보낸 지연 입력을 무효화합니다.
@@ -360,13 +324,8 @@ namespace JumpJumpJumpJump.Networking
             if (enabled == gameplayEnabled) return;
             gameplayEnabled = enabled;
             if (!enabled) localPressed = false;
-            if (shutterStage) shutterStage.SetGameplayEnabled(enabled);
-            else if (gravityStage) gravityStage.SetGameplayEnabled(enabled);
-            else
-            {
-                movement.SetGameplayEnabled(enabled);
-                jump.SetGameplayEnabled(enabled);
-            }
+            movement.SetGameplayEnabled(enabled);
+            jump.SetGameplayEnabled(enabled);
             permissions.SetGameplayEnabled(enabled);
         }
 
@@ -410,15 +369,12 @@ namespace JumpJumpJumpJump.Networking
                 return "Waiting for the host connection to recover...";
             return phase.Value switch
             {
-                SharedGamePhase.Playing => gravityStage ? gravityStage.GetInputStatus(LocalPlayerSlot)
-                    : shutterStage ? shutterStage.GetInputStatus(LocalPlayerSlot) : "Press Space to jump.",
-                SharedGamePhase.SelectingShutterOperator => "Press Space if you will switch red and blue.",
+                SharedGamePhase.Playing => "Press Space to jump.",
                 SharedGamePhase.WaitingForConnection => "Waiting for a player connection to recover...",
                 SharedGamePhase.WaitingForPlayers => "At least 2 players are required. Gameplay is paused.",
                 SharedGamePhase.LoadFailed => "Scene loading did not complete. Gameplay is paused.",
                 SharedGamePhase.Disconnected => "The room connection has ended.",
-                SharedGamePhase.Retrying => gravityStage ? gravityStage.RetryStatus
-                    : shutterStage ? shutterStage.RetryStatus : "Retrying the stage...",
+                SharedGamePhase.Retrying => "Retrying the stage...",
                 SharedGamePhase.Cleared => progressSaveFailed
                     ? "Stage cleared, but progress could not be saved."
                     : "Stage cleared!",
@@ -450,7 +406,6 @@ namespace JumpJumpJumpJump.Networking
             if (movement && body) movement.SetGameplayEnabled(false);
             if (jump) jump.SetGameplayEnabled(false);
             if (permissions) permissions.SetGameplayEnabled(false);
-            if (gravityStage) gravityStage.SetGameplayEnabled(false);
             gameplayEnabled = false;
             localPressed = false;
         }

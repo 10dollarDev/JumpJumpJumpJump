@@ -1,5 +1,4 @@
 using System;
-using JumpJumpJumpJump.ChapterB;
 using Unity.Netcode;
 using UnityEngine;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -15,7 +14,6 @@ public class JumpPermissionManager : NetworkBehaviour
     internal struct JumpBalances : INetworkSerializable, IEquatable<JumpBalances>
     {
         public int PlayerCount;
-        public int OperatorSlotPlusOne;
         public int Red;
         public int Blue;
         public int Yellow;
@@ -44,7 +42,6 @@ public class JumpPermissionManager : NetworkBehaviour
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref PlayerCount);
-            serializer.SerializeValue(ref OperatorSlotPlusOne);
             serializer.SerializeValue(ref Red);
             serializer.SerializeValue(ref Blue);
             serializer.SerializeValue(ref Yellow);
@@ -52,11 +49,10 @@ public class JumpPermissionManager : NetworkBehaviour
         }
 
         public bool Equals(JumpBalances other) => PlayerCount == other.PlayerCount
-            && OperatorSlotPlusOne == other.OperatorSlotPlusOne
             && Red == other.Red && Blue == other.Blue && Yellow == other.Yellow && Green == other.Green;
 
         public override bool Equals(object obj) => obj is JumpBalances other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(PlayerCount, OperatorSlotPlusOne, Red, Blue, Yellow, Green);
+        public override int GetHashCode() => HashCode.Combine(PlayerCount, Red, Blue, Yellow, Green);
     }
 
     public const int TeamJumpCapacity = 4;
@@ -77,14 +73,10 @@ public class JumpPermissionManager : NetworkBehaviour
     // 참가자들은 각자 접지를 판정하는 대신 호스트의 점프 가능 상태를 표시합니다.
     private readonly NetworkVariable<bool> jumpAvailable = new(false);
     private bool onlineManaged;
-    private LabShutterStage shutterStage;
-    private LabGravityStage gravityStage;
-    private int operatorSlot = -1;
     private bool gameplayEnabled = true;
     private int lastJumpFrame = -1;
 
     public int PlayerCount => IsSpawned ? balances.Value.PlayerCount : 0;
-    public int OperatorSlot => IsSpawned ? balances.Value.OperatorSlotPlusOne - 1 : -1;
     public bool IsJumpAvailable => IsSpawned && gameplayEnabled && jumpAvailable.Value;
     public event Action JumpStateChanged;
     public event Action PermissionsGranted;
@@ -92,8 +84,6 @@ public class JumpPermissionManager : NetworkBehaviour
     private void Awake()
     {
         if (!playerJump) playerJump = GetComponent<PlayerJump>();
-        shutterStage = GetComponent<LabShutterStage>();
-        gravityStage = GetComponent<LabGravityStage>();
     }
 
     // 온라인 초기화는 전원 로딩이 끝난 뒤 실제 참가 인원으로 실행합니다.
@@ -122,12 +112,10 @@ public class JumpPermissionManager : NetworkBehaviour
 
     private void OnJumpAvailabilityChanged(bool previous, bool current) => JumpStateChanged?.Invoke();
 
-    public bool InitializeOnlineGame(int count, int phaseOperatorSlot = -1)
+    public bool InitializeOnlineGame(int count)
     {
-        if (!IsSpawned || !IsServer || count < 2 || count > 4
-            || phaseOperatorSlot < -1 || phaseOperatorSlot >= count) return false;
+        if (!IsSpawned || !IsServer || count < 2 || count > 4) return false;
         playerCount = count;
-        operatorSlot = phaseOperatorSlot;
         ResetForStageRestart();
         return true;
     }
@@ -149,8 +137,7 @@ public class JumpPermissionManager : NetworkBehaviour
     // 값이 달라질 때만 보내므로 이동 중에도 동일한 상태를 반복 전송하지 않습니다.
     private void UpdateJumpAvailability()
     {
-        bool available = CanModify() && (gravityStage ? gravityStage.CanFlip
-            : shutterStage ? shutterStage.CanJump : playerJump && playerJump.CanJumpFromCurrentState());
+        bool available = CanModify() && playerJump && playerJump.CanJumpFromCurrentState();
         if (jumpAvailable.Value != available) jumpAvailable.Value = available;
     }
 
@@ -177,15 +164,11 @@ public class JumpPermissionManager : NetworkBehaviour
     public bool TryUsePermission(int playerIndex)
     {
         if (!CanModify() || playerIndex < 0 || playerIndex >= PlayerCount
-            || (!gravityStage && lastJumpFrame == Time.frameCount)) return false;
+            || lastJumpFrame == Time.frameCount) return false;
 
         JumpBalances current = balances.Value;
         int remaining = current.Get(playerIndex);
-        if (remaining <= 0) return false;
-        bool jumped = gravityStage ? gravityStage.TryFlip(playerIndex)
-            : shutterStage ? shutterStage.TryJump(playerIndex)
-            : playerJump && playerJump.TryJumpFromPermission(playerIndex);
-        if (!jumped) return false;
+        if (remaining <= 0 || !playerJump || !playerJump.TryJumpFromPermission(playerIndex)) return false;
 
         current.Set(playerIndex, remaining - 1);
         lastJumpFrame = Time.frameCount;
@@ -202,11 +185,11 @@ public class JumpPermissionManager : NetworkBehaviour
         JumpBalances recovered = current;
         if (wholeTeam)
         {
-            recovered = GetStartingBalances(current.PlayerCount, OperatorSlot);
+            recovered = GetStartingBalances(current.PlayerCount);
         }
         else
         {
-            int recipient = (int)ResolveRecoveryColor(color, current.PlayerCount, OperatorSlot);
+            int recipient = (int)ResolveRecoveryColor(color, current.PlayerCount);
             int capacity = GetCapacity(recipient);
             if (capacity == 0) return false;
             recovered.Set(recipient, Mathf.Min(current.Get(recipient) + 1, capacity));
@@ -225,25 +208,20 @@ public class JumpPermissionManager : NetworkBehaviour
 
     public int GetRemainingCount(int playerIndex) => IsSpawned ? balances.Value.Get(playerIndex) : 0;
 
-    public int GetCapacity(int playerIndex) => GetStartingCapacity(PlayerCount, playerIndex, OperatorSlot);
+    public int GetCapacity(int playerIndex) => GetStartingCapacity(PlayerCount, playerIndex);
 
     // 예를 들어 3인에서 순서대로 네 개를 나누면 빨강만 두 개를 가집니다.
-    public static int GetStartingCapacity(int count, int playerIndex, int excludedSlot = -1)
+    public static int GetStartingCapacity(int count, int playerIndex)
     {
-        if (count < 2 || count > 4 || playerIndex < 0 || playerIndex >= count || playerIndex == excludedSlot) return 0;
-        if (excludedSlot < 0 || excludedSlot >= count)
-            return TeamJumpCapacity / count + (playerIndex < TeamJumpCapacity % count ? 1 : 0);
-        // 색 전환 담당을 건너뛰고 남은 참가자에게 기존 순서대로 네 개를 나눕니다.
-        int jumperCount = count - 1;
-        int jumperIndex = playerIndex > excludedSlot ? playerIndex - 1 : playerIndex;
-        return TeamJumpCapacity / jumperCount + (jumperIndex < TeamJumpCapacity % jumperCount ? 1 : 0);
+        if (count < 2 || count > 4 || playerIndex < 0 || playerIndex >= count) return 0;
+        return TeamJumpCapacity / count + (playerIndex < TeamJumpCapacity % count ? 1 : 0);
     }
 
-    public static JumpPlayerColor ResolveRecoveryColor(JumpPlayerColor color, int count, int excludedSlot = -1)
+    public static JumpPlayerColor ResolveRecoveryColor(JumpPlayerColor color, int count)
     {
-        if (count == 2 && color == JumpPlayerColor.Yellow) color = JumpPlayerColor.Blue;
-        if (count < 4 && color == JumpPlayerColor.Green) color = JumpPlayerColor.Red;
-        return (int)color == excludedSlot ? excludedSlot == 0 ? JumpPlayerColor.Blue : JumpPlayerColor.Red : color;
+        if (count == 2 && color == JumpPlayerColor.Yellow) return JumpPlayerColor.Blue;
+        if (count < 4 && color == JumpPlayerColor.Green) return JumpPlayerColor.Red;
+        return color;
     }
 
     public static Color GetPlayerColor(JumpPlayerColor color)
@@ -252,14 +230,13 @@ public class JumpPermissionManager : NetworkBehaviour
         return index >= 0 && index < PlayerColors.Length ? PlayerColors[index] : Color.white;
     }
 
-    private static JumpBalances GetStartingBalances(int count, int excludedSlot) => new()
+    private static JumpBalances GetStartingBalances(int count) => new()
     {
         PlayerCount = count,
-        OperatorSlotPlusOne = excludedSlot + 1,
-        Red = GetStartingCapacity(count, 0, excludedSlot),
-        Blue = GetStartingCapacity(count, 1, excludedSlot),
-        Yellow = GetStartingCapacity(count, 2, excludedSlot),
-        Green = GetStartingCapacity(count, 3, excludedSlot)
+        Red = GetStartingCapacity(count, 0),
+        Blue = GetStartingCapacity(count, 1),
+        Yellow = GetStartingCapacity(count, 2),
+        Green = GetStartingCapacity(count, 3)
     };
 
     // 착지에서는 이 함수를 호출하지 않습니다. 한 시도를 새로 시작할 때만 전체를 복구합니다.
@@ -269,7 +246,7 @@ public class JumpPermissionManager : NetworkBehaviour
         lastJumpFrame = -1;
         playerJump.ResetForStageRestart();
         PermissionsGranted?.Invoke();
-        balances.Value = GetStartingBalances(playerCount, operatorSlot);
+        balances.Value = GetStartingBalances(playerCount);
         UpdateJumpAvailability();
 
         foreach (var pickup in FindObjectsByType<JumpPermissionPickup>(FindObjectsSortMode.None))

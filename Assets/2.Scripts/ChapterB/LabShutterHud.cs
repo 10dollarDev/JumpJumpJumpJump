@@ -1,4 +1,3 @@
-using JumpJumpJumpJump.Networking;
 using TMPro;
 using UnityEngine;
 
@@ -6,7 +5,7 @@ namespace JumpJumpJumpJump.ChapterB
 {
     public sealed class LabShutterHud : MonoBehaviour
     {
-        [SerializeField] private SharedCharacterNetworkController character;
+        [SerializeField] private LabCharacterNetworkController character;
         [SerializeField] private LabShutterStage stage;
         [SerializeField] private GameObject rolePanel;
         [SerializeField] private TMP_Text currentPhase;
@@ -16,7 +15,7 @@ namespace JumpJumpJumpJump.ChapterB
 
         private void Update()
         {
-            bool choosing = character.Phase == SharedGamePhase.SelectingShutterOperator;
+            bool choosing = character.Phase == LabGamePhase.WaitingForStageSetup;
             if (rolePanel.activeSelf != choosing) rolePanel.SetActive(choosing);
 
             SetText(currentPhase, "CURRENT  " + stage.CurrentPhase.ToString().ToUpperInvariant());
