@@ -10437,7 +10437,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1425969013590286041, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: moveSpeed
-      value: 8.2
+      value: 7.6
       objectReference: {fileID: 0}
     - target: {fileID: 1425969013590286041, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: startMovingRight

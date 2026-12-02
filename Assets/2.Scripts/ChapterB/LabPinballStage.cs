@@ -61,7 +61,8 @@ namespace JumpJumpJumpJump.ChapterB
         private struct StageView : INetworkSerializable, IEquatable<StageView>
         {
             public float Elapsed, ChargeStarted;
-            public byte HeldFlippers, OpenGates;
+            public byte HeldFlippers;
+            public uint OpenGates;
             public double ServerTime;
             public Mode Motion;
             public bool FacingLeft;
@@ -359,8 +360,8 @@ namespace JumpJumpJumpJump.ChapterB
                     StepExit();
                     break;
             }
-            byte previouslyOpen = state.OpenGates;
-            state.OpenGates = state.Motion == Mode.Flying ? TrackOpenGates(previouslyOpen) : (byte)0;
+            uint previouslyOpen = state.OpenGates;
+            state.OpenGates = state.Motion == Mode.Flying ? TrackOpenGates(previouslyOpen) : 0u;
             preStepFlightVelocity = ball.linearVelocity;
             if (IsSpawned && (state.Elapsed >= nextPublish || state.OpenGates != previouslyOpen)) Publish();
         }
@@ -430,9 +431,9 @@ namespace JumpJumpJumpJump.ChapterB
             }
         }
 
-        private byte TrackOpenGates(byte previous)
+        private uint TrackOpenGates(uint previous)
         {
-            byte opened = 0;
+            uint opened = 0;
             float radius = ballShape.bounds.extents.x;
             for (int i = 0; i < swingGates.Length; i++)
             {
@@ -441,13 +442,14 @@ namespace JumpJumpJumpJump.ChapterB
                 float motion = Vector2.Dot(ball.linearVelocity, surface.transform.up);
                 float halfThickness = surface.size.y * .5f;
                 bool approachingFromBelow = local.y < -halfThickness && motion > .1f;
-                bool stillPassing = (previous & (1 << i)) != 0 && motion >= -.1f;
+                uint gateBit = 1u << i;
+                bool stillPassing = (previous & gateBit) != 0 && motion >= -.1f;
                 if ((approachingFromBelow || stillPassing) &&
                     Mathf.Abs(local.x) <= surface.size.x * .5f + radius &&
                     Mathf.Abs(local.y) <= halfThickness + radius + .6f)
                     gateOpenUntil[i] = state.Elapsed + .12f;
                 if (state.Elapsed < gateOpenUntil[i])
-                    opened |= (byte)(1 << i);
+                    opened |= gateBit;
             }
             return opened;
         }
@@ -782,14 +784,14 @@ namespace JumpJumpJumpJump.ChapterB
             if (statusText) statusText.text = editorPreview ? StatusFor(view, elapsed, 0) : character.Status;
         }
 
-        private void AnimateGateHinges(byte openGates, float deltaTime)
+        private void AnimateGateHinges(uint openGates, float deltaTime)
         {
             // 게이트 충돌은 일방통행 콜라이더가 담당하고, 보이는 날만 축을 중심으로 회전합니다.
             float step = 820f * deltaTime;
             for (int i = 0; i < swingGates.Length; i++)
             {
                 SwingGate gate = swingGates[i];
-                float angle = (openGates & (1 << i)) != 0 ? gate.OpenAngle : 0f;
+                float angle = (openGates & (1u << i)) != 0 ? gate.OpenAngle : 0f;
                 gate.Hinge.localRotation = Quaternion.RotateTowards(gate.Hinge.localRotation,
                     Quaternion.Euler(0f, 0f, angle), step);
             }
