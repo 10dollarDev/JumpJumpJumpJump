@@ -70,7 +70,7 @@ namespace JumpJumpJumpJump.ChapterB
 
         private const byte AllButtons = 15;
         public const int BossHealth = 3;
-        private const float WireStartAngle = .055f, WireSpeed = .39f, WireHitRadius = .48f;
+        private const float WireStartAngle = .055f, WireSpeed = .31f, WireHitRadius = .48f;
         private const float ButtonHalfWidth = .68f, ButtonRelocationClearance = 2.56f, ButtonDelay = .45f;
         private const float WarningSeconds = .95f, ActiveSeconds = 98f / 120f;
         private const float FloorStart = 1.2f, FloorCooldown = 3.4f, ColumnStart = .75f, ColumnCooldown = 2.8f;
