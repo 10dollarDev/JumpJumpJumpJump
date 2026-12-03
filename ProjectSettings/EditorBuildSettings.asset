@@ -44,6 +44,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterB/CB_S03_RotationChamber.unity
     guid: a576e4bddc44bb24ca40a16ba69317d9
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterC/CC_S01_RiddleDungeon.unity
+    guid: 8e7a8f3a1c904f2d9deb236c49655722
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterC/CC_S02_WolfPatrol.unity
+    guid: 1e6b684864994f31be81887a24cb304a
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0
