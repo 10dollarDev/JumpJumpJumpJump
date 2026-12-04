@@ -14,6 +14,7 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField, Min(0.5f)] private float defaultDuration = 3f;
 
         private SharedCharacterNetworkController observedCharacter;
+        private CChapterSoloTestPlayer soloPlayer;
         private string speaker;
         private string line;
         private float lineUntil;
@@ -32,33 +33,42 @@ namespace JumpJumpJumpJump.ChapterC
             Active = this;
             dialogueFont = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 26);
             BindCharacter();
+            soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
+            if (soloPlayer) soloPlayer.Retrying += ClearDialogue;
         }
 
         private void Update()
         {
             BindCharacter();
-            if (!character) return;
+            if (!soloPlayer) soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
+            if (!character && !soloPlayer) return;
 
-            if (character.Phase != SharedGamePhase.Playing)
+            bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            if (!playing)
             {
-                if (character.Phase == SharedGamePhase.Cleared) ClearDialogue();
+                if (character && character.Phase == SharedGamePhase.Cleared || soloPlayer && soloPlayer.IsTerminal) ClearDialogue();
                 return;
             }
 
             if (Time.unscaledTime >= lineUntil) ClearDialogue();
             if (npcActor)
             {
-                Vector3 target = character.transform.position + npcFollowOffset;
+                Vector3 target = (character ? character.transform.position : soloPlayer.transform.position) + npcFollowOffset;
                 npcActor.position = Vector3.Lerp(npcActor.position, target,
                     1f - Mathf.Exp(-8f * Time.deltaTime));
             }
         }
 
+        /// <summary>Assigns the visible sphinx that follows beside the runner.</summary>
+        public void SetNpcActor(Transform actor) => npcActor = actor;
+
         /// <summary>Shows a line from a trigger or another NPC interaction.</summary>
         public bool ShowDialogue(string speakerName, string message, float duration = 0f)
         {
             BindCharacter();
-            if (!character || character.Phase != SharedGamePhase.Playing || string.IsNullOrWhiteSpace(message))
+            if (!soloPlayer) soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
+            bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            if (!playing || string.IsNullOrWhiteSpace(message))
                 return false;
 
             speaker = string.IsNullOrWhiteSpace(speakerName) ? "NPC" : speakerName;
@@ -101,7 +111,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnGUI()
         {
-            if (!character || character.Phase != SharedGamePhase.Playing || string.IsNullOrEmpty(line)) return;
+            bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            if (!playing || string.IsNullOrEmpty(line)) return;
 
             if (speakerStyle == null)
             {
@@ -134,6 +145,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void OnDestroy()
         {
             if (observedCharacter) observedCharacter.StageStateChanged -= OnStageStateChanged;
+            if (soloPlayer) soloPlayer.Retrying -= ClearDialogue;
             if (Active == this) Active = null;
         }
     }

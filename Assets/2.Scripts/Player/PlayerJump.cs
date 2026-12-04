@@ -32,6 +32,7 @@ public class PlayerJump : NetworkBehaviour
     private bool jumpButtonHeld;
     private int jumpButtonOwner = -1;
     private bool gameplayEnabled = true;
+    private bool soloTestMode;
 
     // 공유 캐릭터의 물리와 충돌 컴포넌트를 확보합니다.
     private void Awake()
@@ -44,7 +45,7 @@ public class PlayerJump : NetworkBehaviour
     // 실제 착지는 공중 연속 점프 상태만 끝냅니다. 보유량은 그대로 둡니다.
     private void FixedUpdate()
     {
-        if (!gameplayEnabled || !IsSpawned || !IsServer)
+        if (!gameplayEnabled || (!soloTestMode && (!IsSpawned || !IsServer)))
             return;
 
         if (airborneFromJump && IsGrounded()) airborneFromJump = false;
@@ -59,7 +60,7 @@ public class PlayerJump : NetworkBehaviour
     public bool TryJumpFromPermission(int playerIndex)
     {
         // 발판에서 걸어 떨어졌다면 새로 뛰지 못합니다. 실제 점프로 시작한 체공 중에는 허용합니다.
-        if (!IsSpawned || !IsServer || !CanJumpFromCurrentState()) return false;
+        if ((!soloTestMode && (!IsSpawned || !IsServer)) || !CanJumpFromCurrentState()) return false;
 
         Vector2 velocity = body.linearVelocity;
         velocity.y = jumpVelocity;
@@ -75,7 +76,7 @@ public class PlayerJump : NetworkBehaviour
     // 현재 점프를 시작한 참가자가 키를 떼었을 때만 상승 유지와 상승 속도를 종료합니다.
     public void ReleaseJumpForPlayer(int playerIndex)
     {
-        if (!IsSpawned || !IsServer || !jumpButtonHeld || jumpButtonOwner != playerIndex)
+        if ((!soloTestMode && (!IsSpawned || !IsServer)) || !jumpButtonHeld || jumpButtonOwner != playerIndex)
             return;
 
         StopJumpHold(true);
@@ -93,13 +94,29 @@ public class PlayerJump : NetworkBehaviour
         for (int i = 0; i < count; i++)
             if (groundContacts[i].normal.y > 0.5f) return true;
 
+        // Solo test scenes may have no cached contacts on their first physics frame.
+        // Probe just below the feet as a fallback without changing jump physics.
+        if (soloTestMode)
+        {
+            Bounds bounds = bodyCollider.bounds;
+            float probeDistance = Mathf.Max(0.08f, bounds.extents.y * 0.16f);
+            float footY = bounds.min.y + 0.025f;
+            float sideOffset = bounds.extents.x * 0.55f;
+            Vector2 leftFoot = new(bounds.center.x - sideOffset, footY);
+            Vector2 rightFoot = new(bounds.center.x + sideOffset, footY);
+            RaycastHit2D leftHit = Physics2D.Raycast(leftFoot, Vector2.down, probeDistance, groundLayers);
+            RaycastHit2D rightHit = Physics2D.Raycast(rightFoot, Vector2.down, probeDistance, groundLayers);
+            if (leftHit.collider && !leftHit.collider.isTrigger || rightHit.collider && !rightHit.collider.isTrigger)
+                return true;
+        }
+
         return false;
     }
 
     // 재시작 시 누르기 소유자와 체공 상태, 세로 속도와 중력을 초기화합니다.
     public void ResetForStageRestart()
     {
-        if (!IsServer)
+        if (!soloTestMode && !IsServer)
             return;
 
         jumpButtonHeld = false;
@@ -117,6 +134,16 @@ public class PlayerJump : NetworkBehaviour
     {
         gameplayEnabled = enabled;
         if (!enabled) StopJumpHold(false);
+    }
+
+    /// <summary>Enables the existing serialized jump settings for an offline C chapter test scene.</summary>
+    public void SetSoloTestMode(bool enabled)
+    {
+        body = GetComponent<Rigidbody2D>();
+        bodyCollider = GetComponent<Collider2D>();
+        baseGravityScale = body.gravityScale;
+        soloTestMode = enabled;
+        gameplayEnabled = enabled;
     }
 
     // 최대 유지 시간과 상승 조건 안에서만 팀원의 추가 상승 가속을 적용합니다.

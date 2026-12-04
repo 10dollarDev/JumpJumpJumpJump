@@ -20,6 +20,7 @@ public class PlayerMove : NetworkBehaviour
     private bool originalSimulated;
     private Vector2 pausedVelocity;
     private float pausedAngularVelocity;
+    private bool soloTestMode;
 
     public bool IsMovingRight => moveDirection > 0f;
 
@@ -42,8 +43,8 @@ public class PlayerMove : NetworkBehaviour
     // 플레이 중 호스트에서 기존 자동 이동 속도를 유지합니다.
     private void FixedUpdate()
     {
-        if (!IsSpawned || !IsServer || !gameplayEnabled)
-            return;
+        if (!gameplayEnabled) return;
+        if (!soloTestMode && (!IsSpawned || !IsServer)) return;
 
         SetHorizontalVelocity();
     }
@@ -51,8 +52,7 @@ public class PlayerMove : NetworkBehaviour
     // 진행 방향의 벽 옆면에 부딪히면 기존 규칙대로 방향을 뒤집습니다.
     private void OnCollisionEnter2D(Collision2D collision)
     {
-        if (!IsSpawned || !IsServer || !gameplayEnabled)
-            return;
+        if (!gameplayEnabled || (!soloTestMode && (!IsSpawned || !IsServer))) return;
 
         foreach (ContactPoint2D contact in collision.contacts)
         {
@@ -91,7 +91,7 @@ public class PlayerMove : NetworkBehaviour
         else
         {
             body.simulated = originalSimulated;
-            if (IsSpawned && IsServer)
+            if (soloTestMode || (IsSpawned && IsServer))
             {
                 body.linearVelocity = pausedVelocity;
                 body.angularVelocity = pausedAngularVelocity;
@@ -103,7 +103,7 @@ public class PlayerMove : NetworkBehaviour
     // 스테이지를 처음부터 다시 시작할 때 이동 방향과 저장된 속도를 초기화합니다.
     public void ResetMovement()
     {
-        if (!IsSpawned || !IsServer) return;
+        if (!soloTestMode && (!IsSpawned || !IsServer)) return;
         EnsureBody();
         moveDirection = startMovingRight ? 1f : -1f;
         pausedVelocity = Vector2.zero;
@@ -111,6 +111,18 @@ public class PlayerMove : NetworkBehaviour
         body.linearVelocity = Vector2.zero;
         body.angularVelocity = 0f;
         if (gameplayEnabled) SetHorizontalVelocity();
+    }
+
+    /// <summary>Enables the existing serialized movement settings for an offline C chapter test scene.</summary>
+    public void SetSoloTestMode(bool enabled)
+    {
+        EnsureBody();
+        soloTestMode = enabled;
+        if (!enabled) return;
+        gameplayEnabled = true;
+        body.simulated = originalSimulated;
+        moveDirection = startMovingRight ? 1f : -1f;
+        SetHorizontalVelocity();
     }
 
     // 다른 컴포넌트의 Awake에서 호출해도 원래 물리 설정을 한 번만 보관합니다.

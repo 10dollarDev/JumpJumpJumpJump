@@ -50,3 +50,11 @@ MonoBehaviour:
       sceneName: CC_S02_WolfPatrol
       displayName: "C-2 \u00B7 \uB2A5\uB300 \uC21C\uCC30"
       thumbnail: {fileID: 0}
+    - id: CC_S03_RisingLava
+      sceneName: CC_S03_RisingLava
+      displayName: "C-3 \xB7 \uC6A9\uC554 \uC0C1\uC2B9 \uD0C8\uCD9C"
+      thumbnail: {fileID: 0}
+    - id: CC_S04_BossChase
+      sceneName: CC_S04_BossChase
+      displayName: "C-4 \xB7 \uBCF4\uC2A4 \uCD94\uACA9\uC804"
+      thumbnail: {fileID: 0}
