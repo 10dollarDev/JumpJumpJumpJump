@@ -4,6 +4,8 @@ using System.Linq;
 using JumpJumpJumpJump.ChapterC;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Unity.Netcode;
+using Unity.Netcode.Components;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -71,13 +73,13 @@ public static class ChapterCTestSceneBuilder
             EditorSceneManager.SaveScene(scene);
         }
         AssetDatabase.SaveAssets();
-        Debug.Log("Solo test scenes now use the shared character prefab and its original movement and jump values.");
+        Debug.Log("Solo test scenes now use local PlayerTestMove and PlayerTestJump controllers with four jump permissions.");
     }
 
     private static void RemoveNetworkPlayerAndCameraFollow()
     {
         foreach (var character in Object.FindObjectsByType<JumpJumpJumpJump.Networking.SharedCharacterNetworkController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            Object.DestroyImmediate(character);
+            Object.DestroyImmediate(character.gameObject);
         foreach (var cameraFollow in Object.FindObjectsByType<StageCameraFollow>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             Object.DestroyImmediate(cameraFollow);
     }
@@ -133,34 +135,48 @@ public static class ChapterCTestSceneBuilder
     {
         const string sharedCharacterPath = "Assets/3.Prefabs/Chapter01/Common/SharedCharacter.prefab";
         GameObject sharedCharacterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(sharedCharacterPath);
-        GameObject player = null;
-        foreach (PlayerMove candidate in Object.FindObjectsByType<PlayerMove>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        GameObject player = GameObject.Find("Solo Test Runner");
+        if (player && PrefabUtility.GetCorrespondingObjectFromSource(player) != sharedCharacterPrefab)
         {
-            GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(candidate.gameObject);
-            if (source == sharedCharacterPrefab)
-            {
-                player = candidate.gameObject;
-                break;
-            }
+            Object.DestroyImmediate(player);
+            player = null;
         }
 
         if (!player)
-        {
-            foreach (Transform child in scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true)))
-                if (child.name == "Solo Test Runner") Object.DestroyImmediate(child.gameObject);
             player = (GameObject)PrefabUtility.InstantiatePrefab(sharedCharacterPrefab, scene);
+
+        StripNetworkCharacterComponents(player);
+        if (!player.GetComponent<PlayerTestMove>()) player.AddComponent<PlayerTestMove>();
+        if (!player.GetComponent<PlayerTestJump>()) player.AddComponent<PlayerTestJump>();
+        if (!player.GetComponent<CChapterSoloTestPlayer>())
+        {
+            player.AddComponent<CChapterSoloTestPlayer>();
         }
 
-        if (player.TryGetComponent(out JumpJumpJumpJump.Networking.SharedCharacterNetworkController onlineController))
-            Object.DestroyImmediate(onlineController);
         player.name = "Solo Test Runner";
         player.transform.position = spawn;
-        var body = player.GetComponent<Rigidbody2D>();
+        Rigidbody2D body = player.GetComponent<Rigidbody2D>();
+        body.simulated = true;
         body.linearVelocity = Vector2.zero;
         body.angularVelocity = 0f;
-        if (!player.TryGetComponent(out CChapterSoloTestPlayer solo))
-            solo = player.AddComponent<CChapterSoloTestPlayer>();
         return player;
+    }
+
+    private static void StripNetworkCharacterComponents(GameObject player)
+    {
+        RemoveComponent<PlayerMove>(player);
+        RemoveComponent<PlayerJump>(player);
+        RemoveComponent<JumpPermissionManager>(player);
+        RemoveComponent<JumpJumpJumpJump.Networking.SharedCharacterNetworkController>(player);
+        RemoveComponent<NetworkRigidbody2D>(player);
+        RemoveComponent<NetworkTransform>(player);
+        RemoveComponent<NetworkObject>(player);
+    }
+
+    private static void RemoveComponent<T>(GameObject target) where T : Component
+    {
+        T component = target.GetComponent<T>();
+        if (component) Object.DestroyImmediate(component);
     }
 
     private static void SetupSoloCamera(Scene scene, Transform target, int stage)

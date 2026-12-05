@@ -481,12 +481,22 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 8835704748388312698, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+    - {fileID: 1425969013590286041, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+    - {fileID: 9024473603077431813, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+    - {fileID: 5166104057295405563, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+    - {fileID: 8626203731669435113, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 712377753}
+    - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 712377755}
+    - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 712377754}
   m_SourcePrefab: {fileID: 100100000, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
 --- !u!1 &712377751 stripped
 GameObject:
@@ -510,6 +520,40 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3d2c49f52b063c84ca9419804b46aff5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.CChapterSoloTestPlayer
+--- !u!114 &712377754
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 712377751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86bda8f0b3c4458f913d6a1ebb8624b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.PlayerTestJump
+  jumpVelocity: 7
+  jumpHoldAcceleration: 18
+  maxJumpHoldTime: 0.35
+  fallGravityMultiplier: 1.4
+  jumpReleaseVelocityMultiplier: 0.55
+  groundLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+--- !u!114 &712377755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 712377751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0eca71dcf17a4924b77b1dc190657c9b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.PlayerTestMove
+  moveSpeed: 4
+  startMovingRight: 1
 --- !u!1 &892813996
 GameObject:
   m_ObjectHideFlags: 0

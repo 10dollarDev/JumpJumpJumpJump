@@ -94,22 +94,6 @@ public class PlayerJump : NetworkBehaviour
         for (int i = 0; i < count; i++)
             if (groundContacts[i].normal.y > 0.5f) return true;
 
-        // Solo test scenes may have no cached contacts on their first physics frame.
-        // Probe just below the feet as a fallback without changing jump physics.
-        if (soloTestMode)
-        {
-            Bounds bounds = bodyCollider.bounds;
-            float probeDistance = Mathf.Max(0.08f, bounds.extents.y * 0.16f);
-            float footY = bounds.min.y + 0.025f;
-            float sideOffset = bounds.extents.x * 0.55f;
-            Vector2 leftFoot = new(bounds.center.x - sideOffset, footY);
-            Vector2 rightFoot = new(bounds.center.x + sideOffset, footY);
-            RaycastHit2D leftHit = Physics2D.Raycast(leftFoot, Vector2.down, probeDistance, groundLayers);
-            RaycastHit2D rightHit = Physics2D.Raycast(rightFoot, Vector2.down, probeDistance, groundLayers);
-            if (leftHit.collider && !leftHit.collider.isTrigger || rightHit.collider && !rightHit.collider.isTrigger)
-                return true;
-        }
-
         return false;
     }
 
