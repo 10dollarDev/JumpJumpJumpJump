@@ -18,12 +18,15 @@ namespace JumpJumpJumpJump.ChapterC
         private Rigidbody2D body;
         private SharedCharacterNetworkController observedCharacter;
         private CChapterSoloTestPlayer soloPlayer;
+        private BoxCollider2D bodyCollider;
         private Vector2 startPosition;
         private int direction = 1;
+        private bool routeEnabled = true;
+        private bool stunned;
 
         private void Awake()
         {
-            body = GetComponent<Rigidbody2D>();
+            EnsureReady();
             body.gravityScale = 0f;
             body.constraints |= RigidbodyConstraints2D.FreezeRotation;
             startPosition = body.position;
@@ -39,7 +42,7 @@ namespace JumpJumpJumpJump.ChapterC
         {
             BindCharacter();
             bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
-            if (!playing)
+            if (!playing || !routeEnabled || stunned)
             {
                 body.linearVelocity = Vector2.zero;
                 return;
@@ -54,6 +57,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnCollisionEnter2D(Collision2D collision)
         {
+            if (!routeEnabled || stunned) return;
             Rigidbody2D otherBody = collision.collider.attachedRigidbody;
             SharedCharacterNetworkController touchedCharacter = otherBody
                 ? otherBody.GetComponent<SharedCharacterNetworkController>()
@@ -107,9 +111,96 @@ namespace JumpJumpJumpJump.ChapterC
             UpdateFacing();
         }
 
+        public Vector2 Position => body ? body.position : (Vector2)transform.position;
+
+        public void ConfigureRoute(float speed, bool movingRight, bool useBounds = false,
+            float leftBound = 0f, float rightBound = 0f)
+        {
+            EnsureReady();
+            moveSpeed = speed;
+            direction = movingRight ? 1 : -1;
+            usePatrolBounds = useBounds;
+            leftBoundaryX = leftBound;
+            rightBoundaryX = rightBound;
+            routeEnabled = true;
+            stunned = false;
+            if (bodyCollider) bodyCollider.enabled = true;
+            if (visual)
+            {
+                visual.enabled = true;
+                visual.transform.localRotation = Quaternion.identity;
+            }
+            UpdateFacing();
+        }
+
+        public void PlaceAndRun(Vector2 position, float speed, bool movingRight)
+        {
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
+            EnsureReady();
+            body.position = position;
+            transform.rotation = Quaternion.identity;
+            ConfigureRoute(speed, movingRight);
+            body.linearVelocity = Vector2.zero;
+        }
+
+        public void EnterTunnel(Vector2 position, float speed, bool movingRight)
+        {
+            EnsureReady();
+            body.position = position;
+            moveSpeed = speed;
+            direction = movingRight ? 1 : -1;
+            usePatrolBounds = false;
+            routeEnabled = true;
+            stunned = false;
+            if (bodyCollider) bodyCollider.enabled = false;
+            if (visual) visual.enabled = false;
+            body.linearVelocity = Vector2.zero;
+            UpdateFacing();
+        }
+
+        public void EmergeFromTunnel(Vector2 position, float speed, bool movingRight)
+        {
+            EnsureReady();
+            body.position = position;
+            if (bodyCollider) bodyCollider.enabled = true;
+            if (visual) visual.enabled = true;
+            ConfigureRoute(speed, movingRight);
+            body.linearVelocity = Vector2.zero;
+        }
+
+        public void HideOnRoute()
+        {
+            EnsureReady();
+            routeEnabled = false;
+            body.linearVelocity = Vector2.zero;
+            if (bodyCollider) bodyCollider.enabled = false;
+            if (visual) visual.enabled = false;
+        }
+
+        public void Stun()
+        {
+            EnsureReady();
+            stunned = true;
+            routeEnabled = false;
+            body.linearVelocity = Vector2.zero;
+            if (bodyCollider) bodyCollider.enabled = false;
+            if (visual)
+            {
+                visual.enabled = true;
+                visual.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            }
+        }
+
         private void UpdateFacing()
         {
             if (visual) visual.flipX = direction < 0;
+        }
+
+        private void EnsureReady()
+        {
+            if (!body) body = GetComponent<Rigidbody2D>();
+            if (!bodyCollider) bodyCollider = GetComponent<BoxCollider2D>();
+            if (!visual) visual = GetComponentInChildren<SpriteRenderer>(true);
         }
 
         private void OnDestroy()

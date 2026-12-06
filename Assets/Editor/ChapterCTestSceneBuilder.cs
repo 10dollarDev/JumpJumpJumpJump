@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using System.IO;
 using System.Linq;
 using JumpJumpJumpJump.ChapterC;
@@ -76,6 +76,70 @@ public static class ChapterCTestSceneBuilder
         Debug.Log("Solo test scenes now use local PlayerTestMove and PlayerTestJump controllers with four jump permissions.");
     }
 
+    [MenuItem("Chapter C/Rebuild C-1 Layout From Sketch")]
+    public static void RebuildC1LayoutFromSketch()
+    {
+        string[] paths =
+        {
+            "Assets/1.Scenes/Network/ChapterC/CC_S01_RiddleDungeon.unity",
+            "Assets/1.Scenes/Tests/ChapterC/CTest_1.unity"
+        };
+        Sprite blockout = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/4.Resources/Stage01_01/BlockoutSquare.png");
+        for (int i = 0; i < paths.Length; i++)
+        {
+            string path = paths[i];
+            if (!File.Exists(path)) continue;
+            Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            GameObject flow = GameObject.Find("C1_Stage_Flow");
+            if (!flow) flow = new GameObject("C1_Stage_Flow");
+            C1RuinStageController controller = flow.GetComponent<C1RuinStageController>();
+            if (!controller) controller = flow.AddComponent<C1RuinStageController>();
+            SerializedObject serialized = new SerializedObject(controller);
+            serialized.FindProperty("blockoutSprite").objectReferenceValue = blockout;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            controller.RebuildStageForEditor();
+
+            if (i == 0)
+            {
+                var player = Object.FindFirstObjectByType<JumpJumpJumpJump.Networking.SharedCharacterNetworkController>();
+                if (player) player.transform.position = GetSpawn(1);
+                EnsureFormalGoal(scene, "Goal_Clear", new Vector3(117f, -.6f, 0f));
+            }
+            else
+            {
+                CChapterSoloTestPlayer player = Object.FindFirstObjectByType<CChapterSoloTestPlayer>();
+                if (player) player.transform.position = GetSpawn(1);
+                GameObject goal = GameObject.Find("Solo Test Goal");
+                if (goal) goal.transform.position = new Vector3(117f, -.6f, 0f);
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("C-1 formal and solo test scenes rebuilt from the updated sketch layout.");
+    }
+
+    private static GameObject EnsureFormalGoal(Scene scene, string name, Vector3 position)
+    {
+        GameObject goal = GameObject.Find(name);
+        if (!goal)
+        {
+            goal = new GameObject(name);
+            SceneManager.MoveGameObjectToScene(goal, scene);
+        }
+        goal.transform.position = position;
+        BoxCollider2D collider = goal.GetComponent<BoxCollider2D>() ?? goal.AddComponent<BoxCollider2D>();
+        collider.size = new Vector2(2f, 1.2f);
+        collider.isTrigger = true;
+        JumpJumpJumpJump.Networking.StageOutcomeTrigger outcome = goal.GetComponent<JumpJumpJumpJump.Networking.StageOutcomeTrigger>()
+            ?? goal.AddComponent<JumpJumpJumpJump.Networking.StageOutcomeTrigger>();
+        SerializedObject data = new(outcome);
+        data.FindProperty("outcome").enumValueIndex = 1;
+        data.ApplyModifiedPropertiesWithoutUndo();
+        return goal;
+    }
+
     private static void RemoveNetworkPlayerAndCameraFollow()
     {
         foreach (var character in Object.FindObjectsByType<JumpJumpJumpJump.Networking.SharedCharacterNetworkController>(FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -97,8 +161,8 @@ public static class ChapterCTestSceneBuilder
         {
             Vector2 goalPosition = stage switch
             {
-                1 => new Vector2(63.3f, -.6f),
-                2 => new Vector2(0f, -6.7f),
+                1 => new Vector2(117f, -.6f),
+                2 => new Vector2(116f, -.6f),
                 _ => new Vector2(0f, 11.7f)
             };
             Vector2 goalSize = stage == 2 ? new Vector2(3f, .9f) : new Vector2(2f, 1.2f);
@@ -126,7 +190,7 @@ public static class ChapterCTestSceneBuilder
     private static Vector2 GetSpawn(int stage) => stage switch
     {
         1 => new Vector2(.5f, -.97f),
-        2 => new Vector2(-16f, 10.33f),
+        2 => new Vector2(.5f, -.97f),
         3 => new Vector2(-6f, .78f),
         _ => new Vector2(-8f, .83f)
     };
@@ -198,11 +262,17 @@ public static class ChapterCTestSceneBuilder
         camera.orthographicSize = stage == 2 ? 11f : stage == 3 ? 8.5f : 5.5f;
         if (stage == 2)
         {
-            camera.transform.position = new Vector3(0, 1, -10);
+            camera.transform.position = new Vector3(target.position.x + 2.5f, 1f, -10f);
+            var horizontalFollow = camera.GetComponent<CChapterSoloCamera>()
+                ?? camera.gameObject.AddComponent<CChapterSoloCamera>();
+            SerializedObject horizontalData = new(horizontalFollow);
+            horizontalData.FindProperty("target").objectReferenceValue = target;
+            horizontalData.FindProperty("followVertical").boolValue = false;
+            horizontalData.ApplyModifiedPropertiesWithoutUndo();
             return;
         }
 
-        camera.transform.position = new Vector3(target.position.x + 2.5f, target.position.y + 1.5f, -10);
+        camera.transform.position = new Vector3(target.position.x + 2.5f, target.position.y + 1.5f, -10f);
         var follow = camera.GetComponent<CChapterSoloCamera>() ?? camera.gameObject.AddComponent<CChapterSoloCamera>();
         SerializedObject so = new SerializedObject(follow);
         so.FindProperty("target").objectReferenceValue = target;
@@ -217,3 +287,5 @@ public static class ChapterCTestSceneBuilder
     }
 }
 #endif
+
+

@@ -7,7 +7,7 @@ namespace JumpJumpJumpJump.ChapterC
     [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D))]
     public sealed class PlayerTestJump : MonoBehaviour
     {
-        private const int JumpCapacity = 4;
+        public const int JumpCapacity = 4;
 
         [SerializeField, Min(0f)] private float jumpVelocity = 7f;
         [SerializeField, Min(0f)] private float jumpHoldAcceleration = 18f;
@@ -31,6 +31,13 @@ namespace JumpJumpJumpJump.ChapterC
         private bool gameplayEnabled = true;
 
         public int RemainingJumps => remainingJumps;
+
+        public bool RestoreJumpPermissions()
+        {
+            if (remainingJumps >= JumpCapacity) return false;
+            remainingJumps = JumpCapacity;
+            return true;
+        }
 
         private void Awake()
         {
