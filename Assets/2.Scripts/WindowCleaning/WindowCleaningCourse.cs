@@ -37,12 +37,10 @@ namespace JumpJumpJumpJump.WindowCleaning
         [SerializeField] private WindowCleaningStage stage;
         [SerializeField] private BoxCollider2D leftWall, floor;
         [SerializeField] private TMP_Text progress, timer;
-        [SerializeField] private Vector2 wiperOffset = new(.17f, .29f);
         private readonly NetworkVariable<PaneState> paneState = new();
         private SharedCharacterNetworkController character;
         private JumpPermissionManager permissions;
         private PlayerJump jump;
-        private PlayerMove movement;
         private BoxCollider2D player;
         private Rigidbody2D body;
         private bool started, leftContact;
@@ -55,7 +53,6 @@ namespace JumpJumpJumpJump.WindowCleaning
             character = GetComponent<SharedCharacterNetworkController>();
             permissions = GetComponent<JumpPermissionManager>();
             jump = GetComponent<PlayerJump>();
-            movement = GetComponent<PlayerMove>();
             player = GetComponent<BoxCollider2D>();
             body = GetComponent<Rigidbody2D>();
         }
@@ -138,8 +135,7 @@ namespace JumpJumpJumpJump.WindowCleaning
                 body.position = new Vector2(returnX, body.position.y);
                 body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
             }
-            Vector2 wiper = feet + new Vector2(movement.IsMovingRight ? wiperOffset.x : -wiperOffset.x, wiperOffset.y);
-            stage.HostStep(Time.fixedDeltaTime, feet, wiper, leftContact, atFloor);
+            stage.HostStep(Time.fixedDeltaTime, feet, bounds, leftContact, atFloor);
             if (transitioning && stage.Phase == CleaningPhase.Playing)
                 character.SetStageSectionPaused(false);
             Publish();

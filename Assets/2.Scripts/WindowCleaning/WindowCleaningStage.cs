@@ -22,14 +22,18 @@ namespace JJJJ.ChapterA.StageA03
         {
             public Transform point;
             public SpriteRenderer visual;
-            public Vector2 radii;
             [Range(1, 2)] public int requiredContacts = 2;
 
-            internal bool Contains(Vector2 position)
+            internal bool Intersects(Vector2 from, Vector2 to, Vector2 bodyHalfSize)
             {
-                Vector2 offset = (Vector2)point.InverseTransformPoint(position);
-                return (offset.x / radii.x) * (offset.x / radii.x)
-                    + (offset.y / radii.y) * (offset.y / radii.y) <= 1;
+                Bounds stain = visual.bounds;
+                Vector2 inverseSize = new(1f / (stain.extents.x + bodyHalfSize.x),
+                    1f / (stain.extents.y + bodyHalfSize.y));
+                Vector2 start = Vector2.Scale(from - (Vector2)stain.center, inverseSize);
+                Vector2 movement = Vector2.Scale(to - from, inverseSize);
+                float span = movement.sqrMagnitude;
+                float closest = span > 0 ? Mathf.Clamp01(-Vector2.Dot(start, movement) / span) : 0;
+                return (start + movement * closest).sqrMagnitude <= 1f;
             }
         }
 
@@ -86,6 +90,8 @@ namespace JJJJ.ChapterA.StageA03
         bool[] restored;
         float transitionRemaining;
         Vector3[] restingPositions;
+        Vector2 previousBody;
+        bool hasPreviousBody;
 
 #if UNITY_EDITOR
         public void Configure(float seconds, Transform start, Transform returnPoint, Transform turn, Pane[] windows)
@@ -124,6 +130,7 @@ namespace JJJJ.ChapterA.StageA03
             transitionRemaining = Phase == CleaningPhase.Transition ? slideSeconds : 0;
             contacts = new int[ActivePane.stains.Length];
             touching = new bool[contacts.Length];
+            hasPreviousBody = false;
             restored = new bool[ActivePane.refills.Length];
             CleanedCount = 0;
             RefreshView();
@@ -131,7 +138,7 @@ namespace JJJJ.ChapterA.StageA03
         }
 
         // Positions are world-space. The mover reports the actual left boundary contact.
-        public void HostStep(float deltaTime, Vector2 feet, Vector2 wiper, bool leftWallContact, bool atGroundFloor)
+        public void HostStep(float deltaTime, Vector2 feet, Bounds characterBody, bool leftWallContact, bool atGroundFloor)
         {
             if (Phase != CleaningPhase.Playing && Phase != CleaningPhase.Transition) return;
 
@@ -157,13 +164,18 @@ namespace JJJJ.ChapterA.StageA03
             }
 
             Pane pane = ActivePane;
+            Vector2 center = characterBody.center;
+            Vector2 halfSize = characterBody.extents;
+            Vector2 from = hasPreviousBody ? previousBody : center;
+            previousBody = center;
+            hasPreviousBody = true;
             for (int i = 0; i < pane.stains.Length; i++)
             {
                 Target target = pane.stains[i];
                 if (contacts[i] >= target.requiredContacts) continue;
 
-                bool inside = target.Contains(wiper);
-                if (inside && !touching[i])
+                bool inside = target.Intersects(center, center, halfSize);
+                if (!touching[i] && (inside || target.Intersects(from, center, halfSize)))
                 {
                     contacts[i]++;
                     if (contacts[i] == target.requiredContacts) CleanedCount++;

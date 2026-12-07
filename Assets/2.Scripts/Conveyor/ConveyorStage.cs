@@ -67,6 +67,8 @@ namespace JJJJ.ChapterA.StageA04
         private readonly int[][] colors;
         private ParcelResult[] results;
         private int hold, handled;
+        private bool stompChain;
+        private readonly int totalTicks;
 
         public int Wave { get; private set; }
         public int Frame { get; private set; }
@@ -90,19 +92,12 @@ namespace JJJJ.ChapterA.StageA04
         private ConveyorWave Layout => ConveyorLayout.Waves[Wave];
         public int Players => rights.Length;
         public int ParcelCount => results.Length;
-        public bool CanJump => !Failed && !Cleared && handled < ParcelCount && (Y <= 0 || VerticalSpeed > 0);
+        public bool CanJump => !Failed && !Cleared &&
+            (stompChain || (handled < ParcelCount && (Y <= 0 || VerticalSpeed > 0)));
         public double Speed => Layout.Speed;
         public bool BadgeVisible => Wave < WaveCount - 1 && handled == ParcelCount && !BadgeTaken;
         public double BadgeX => Math.Max(Center + 12, Center + 210 - (Frame - (Layout.Length - 150)) * 2.1);
-        public int RemainingTicks
-        {
-            get
-            {
-                int total = Math.Max(0, Layout.Length - Frame);
-                for (int i = Wave + 1; i < WaveCount; i++) total += ConveyorLayout.Waves[i].Length;
-                return total;
-            }
-        }
+        public int RemainingTicks => Math.Max(0, totalTicks - ElapsedTicks);
 
         private static int CountSortableParcels()
         {
@@ -121,6 +116,8 @@ namespace JJJJ.ChapterA.StageA04
             if (players < 2 || players > 4) throw new ArgumentOutOfRangeException(nameof(players));
             if (startWave < 0 || startWave >= WaveCount) throw new ArgumentOutOfRangeException(nameof(startWave));
             Wave = startWave;
+            for (int wave = startWave; wave < WaveCount; wave++)
+                totalTicks += ConveyorLayout.Waves[wave].Length;
             capacity = new int[players];
             for (int i = 0; i < players; i++) capacity[i] = 4 / players + (i < 4 % players ? 1 : 0);
             rights = (int[])capacity.Clone();
@@ -146,7 +143,7 @@ namespace JJJJ.ChapterA.StageA04
         {
             if (Failed || Cleared) return false;
             bool gap = handled == ParcelCount;
-            bool jumped = !gap && TryJump(slot, heldTicks);
+            bool jumped = TryJump(slot, heldTicks);
             double nextY = Math.Max(0, Y + VerticalSpeed * TickSeconds);
             double nextV = nextY == 0 ? 0 : VerticalSpeed -
                 (hold > 0 && VerticalSpeed > 0 ? HeldGravity : Gravity) * TickSeconds;
@@ -187,6 +184,7 @@ namespace JJJJ.ChapterA.StageA04
                             continue;
                         }
                         results[i] = ParcelResult.Stomped;
+                        stompChain = true;
                         Score++;
                         int color = GetColor(i);
                         bool refill = color >= 0 && rights[color] < capacity[color];
@@ -206,6 +204,7 @@ namespace JJJJ.ChapterA.StageA04
             }
 
             Y = nextY;
+            if (Y == 0) stompChain = false;
             VerticalSpeed = nextV;
             Frame++;
             ElapsedTicks++;
@@ -221,23 +220,24 @@ namespace JJJJ.ChapterA.StageA04
                 TeamRefilled?.Invoke(Wave);
             }
 
-            if (Frame >= Layout.Length)
+            if (ElapsedTicks >= totalTicks)
             {
-                if (Wave == WaveCount - 1) Cleared = true;
-                else if (BadgeTaken && X == Center)
-                {
-                    Wave++;
-                    Frame = handled = 0;
-                    BadgeTaken = false;
-                    results = new ParcelResult[Layout.Boxes.Length];
-                }
+                Cleared = Wave == WaveCount - 1;
+                Failed = !Cleared;
+            }
+            else if (Frame >= Layout.Length && Wave < WaveCount - 1 && BadgeTaken && X == Center)
+            {
+                Wave++;
+                Frame = handled = 0;
+                BadgeTaken = false;
+                results = new ParcelResult[Layout.Boxes.Length];
             }
             return jumped;
         }
 
         private bool TryJump(int slot, int heldTicks)
         {
-            if (slot < 0 || slot >= Players || rights[slot] == 0 || (Y > 0 && VerticalSpeed <= 0)) return false;
+            if (slot < 0 || slot >= Players || rights[slot] == 0 || !CanJump) return false;
             rights[slot]--;
             VerticalSpeed = JumpVelocity;
             hold = Math.Max(1, Math.Min(MaxHold, heldTicks));
