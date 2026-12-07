@@ -24,17 +24,36 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnCollisionEnter2D(Collision2D collision)
         {
-            if (spent || !boss) return;
             SharedCharacterNetworkController touched = collision.collider.GetComponentInParent<SharedCharacterNetworkController>();
             Rigidbody2D playerBody = collision.collider.attachedRigidbody;
             bool soloTouched = playerBody && playerBody.GetComponent<CChapterSoloTestPlayer>();
-            bool playing = touched ? touched.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
-            if ((!touched && !soloTouched) || !playing || !playerBody || playerBody.linearVelocity.y > 0.15f) return;
+            if (!CanHit(playerBody, touched, soloTouched)) return;
             bool landed = false;
             foreach (ContactPoint2D contact in collision.contacts)
                 if (Mathf.Abs(contact.normal.y) > Mathf.Abs(contact.normal.x)) { landed = true; break; }
-            if (!landed || Vector2.Distance(transform.position, boss.transform.position) > maximumShotDistance) return;
+            if (landed) Spend();
+        }
 
+        private void OnTriggerEnter2D(Collider2D other)
+        {
+            SharedCharacterNetworkController touched = other.GetComponentInParent<SharedCharacterNetworkController>();
+            Rigidbody2D playerBody = other.attachedRigidbody;
+            bool soloTouched = playerBody && playerBody.GetComponent<CChapterSoloTestPlayer>();
+            if (CanHit(playerBody, touched, soloTouched) && playerBody.position.y > transform.position.y + 0.2f)
+                Spend();
+        }
+
+        private bool CanHit(Rigidbody2D playerBody, SharedCharacterNetworkController touched, bool soloTouched)
+        {
+            bool playing = touched ? touched.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            return !spent && boss && (touched || soloTouched) && playing && playerBody
+                && playerBody.linearVelocity.y <= 0.15f
+                && Vector2.Distance(transform.position, boss.transform.position) <= maximumShotDistance;
+        }
+
+        private void Spend()
+        {
+            if (spent || !boss) return;
             spent = true;
             boss.ReceiveCannonHit();
             if (visual) visual.color = new Color(0.35f, 0.9f, 1f, 1f);

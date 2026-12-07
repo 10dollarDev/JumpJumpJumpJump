@@ -548,7 +548,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &74141479
 Transform:
   m_ObjectHideFlags: 0
@@ -576,6 +576,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66cef17cb4184ed597a418666155ef4b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.C1JumpRefillPickup
+  respawnSeconds: 3
 --- !u!61 &74141481
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -2523,6 +2524,75 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
   m_PrefabInstance: {fileID: 1604561950}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &645861655
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1343801371
+      objectReference: {fileID: 0}
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 2810340082
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 4.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 18.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6554880582492065458, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_Name
+      value: C3 Team Jump Recovery 2
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
 --- !u!1 &659265771
 GameObject:
   m_ObjectHideFlags: 0
@@ -4475,6 +4545,75 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!1001 &1091544113
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 2030878857
+      objectReference: {fileID: 0}
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 2810340082
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 25.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 25.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6554880582492065458, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_Name
+      value: C3 Team Jump Recovery 3
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
 --- !u!1 &1095502704
 GameObject:
   m_ObjectHideFlags: 0
@@ -4584,7 +4723,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1095942946
 Transform:
   m_ObjectHideFlags: 0
@@ -4612,6 +4751,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66cef17cb4184ed597a418666155ef4b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.C1JumpRefillPickup
+  respawnSeconds: 3
 --- !u!61 &1095942948
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -6438,7 +6578,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1668655403
 Transform:
   m_ObjectHideFlags: 0
@@ -6466,6 +6606,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66cef17cb4184ed597a418666155ef4b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.C1JumpRefillPickup
+  respawnSeconds: 3
 --- !u!61 &1668655405
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -7530,6 +7671,75 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!1001 &1854232562
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 1729325510
+      objectReference: {fileID: 0}
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 2810340082
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 12.09
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 29.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6554880582492065458, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_Name
+      value: C3 Team Jump Recovery 4
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
 --- !u!1 &1901118406
 GameObject:
   m_ObjectHideFlags: 0
@@ -7639,7 +7849,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1921836431
 Transform:
   m_ObjectHideFlags: 0
@@ -7667,6 +7877,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66cef17cb4184ed597a418666155ef4b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.C1JumpRefillPickup
+  respawnSeconds: 3
 --- !u!61 &1921836433
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -7783,6 +7994,75 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!1001 &1982788489
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3310006963
+      objectReference: {fileID: 0}
+    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 2810340082
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 25.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 11.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6554880582492065458, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
+      propertyPath: m_Name
+      value: C3 Team Jump Recovery 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
 --- !u!1 &1993218528
 GameObject:
   m_ObjectHideFlags: 0
@@ -9082,3 +9362,7 @@ SceneRoots:
   - {fileID: 303063042}
   - {fileID: 885000000000001001}
   - {fileID: 905718801}
+  - {fileID: 1982788489}
+  - {fileID: 645861655}
+  - {fileID: 1091544113}
+  - {fileID: 1854232562}

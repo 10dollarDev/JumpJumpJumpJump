@@ -126,7 +126,7 @@ namespace JumpJumpJumpJump.ChapterC
 
                 if (!rock.gameObject.activeSelf)
                 {
-                    if (x < landingPoint.x - 6f) continue;
+                    if (x < landingPoint.x - 12f) continue;
                     rock.gameObject.SetActive(true);
                     rock.position = new Vector3(landingPoint.x, landingPoint.y + 6.5f, landingPoint.z);
                     rockFalling[i] = true;
@@ -145,8 +145,8 @@ namespace JumpJumpJumpJump.ChapterC
                 }
                 else if (rockRolling[i])
                 {
-                    rock.position += Vector3.right * (2f * Time.deltaTime);
-                    if (rock.position.x >= rockEndXs[i])
+                    rock.position += Vector3.left * (2f * Time.deltaTime);
+                    if (rock.position.x <= rockEndXs[i])
                     {
                         rockPassed[i] = true;
                         rockRolling[i] = false;
@@ -186,7 +186,7 @@ namespace JumpJumpJumpJump.ChapterC
                     case "Rolling Boulder Hazard":
                         movingRocks.Add(item);
                         rockStarts.Add(item.position);
-                        rockEndXs.Add(item.position.x < 90f ? 60f : 102f);
+                        rockEndXs.Add(item.position.x - 12f);
                         rockPassed.Add(false);
                         rockFalling.Add(false);
                         rockRolling.Add(false);
@@ -225,7 +225,7 @@ namespace JumpJumpJumpJump.ChapterC
             BuildSpike(root, 27.65f, .9f);
             BuildSpike(root, 28.8f, .9f);
 
-            // 2) Rocks fall from their chutes, roll forward, and drop into the cliff.
+            // 2) Rocks fall ahead of the runner, then roll back toward them.
             BuildRefill(root, 32f);
             BuildBoulder(root, 40f);
             BuildBoulder(root, 46f);
@@ -244,8 +244,8 @@ namespace JumpJumpJumpJump.ChapterC
             BuildSpike(root, 89.2f, .9f);
             BuildSpike(root, 90.4f, .9f);
             BuildMovingWall(root, 94f);
-            BuildBoulder(root, 97f, 102f);
-            BuildBoulder(root, 100f, 102f);
+            BuildBoulder(root, 97f);
+            BuildBoulder(root, 100f);
             BuildCeiling(root, 98.5f, 2.8f, .15f);
             BuildMovingPlatform(root, 106f);
             BuildRefill(root, 107f);
@@ -305,7 +305,7 @@ namespace JumpJumpJumpJump.ChapterC
             refillPickups.Add(item.GetComponent<C1JumpRefillPickup>());
         }
 
-        private void BuildBoulder(Transform root, float x, float fallOffX = 60f)
+        private void BuildBoulder(Transform root, float x)
         {
             GameObject go = new("Rolling Boulder Hazard");
             go.transform.SetParent(root, true);
@@ -325,7 +325,7 @@ namespace JumpJumpJumpJump.ChapterC
             MakeBox(root, "Boulder Rune", x, FloorY + .48f, .18f, .18f, Trim, 7, false);
             movingRocks.Add(go.transform);
             rockStarts.Add(go.transform.position);
-            rockEndXs.Add(fallOffX);
+            rockEndXs.Add(x - 12f);
             rockPassed.Add(false);
             rockFalling.Add(false);
             rockRolling.Add(false);

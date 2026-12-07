@@ -179,7 +179,8 @@ PrefabInstance:
       propertyPath: m_Name
       value: Goal_Clear
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 7205554070135685030, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
@@ -569,7 +570,8 @@ PrefabInstance:
       propertyPath: m_Name
       value: Fall_Failure
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 118212267012114610, guid: 0abc8d95fc3fd4a479604a884256ebb3, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
@@ -761,7 +763,8 @@ PrefabInstance:
       propertyPath: permissionManager
       value: 
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 8696208427031988926, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
@@ -1645,7 +1648,7 @@ GameObject:
   - component: {fileID: 533371196}
   - component: {fileID: 533371195}
   m_Layer: 0
-  m_Name: C2 Jump Refill 3
+  m_Name: C2 Test Jump Recovery 3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1675,9 +1678,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 533371193}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 66cef17cb4184ed597a418666155ef4b, type: 3}
+  m_Script: {fileID: 11500000, guid: 5a7f2f2f97134bc39848d8f18f582d1a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.C1JumpRefillPickup
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.CChapterTestJumpRecoveryPickup
 --- !u!61 &533371196
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -2328,6 +2331,21 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
   m_PrefabInstance: {fileID: 1604561950}
   m_PrefabAsset: {fileID: 0}
+--- !u!115 &662130882
+MonoScript:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  serializedVersion: 7
+  m_DefaultReferences: {}
+  m_Icon: {fileID: 0}
+  m_Type: 0
+  m_ExecutionOrder: 0
+  m_ClassName: CChapterTestJumpRecoveryPickup
+  m_Namespace: JumpJumpJumpJump.ChapterC
+  m_AssemblyName: Assembly-CSharp
 --- !u!1 &717496294
 GameObject:
   m_ObjectHideFlags: 0
@@ -2796,7 +2814,7 @@ GameObject:
   - component: {fileID: 840614194}
   - component: {fileID: 840614193}
   m_Layer: 0
-  m_Name: C2 Jump Refill 4
+  m_Name: C2 Test Jump Recovery 4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2826,9 +2844,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 840614191}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 66cef17cb4184ed597a418666155ef4b, type: 3}
+  m_Script: {fileID: 11500000, guid: 5a7f2f2f97134bc39848d8f18f582d1a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.C1JumpRefillPickup
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.CChapterTestJumpRecoveryPickup
 --- !u!61 &840614194
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -3177,7 +3195,7 @@ GameObject:
   - component: {fileID: 870204809}
   - component: {fileID: 870204808}
   m_Layer: 0
-  m_Name: C2 Jump Refill 1
+  m_Name: C2 Test Jump Recovery 1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3207,9 +3225,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 870204806}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 66cef17cb4184ed597a418666155ef4b, type: 3}
+  m_Script: {fileID: 11500000, guid: 5a7f2f2f97134bc39848d8f18f582d1a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.C1JumpRefillPickup
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.CChapterTestJumpRecoveryPickup
 --- !u!61 &870204809
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -3824,6 +3842,7 @@ PrefabInstance:
     - {fileID: 9024473603077431813, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
     - {fileID: 5166104057295405563, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
     - {fileID: 8626203731669435113, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+    - {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
@@ -3997,7 +4016,7 @@ GameObject:
   - component: {fileID: 1145458795}
   - component: {fileID: 1145458794}
   m_Layer: 0
-  m_Name: C2 Jump Refill 2
+  m_Name: C2 Test Jump Recovery 2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4027,9 +4046,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 1145458792}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 66cef17cb4184ed597a418666155ef4b, type: 3}
+  m_Script: {fileID: 11500000, guid: 5a7f2f2f97134bc39848d8f18f582d1a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.C1JumpRefillPickup
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.CChapterTestJumpRecoveryPickup
 --- !u!61 &1145458795
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -5485,7 +5504,8 @@ PrefabInstance:
       propertyPath: m_Name
       value: Team_Recharge
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
@@ -7119,6 +7139,21 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!115 &1982788489
+MonoScript:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  serializedVersion: 7
+  m_DefaultReferences: {}
+  m_Icon: {fileID: 0}
+  m_Type: 0
+  m_ExecutionOrder: 0
+  m_ClassName: CChapterTestJumpRecoveryPickup
+  m_Namespace: JumpJumpJumpJump.ChapterC
+  m_AssemblyName: Assembly-CSharp
 --- !u!1 &2028329971
 GameObject:
   m_ObjectHideFlags: 0
@@ -7623,7 +7658,8 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 1943832748805366585, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []

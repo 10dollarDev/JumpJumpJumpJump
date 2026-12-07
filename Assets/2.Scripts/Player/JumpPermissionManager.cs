@@ -195,6 +195,8 @@ public class JumpPermissionManager : NetworkBehaviour
             recovered.Set(recipient, Mathf.Min(current.Get(recipient) + 1, capacity));
         }
 
+        if (recovered.Equals(current)) return false;
+
         if (!recovered.Equals(current))
         {
             // 획득 전에 보낸 누르기가 새 점프권을 소비하지 않게 입력 구간을 먼저 바꿉니다.

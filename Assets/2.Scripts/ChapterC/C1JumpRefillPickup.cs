@@ -7,9 +7,12 @@ namespace JumpJumpJumpJump.ChapterC
     [RequireComponent(typeof(Collider2D))]
     public sealed class C1JumpRefillPickup : MonoBehaviour
     {
+        [SerializeField, Min(.1f)] private float respawnSeconds = 3f;
+
         private Collider2D trigger;
         private Renderer[] visuals;
         private bool collected;
+        private float respawnAt;
 
         private void Awake()
         {
@@ -20,6 +23,11 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnTriggerEnter2D(Collider2D other) => TryCollect(other);
         private void OnTriggerStay2D(Collider2D other) => TryCollect(other);
+
+        private void Update()
+        {
+            if (collected && Time.time >= respawnAt) SetCollected(false);
+        }
 
         private void TryCollect(Collider2D other)
         {
@@ -46,6 +54,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void SetCollected(bool value)
         {
             collected = value;
+            if (value) respawnAt = Time.time + Mathf.Max(.1f, respawnSeconds);
             trigger.enabled = !value;
             foreach (Renderer visual in visuals) visual.enabled = !value;
         }
