@@ -23,14 +23,6 @@ namespace JumpJumpJumpJump.Networking
             Rigidbody2D body = other.attachedRigidbody;
             if (!body) return;
 
-            var soloPlayer = body.GetComponent<JumpJumpJumpJump.ChapterC.CChapterSoloTestPlayer>();
-            if (soloPlayer)
-            {
-                if (outcome == Outcome.Failure) soloPlayer.Fail();
-                else soloPlayer.Clear();
-                return;
-            }
-
             if (!body.TryGetComponent(out SharedCharacterNetworkController character)) return;
 
             if (outcome == Outcome.Failure)

@@ -11,23 +11,19 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField, Min(0f)] private float maximumShotDistance = 16f;
         private bool spent;
         private SharedCharacterNetworkController observedCharacter;
-        private CChapterSoloTestPlayer soloPlayer;
 
         private void Awake()
         {
             if (!boss) boss = FindFirstObjectByType<BossChaseController>();
             if (!visual) visual = GetComponent<SpriteRenderer>();
             BindCharacter();
-            soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
-            if (soloPlayer) soloPlayer.Retrying += ResetForSoloRetry;
         }
 
         private void OnCollisionEnter2D(Collision2D collision)
         {
             SharedCharacterNetworkController touched = collision.collider.GetComponentInParent<SharedCharacterNetworkController>();
             Rigidbody2D playerBody = collision.collider.attachedRigidbody;
-            bool soloTouched = playerBody && playerBody.GetComponent<CChapterSoloTestPlayer>();
-            if (!CanHit(playerBody, touched, soloTouched)) return;
+            if (!CanHit(playerBody, touched)) return;
             bool landed = false;
             foreach (ContactPoint2D contact in collision.contacts)
                 if (Mathf.Abs(contact.normal.y) > Mathf.Abs(contact.normal.x)) { landed = true; break; }
@@ -38,15 +34,14 @@ namespace JumpJumpJumpJump.ChapterC
         {
             SharedCharacterNetworkController touched = other.GetComponentInParent<SharedCharacterNetworkController>();
             Rigidbody2D playerBody = other.attachedRigidbody;
-            bool soloTouched = playerBody && playerBody.GetComponent<CChapterSoloTestPlayer>();
-            if (CanHit(playerBody, touched, soloTouched) && playerBody.position.y > transform.position.y + 0.2f)
+            if (CanHit(playerBody, touched) && playerBody.position.y > transform.position.y + 0.2f)
                 Spend();
         }
 
-        private bool CanHit(Rigidbody2D playerBody, SharedCharacterNetworkController touched, bool soloTouched)
+        private bool CanHit(Rigidbody2D playerBody, SharedCharacterNetworkController touched)
         {
-            bool playing = touched ? touched.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
-            return !spent && boss && (touched || soloTouched) && playing && playerBody
+            bool playing = touched && touched.Phase == SharedGamePhase.Playing;
+            return !spent && boss && touched && playing && playerBody
                 && playerBody.linearVelocity.y <= 0.15f
                 && Vector2.Distance(transform.position, boss.transform.position) <= maximumShotDistance;
         }
@@ -75,13 +70,6 @@ namespace JumpJumpJumpJump.ChapterC
         private void OnDestroy()
         {
             if (observedCharacter) observedCharacter.StageStateChanged -= ResetOnRetry;
-            if (soloPlayer) soloPlayer.Retrying -= ResetForSoloRetry;
-        }
-
-        private void ResetForSoloRetry()
-        {
-            spent = false;
-            if (visual) visual.color = Color.white;
         }
     }
 }

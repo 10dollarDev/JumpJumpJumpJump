@@ -30,10 +30,7 @@ namespace JumpJumpJumpJump.ChapterC
             SharedCharacterNetworkController target = body
                 ? body.GetComponent<SharedCharacterNetworkController>()
                 : other.GetComponentInParent<SharedCharacterNetworkController>();
-            CChapterSoloTestPlayer solo = body
-                ? body.GetComponent<CChapterSoloTestPlayer>()
-                : other.GetComponentInParent<CChapterSoloTestPlayer>();
-            if (!(target && target.Phase == SharedGamePhase.Playing) && !(solo && solo.IsPlaying)) return;
+            if (!(target && target.Phase == SharedGamePhase.Playing)) return;
 
             DungeonNpcGuide guide = DungeonNpcGuide.Active;
             if (!guide || !guide.ShowDialogue(speaker, message, duration)) return;

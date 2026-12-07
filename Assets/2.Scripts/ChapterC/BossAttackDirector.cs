@@ -21,7 +21,6 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField, Min(0.1f)] private float weakPointBeat = 2.5f;
 
         private SharedCharacterNetworkController character;
-        private CChapterSoloTestPlayer soloPlayer;
         private Coroutine cycle;
         private int currentPhase = -1;
         private bool phaseWeakPointShown;
@@ -31,15 +30,13 @@ namespace JumpJumpJumpJump.ChapterC
         private void Awake()
         {
             character = FindFirstObjectByType<SharedCharacterNetworkController>();
-            soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
             ResetPatternObjects();
         }
 
         private void Update()
         {
             if (!character) character = FindFirstObjectByType<SharedCharacterNetworkController>();
-            if (!soloPlayer) soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
-            bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            bool playing = character && character.Phase == SharedGamePhase.Playing;
             if (playing) UpdatePhase();
             if (playing && cycle == null) cycle = StartCoroutine(PlayAttackCycle());
             else if (!playing && cycle != null)
@@ -151,7 +148,7 @@ namespace JumpJumpJumpJump.ChapterC
             }
         }
 
-        private bool IsPlaying() => character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+        private bool IsPlaying() => character && character.Phase == SharedGamePhase.Playing;
         private int GetPhase() => phaseProgress ? Mathf.Clamp(Mathf.FloorToInt(phaseProgress.position.x / (stageLength / 4f)), 0, 3) : 0;
         private void PositionAttackObjects()
         {

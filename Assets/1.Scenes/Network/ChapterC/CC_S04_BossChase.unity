@@ -7909,7 +7909,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 65387343008272742bf4aba765e0acc9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.CChapterSoloCamera
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterC.ChapterCStageCamera
   target: {fileID: 1464428642}
   secondaryTarget: {fileID: 886000000000050001}
   offset: {x: 0, y: 0.8}

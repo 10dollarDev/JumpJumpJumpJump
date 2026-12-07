@@ -101,11 +101,11 @@ public class PlayerMove : NetworkBehaviour
     }
 
     // 스테이지를 처음부터 다시 시작할 때 이동 방향과 저장된 속도를 초기화합니다.
-    public void ResetMovement()
+    public void ResetMovement(bool? movingRight = null)
     {
         if (!soloTestMode && (!IsSpawned || !IsServer)) return;
         EnsureBody();
-        moveDirection = startMovingRight ? 1f : -1f;
+        moveDirection = (movingRight ?? startMovingRight) ? 1f : -1f;
         pausedVelocity = Vector2.zero;
         pausedAngularVelocity = 0f;
         body.linearVelocity = Vector2.zero;

@@ -16,7 +16,6 @@ namespace JumpJumpJumpJump.ChapterC
         private Rigidbody2D body;
         private Vector2 startPosition;
         private SharedCharacterNetworkController observedCharacter;
-        private CChapterSoloTestPlayer soloPlayer;
         private int direction = 1;
         private int remainingHits;
         private bool defeated;
@@ -33,15 +32,13 @@ namespace JumpJumpJumpJump.ChapterC
             startPosition = body.position;
             remainingHits = cannonHitsToDefeat;
             BindCharacter();
-            soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
-            if (soloPlayer) soloPlayer.Retrying += ResetForRetry;
             if (!visual) visual = GetComponentInChildren<SpriteRenderer>();
         }
 
         private void FixedUpdate()
         {
             BindCharacter();
-            bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            bool playing = character && character.Phase == SharedGamePhase.Playing;
             if (defeated || !playing) return;
 
             if ((direction > 0 && body.position.x >= rightLimitX)
@@ -52,7 +49,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         public void ReceiveCannonHit()
         {
-            bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            bool playing = character && character.Phase == SharedGamePhase.Playing;
             if (defeated || !playing) return;
             remainingHits--;
             if (visual) visual.color = remainingHits % 2 == 0
@@ -64,7 +61,6 @@ namespace JumpJumpJumpJump.ChapterC
             body.linearVelocity = Vector2.zero;
             if (TryGetComponent(out Collider2D hitbox)) hitbox.enabled = false;
             if (character) character.TryClearStage();
-            else if (soloPlayer) soloPlayer.Clear();
         }
 
         private void BindCharacter()
@@ -94,7 +90,6 @@ namespace JumpJumpJumpJump.ChapterC
         private void OnDestroy()
         {
             if (observedCharacter) observedCharacter.StageStateChanged -= OnStageStateChanged;
-            if (soloPlayer) soloPlayer.Retrying -= ResetForRetry;
         }
     }
 }

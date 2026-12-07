@@ -3,7 +3,7 @@ using JumpJumpJumpJump.Networking;
 
 namespace JumpJumpJumpJump.ChapterC
 {
-    /// <summary>Refills the four-use jump pool in the C-1 sketch, both online and in local tests.</summary>
+    /// <summary>Refills the shared jump pool in the C-1 stage.</summary>
     [RequireComponent(typeof(Collider2D))]
     public sealed class C1JumpRefillPickup : MonoBehaviour
     {
@@ -34,13 +34,6 @@ namespace JumpJumpJumpJump.ChapterC
             if (collected) return;
             Rigidbody2D body = other.attachedRigidbody;
             if (!body) return;
-
-            PlayerTestJump localJump = body.GetComponent<PlayerTestJump>();
-            if (localJump)
-            {
-                if (localJump.RestoreJumpPermissions()) SetCollected(true);
-                return;
-            }
 
             JumpPermissionManager manager = body.GetComponent<JumpPermissionManager>();
             if (!manager || !manager.IsSpawned || !manager.IsServer) return;

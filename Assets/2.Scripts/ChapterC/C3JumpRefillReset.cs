@@ -3,19 +3,16 @@ using JumpJumpJumpJump.Networking;
 
 namespace JumpJumpJumpJump.ChapterC
 {
-    /// <summary>Restores C-3 jump crystals whenever either game mode retries the stage.</summary>
+    /// <summary>Restores C-3 jump crystals when the networked stage retries.</summary>
     public sealed class C3JumpRefillReset : MonoBehaviour
     {
         private SharedCharacterNetworkController character;
-        private CChapterSoloTestPlayer soloPlayer;
         private C1JumpRefillPickup[] pickups;
 
         private void Awake()
         {
             pickups = FindObjectsByType<C1JumpRefillPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             BindCharacter();
-            soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
-            if (soloPlayer) soloPlayer.Retrying += ResetPickups;
         }
 
         private void Update() => BindCharacter();
@@ -43,7 +40,6 @@ namespace JumpJumpJumpJump.ChapterC
         private void OnDestroy()
         {
             if (character) character.StageStateChanged -= OnStageStateChanged;
-            if (soloPlayer) soloPlayer.Retrying -= ResetPickups;
         }
     }
 }

@@ -17,7 +17,6 @@ namespace JumpJumpJumpJump.ChapterC
 
         private Rigidbody2D body;
         private SharedCharacterNetworkController observedCharacter;
-        private CChapterSoloTestPlayer soloPlayer;
         private BoxCollider2D bodyCollider;
         private Vector2 startPosition;
         private int direction = 1;
@@ -33,15 +32,13 @@ namespace JumpJumpJumpJump.ChapterC
             direction = startMovingRight ? 1 : -1;
             if (!visual) visual = GetComponentInChildren<SpriteRenderer>();
             BindCharacter();
-            soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
-            if (soloPlayer) soloPlayer.Retrying += ResetSolo;
             UpdateFacing();
         }
 
         private void FixedUpdate()
         {
             BindCharacter();
-            bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            bool playing = character && character.Phase == SharedGamePhase.Playing;
             if (!playing || !routeEnabled || stunned)
             {
                 body.linearVelocity = Vector2.zero;
@@ -67,11 +64,6 @@ namespace JumpJumpJumpJump.ChapterC
                 touchedCharacter.TryFailStage();
                 return;
             }
-
-            CChapterSoloTestPlayer solo = otherBody
-                ? otherBody.GetComponent<CChapterSoloTestPlayer>()
-                : collision.collider.GetComponentInParent<CChapterSoloTestPlayer>();
-            if (solo) { solo.Fail(); return; }
 
             foreach (ContactPoint2D contact in collision.contacts)
             {
@@ -206,15 +198,6 @@ namespace JumpJumpJumpJump.ChapterC
         private void OnDestroy()
         {
             if (observedCharacter) observedCharacter.StageStateChanged -= OnStageStateChanged;
-            if (soloPlayer) soloPlayer.Retrying -= ResetSolo;
-        }
-
-        private void ResetSolo()
-        {
-            body.position = startPosition;
-            body.linearVelocity = Vector2.zero;
-            direction = startMovingRight ? 1 : -1;
-            UpdateFacing();
         }
     }
 }

@@ -47,18 +47,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterC/CC_S04_BossChase.unity
     guid: 53b90aebe22d4f4aa51795ed0822007f
-  - enabled: 1
-    path: Assets/1.Scenes/Tests/ChapterC/CTest_1.unity
-    guid: 7fc7b431d5253814bb04fca0a418822a
-  - enabled: 1
-    path: Assets/1.Scenes/Tests/ChapterC/CTest_2.unity
-    guid: 54eba9872adbe594aa4f0c7a1b4d45c3
-  - enabled: 1
-    path: Assets/1.Scenes/Tests/ChapterC/CTest_3.unity
-    guid: 9e3ae61bc8b437e4c89d4e073a79200a
-  - enabled: 1
-    path: Assets/1.Scenes/Tests/ChapterC/CTest_4.unity
-    guid: 2fc9a18fcfdc80548bd917306f8e4ce4
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

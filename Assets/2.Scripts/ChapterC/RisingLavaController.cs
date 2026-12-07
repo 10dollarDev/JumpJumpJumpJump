@@ -12,7 +12,6 @@ namespace JumpJumpJumpJump.ChapterC
 
         private Rigidbody2D body;
         private SharedCharacterNetworkController observedCharacter;
-        private CChapterSoloTestPlayer soloPlayer;
         private Vector2 startPosition;
 
         private void Awake()
@@ -23,14 +22,12 @@ namespace JumpJumpJumpJump.ChapterC
             body.constraints |= RigidbodyConstraints2D.FreezeRotation;
             startPosition = body.position;
             BindCharacter();
-            soloPlayer = FindFirstObjectByType<CChapterSoloTestPlayer>();
-            if (soloPlayer) soloPlayer.Retrying += ResetForSoloRetry;
         }
 
         private void FixedUpdate()
         {
             BindCharacter();
-            bool playing = character ? character.Phase == SharedGamePhase.Playing : soloPlayer && soloPlayer.IsPlaying;
+            bool playing = character && character.Phase == SharedGamePhase.Playing;
             if (!playing) return;
             body.MovePosition(body.position + Vector2.up * (riseSpeed * Time.fixedDeltaTime));
         }
@@ -56,13 +53,6 @@ namespace JumpJumpJumpJump.ChapterC
         private void OnDestroy()
         {
             if (observedCharacter) observedCharacter.StageStateChanged -= OnStageStateChanged;
-            if (soloPlayer) soloPlayer.Retrying -= ResetForSoloRetry;
-        }
-
-        private void ResetForSoloRetry()
-        {
-            body.position = startPosition;
-            body.linearVelocity = Vector2.zero;
         }
     }
 }
