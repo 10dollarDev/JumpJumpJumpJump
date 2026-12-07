@@ -36,6 +36,26 @@ namespace JumpJumpJumpJump.Networking
         private Button startButton;
         [SerializeField] private Button unlockAllStagesButton;
         private TMP_Text unlockAllStagesLabel;
+        private TMP_FontAsset[] playerNameFonts;
+        private TMP_FontAsset systemNameFont;
+        private bool checkedSystemNameFont;
+
+        private void Awake()
+        {
+            if (playerNameTexts == null) return;
+            playerNameFonts = new TMP_FontAsset[playerNameTexts.Length];
+            for (int i = 0; i < playerNameTexts.Length; i++)
+            {
+                TMP_Text label = playerNameTexts[i];
+                if (!label) continue;
+                playerNameFonts[i] = label.font;
+                // 닉네임의 태그나 줄바꿈 표기를 텍스트 그대로 표시합니다.
+                label.richText = false;
+                label.parseCtrlCharacters = false;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.overflowMode = TextOverflowModes.Ellipsis;
+            }
+        }
 
         private void OnEnable()
         {
@@ -203,11 +223,36 @@ namespace JumpJumpJumpJump.Networking
                         continue;
                     }
                     RoomPlayer player = connection.Players[i];
-                    string name = player.IsHost ? "Host" : $"Client {i}";
-                    playerNameTexts[i].text = name + (player.IsLocal ? " (me)" : string.Empty);
+                    string name = player.DisplayName ?? (steamAddress ? $"Player {i + 1}" : player.IsHost ? "Host" : $"Client {i}");
+                    TMP_Text label = playerNameTexts[i];
+                    label.font = GetPlayerNameFont(playerNameFonts[i], name);
+                    label.text = name + (player.IsLocal ? " (me)" : string.Empty);
                 }
             }
             if (statusText) statusText.text = connection ? connection.Status : "Assign a room connection component.";
+        }
+
+        private TMP_FontAsset GetPlayerNameFont(TMP_FontAsset original, string name)
+        {
+            if (!original || original.HasCharacters(name)) return original;
+            if (!checkedSystemNameFont)
+            {
+                // 기본 폰트에 한글이 없으면 운영체제에서 사용 가능한 한글 폰트를 찾습니다.
+                checkedSystemNameFont = true;
+                string[] installed = Font.GetOSInstalledFontNames();
+                foreach (string family in new[] { "Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", "Apple SD Gothic Neo" })
+                {
+                    if (Array.IndexOf(installed, family) < 0) continue;
+                    systemNameFont = TMP_FontAsset.CreateFontAsset(family, "Regular", 52);
+                    if (systemNameFont) break;
+                }
+            }
+            return systemNameFont ? systemNameFont : original;
+        }
+
+        private void OnDestroy()
+        {
+            if (systemNameFont) Destroy(systemNameFont);
         }
     }
 }

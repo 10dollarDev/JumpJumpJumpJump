@@ -13,18 +13,20 @@ namespace JumpJumpJumpJump.Networking
         LoadingStageSelection, SelectingStage, StageSelectionFailed
     }
 
-    // 연결 식별자는 내부 처리에 쓰고 UI에는 방장·참가자·본인 여부를 표시합니다.
+    // 연결 식별자와 로비에 표시할 플레이어 정보를 함께 전달합니다.
     public readonly struct RoomPlayer
     {
         public ulong ClientId { get; }
         public bool IsHost { get; }
         public bool IsLocal { get; }
+        public string DisplayName { get; }
 
-        public RoomPlayer(ulong clientId, bool isHost, bool isLocal)
+        public RoomPlayer(ulong clientId, bool isHost, bool isLocal, string displayName = null)
         {
             ClientId = clientId;
             IsHost = isHost;
             IsLocal = isLocal;
+            DisplayName = displayName;
         }
     }
 
