@@ -43,6 +43,7 @@ namespace JumpJumpJumpJump.ChapterB
         }
 
         [SerializeField] private Piece[] pieces;
+        [SerializeField] private BoxCollider2D joinedPlatformBase, joinedPlatformExtension;
         [SerializeField] private Transform exit;
         [SerializeField] private Transform[] floorStarts;
         [SerializeField] private SpriteRenderer chick;
@@ -65,6 +66,7 @@ namespace JumpJumpJumpJump.ChapterB
         private PlayerJump jump;
         private SpriteRenderer[][] pieceRenderers;
         private Bounds[] pieceBounds;
+        private Vector2 baseSize, baseOffset, joinedSize, joinedOffset;
         private float previousX;
         private float runTime;
         private string lastFailure;
@@ -94,6 +96,24 @@ namespace JumpJumpJumpJump.ChapterB
                     Vector3.Scale(piece.Collider.size, shape.lossyScale));
                 pieceRenderers[i] = piece.Collider.transform.parent.GetComponentsInChildren<SpriteRenderer>(true);
             }
+            CachePlatformJoin();
+        }
+
+        private void CachePlatformJoin()
+        {
+            if (!joinedPlatformBase || !joinedPlatformExtension) return;
+
+            baseSize = joinedPlatformBase.size;
+            baseOffset = joinedPlatformBase.offset;
+            Vector2 halfWidth = Vector2.right * (joinedPlatformExtension.size.x * .5f);
+            Transform baseTransform = joinedPlatformBase.transform;
+            Transform extensionTransform = joinedPlatformExtension.transform;
+            float extensionLeft = baseTransform.InverseTransformPoint(extensionTransform.TransformPoint(joinedPlatformExtension.offset - halfWidth)).x;
+            float extensionRight = baseTransform.InverseTransformPoint(extensionTransform.TransformPoint(joinedPlatformExtension.offset + halfWidth)).x;
+            float left = Mathf.Min(baseOffset.x - baseSize.x * .5f, extensionLeft);
+            float right = Mathf.Max(baseOffset.x + baseSize.x * .5f, extensionRight);
+            joinedSize = new Vector2(right - left, baseSize.y);
+            joinedOffset = new Vector2((left + right) * .5f, baseOffset.y);
         }
 
         public override void OnNetworkSpawn()
@@ -177,7 +197,7 @@ namespace JumpJumpJumpJump.ChapterB
             for (int i = 0; i < pieces.Length; i++)
             {
                 Piece piece = pieces[i];
-                if (piece.Floor != next.Floor || piece.Kind != LabPieceKind.Shutter
+                if (piece.Kind != LabPieceKind.Shutter || !IsInFloorRange(piece, next.Floor)
                     || piece.Color != next.Phase || !player.Intersects(pieceBounds[i])) continue;
                 Bounds shutter = pieceBounds[i];
                 Vector2 position = body.position;
@@ -199,20 +219,11 @@ namespace JumpJumpJumpJump.ChapterB
             Bounds player = bodyCollider.bounds;
             RecordShutterPasses(state.Floor, player);
             bool grounded = jump.IsGrounded();
-            if (grounded && !TryAdvanceFloor(ref state)) return;
+            if (grounded && !TryChangeFloor(ref state)) return;
 
-            float lowest = floorStarts[state.Floor].position.y;
-            for (int i = 0; i < pieces.Length; i++)
-            {
-                if (pieces[i].Floor != state.Floor || pieces[i].Kind != LabPieceKind.Platform) continue;
-                Bounds platform = pieceBounds[i];
-                if (Mathf.Max(player.max.x, previousX + player.extents.x) > platform.min.x
-                    && Mathf.Min(player.min.x, previousX - player.extents.x) < platform.max.x)
-                    lowest = Mathf.Min(lowest, platform.max.y);
-            }
-
+            bool fellBelowStage = HasFallenBelowStage(player);
             previousX = player.center.x;
-            if (player.min.y < lowest - 1.12f)
+            if (fellBelowStage)
             {
                 Fail("Missed the landing. Retrying...");
                 return;
@@ -230,7 +241,24 @@ namespace JumpJumpJumpJump.ChapterB
             if (!state.Equals(display.Value)) display.Value = state;
         }
 
-        private bool TryAdvanceFloor(ref Display state)
+        private bool HasFallenBelowStage(Bounds player)
+        {
+            // 2·3층의 발판을 놓쳐도 1층 아래로 떨어지기 전까지는 계속 진행합니다.
+            float lowest = floorStarts[0].position.y;
+            float left = Mathf.Min(player.min.x, previousX - player.extents.x);
+            float right = Mathf.Max(player.max.x, previousX + player.extents.x);
+            for (int i = 0; i < pieces.Length; i++)
+            {
+                if (pieces[i].Floor != 0 || pieces[i].Kind != LabPieceKind.Platform) continue;
+                Bounds platform = pieceBounds[i];
+                if (right > platform.min.x && left < platform.max.x)
+                    lowest = Mathf.Min(lowest, platform.max.y);
+            }
+
+            return player.min.y < lowest - 1.12f;
+        }
+
+        private bool TryChangeFloor(ref Display state)
         {
             int count = body.GetContacts(contacts);
             for (int i = 0; i < count; i++)
@@ -238,8 +266,10 @@ namespace JumpJumpJumpJump.ChapterB
                 var contact = contacts[i];
                 Collider2D other = contact.collider == bodyCollider ? contact.otherCollider : contact.collider;
                 if (contact.normal.y <= .5f || !piecesByCollider.TryGetValue(other, out Piece piece)
-                    || piece.Kind != LabPieceKind.Platform || piece.Floor <= state.Floor) continue;
-                if (piece.Entry && HasPassedFloor(state.Floor))
+                    || piece.Kind != LabPieceKind.Platform || piece.Floor == state.Floor) continue;
+
+                // 하층 발판에 착지하면 그 층에서 이어서 진행합니다.
+                if (piece.Floor < state.Floor || (piece.Entry && HasPassedFloor(state.Floor)))
                 {
                     state.Floor = (byte)piece.Floor;
                     return true;
@@ -316,19 +346,31 @@ namespace JumpJumpJumpJump.ChapterB
             if (previous.Phase != current.Phase || previous.Floor != current.Floor) ApplyLayout();
         }
 
+        private static bool IsInFloorRange(Piece piece, int floor) =>
+            piece.Floor <= floor || (piece.Floor == floor + 1 && piece.Kind != LabPieceKind.Spike);
+
         private void ApplyLayout()
         {
             var state = display.Value;
+            bool hasPlatformJoin = joinedPlatformBase && joinedPlatformExtension;
+            bool useJoinedPlatform = false;
             for (int i = 0; i < pieces.Length; i++)
             {
                 Piece piece = pieces[i];
                 bool active = piece.Color == LabPhase.Neutral || piece.Color == state.Phase;
-                bool inRange = piece.Floor == state.Floor || piece.Kind != LabPieceKind.Spike && piece.Floor == state.Floor + 1;
-                piece.Collider.enabled = active && inRange;
+                bool inRange = IsInFloorRange(piece, state.Floor);
+                bool joinsBase = hasPlatformJoin && piece.Collider == joinedPlatformExtension;
+                piece.Collider.enabled = active && inRange && !joinsBase;
+                if (joinsBase) useJoinedPlatform = active && inRange;
                 if (piece.Color == LabPhase.Neutral) continue;
                 Color tint = active ? Color.white : piece.Color == LabPhase.Red ? redGhost : blueGhost;
                 foreach (var renderer in pieceRenderers[i]) renderer.color = tint;
             }
+
+            if (!hasPlatformJoin) return;
+            // 파란 발판이 켜진 동안 한 면으로 받쳐 내부 모서리가 벽으로 잡히지 않게 합니다.
+            joinedPlatformBase.size = useJoinedPlatform ? joinedSize : baseSize;
+            joinedPlatformBase.offset = useJoinedPlatform ? joinedOffset : baseOffset;
         }
     }
 }

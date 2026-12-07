@@ -5,9 +5,10 @@ using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterB
 {
-    public enum LabGravitySurface : byte { Fixed, GreenGate, BlueGate, Spring }
+    public enum LabGravitySurface : byte { Fixed, GreenGate, BlueGate, Spring, DropFloor }
     public enum LabGravityMode : byte { Surface, Fall, Relay, Spring }
 
+    [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(LabCharacterNetworkController), typeof(BoxCollider2D))]
     public sealed class LabGravityStage : NetworkBehaviour, IStageRules, IStagePermissionAction
     {
@@ -29,6 +30,7 @@ namespace JumpJumpJumpJump.ChapterB
         {
             public BoxCollider2D Span;
             public SpriteRenderer Beam;
+            public float Offset;
         }
 
         [Serializable] private struct Saw
@@ -47,7 +49,7 @@ namespace JumpJumpJumpJump.ChapterB
         public struct Display : INetworkSerializable, IEquatable<Display>
         {
             public float Seconds;
-            public byte Gates, LastSlotPlusOne;
+            public byte Gates, LastSlotPlusOne, HitProjectiles;
             public LabGravityMode Mode;
             public bool Up, FacesRight, Rising;
 
@@ -56,6 +58,7 @@ namespace JumpJumpJumpJump.ChapterB
                 serializer.SerializeValue(ref Seconds);
                 serializer.SerializeValue(ref Gates);
                 serializer.SerializeValue(ref LastSlotPlusOne);
+                serializer.SerializeValue(ref HitProjectiles);
                 serializer.SerializeValue(ref Mode);
                 serializer.SerializeValue(ref Up);
                 serializer.SerializeValue(ref FacesRight);
@@ -63,7 +66,8 @@ namespace JumpJumpJumpJump.ChapterB
             }
 
             public bool Equals(Display other) => Seconds == other.Seconds && Gates == other.Gates
-                && LastSlotPlusOne == other.LastSlotPlusOne && Mode == other.Mode && Up == other.Up
+                && LastSlotPlusOne == other.LastSlotPlusOne && HitProjectiles == other.HitProjectiles
+                && Mode == other.Mode && Up == other.Up
                 && FacesRight == other.FacesRight && Rising == other.Rising;
         }
 
@@ -73,6 +77,9 @@ namespace JumpJumpJumpJump.ChapterB
         private const float SpringAcceleration = 34.3808f;
         private const float RetainedFlipVelocity = .60f;
         private const float ProjectileSpeed = 22.08f;
+        private const float ProjectilePeriod = 3.6f;
+        private const float LaserPeriod = 4f, LaserOnSeconds = 2f;
+        private const byte DropBit = 4;
         private static readonly Color BeamOff = new(.64f, .36f, .1f, .42f);
 
         [SerializeField] private Surface[] surfaces;
@@ -83,6 +90,8 @@ namespace JumpJumpJumpJump.ChapterB
         [SerializeField] private Saw[] saws;
         [SerializeField] private Shooter[] shooters;
         [SerializeField] private Transform leftWall, rightWall;
+        [SerializeField] private BoxCollider2D laserCeiling, laserFloor;
+        [SerializeField, Min(0f)] private float moveSpeed = 7.936f;
         [SerializeField] private BoxCollider2D exit;
         [SerializeField] private SpriteRenderer chick;
         [SerializeField] private Sprite idle, jump, fall;
@@ -93,18 +102,26 @@ namespace JumpJumpJumpJump.ChapterB
         private readonly HashSet<Collider2D> springs = new();
         private readonly Dictionary<Collider2D, string> hazards = new();
         private readonly Dictionary<Collider2D, bool> buttonFaces = new();
+        private readonly Dictionary<Collider2D, int> projectileIndices = new();
         private LabCharacterNetworkController character;
         private LabJumpPermissionManager permissions;
         private Rigidbody2D body;
         private BoxCollider2D bodyCollider;
-        private PlayerMove movement;
         private double elapsed;
         private float runTime;
         private string retryStatus;
+        private int travelDirection = 1;
+        private bool enteredDrop, hasDropFloor, hasBlueGate;
+        private Bounds dropBounds;
+        private Vector2 previousPlayerCenter;
 
         public bool GravityUp => display.Value.Up;
         public bool GreenOpen => (display.Value.Gates & 1) != 0;
         public bool BlueOpen => (display.Value.Gates & 2) != 0;
+        public bool DropClosed => (display.Value.Gates & DropBit) != 0;
+        public bool ShowLaserTiming => laserCeiling && laserFloor
+            && transform.position.y <= laserCeiling.bounds.max.y
+            && transform.position.y >= laserFloor.bounds.min.y;
         public float Elapsed => display.Value.Seconds;
         public LabGravityMode Mode => display.Value.Mode;
         public int LastSlot => display.Value.LastSlotPlusOne - 1;
@@ -119,16 +136,20 @@ namespace JumpJumpJumpJump.ChapterB
             permissions = GetComponent<LabJumpPermissionManager>();
             body = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<BoxCollider2D>();
-            movement = GetComponent<PlayerMove>();
-
             foreach (Surface surface in surfaces)
+            {
                 if (surface.Kind == LabGravitySurface.Spring) springs.Add(surface.Collider);
+                if (surface.Kind == LabGravitySurface.BlueGate) hasBlueGate = true;
+                if (surface.Kind != LabGravitySurface.DropFloor) continue;
+                hasDropFloor = true;
+                dropBounds = surface.Art.bounds;
+            }
             foreach (Button button in buttons) buttonFaces.Add(button.Collider, button.OnCeiling);
             foreach (BoxCollider2D spike in spikes) hazards.Add(spike, "Spike contact. Retrying...");
             foreach (Laser laser in lasers) hazards.Add(laser.Span, "Laser contact. Retrying...");
             foreach (Saw saw in saws) hazards.Add(saw.Body, "Saw contact. Retrying...");
-            foreach (Shooter shooter in shooters)
-                hazards.Add(shooter.Projectile.GetComponent<CircleCollider2D>(), "Projectile contact. Retrying...");
+            for (int i = 0; i < shooters.Length; i++)
+                projectileIndices.Add(shooters[i].Projectile.GetComponent<CircleCollider2D>(), i);
         }
 
         public override void OnNetworkSpawn()
@@ -147,9 +168,12 @@ namespace JumpJumpJumpJump.ChapterB
         {
             elapsed = 0;
             retryStatus = null;
+            travelDirection = 1;
+            enteredDrop = false;
+            previousPlayerCenter = body.position;
             SetGravity(-1, false);
             display.Value = new Display { FacesRight = true };
-            UpdateThreats(0);
+            UpdateThreats(display.Value);
         }
 
         bool IStagePermissionAction.TryUsePermission(int slot)
@@ -210,14 +234,64 @@ namespace JumpJumpJumpJump.ChapterB
             // 물리 스텝에서 붙을 중력까지 포함해 기존 최대 세로 속도를 지킵니다.
             float gravityStep = Physics2D.gravity.y * body.gravityScale * Time.fixedDeltaTime;
             velocity.y = Mathf.Clamp(velocity.y + gravityStep, -limit, limit) - gravityStep;
+            velocity.x = moveSpeed * travelDirection;
             body.linearVelocity = velocity;
 
+            double previousElapsed = elapsed;
             elapsed += Time.fixedDeltaTime;
+            for (int i = 0; i < shooters.Length; i++)
+                if (ShotIndex(previousElapsed, shooters[i].Offset) != ShotIndex(elapsed, shooters[i].Offset))
+                    state.HitProjectiles = (byte)(state.HitProjectiles & ~(1 << i));
             state.Seconds = (float)elapsed;
-            state.FacesRight = movement.IsMovingRight;
+            state.FacesRight = travelDirection > 0;
             state.Rising = velocity.y * direction < 0;
+            UpdateDropFloor(ref state, bodyCollider.bounds);
             display.Value = state;
-            UpdateThreats(elapsed);
+            UpdateThreats(state);
+        }
+
+        // 발판을 아래로 통과한 뒤 캐릭터가 완전히 벗어났을 때만 닫습니다.
+        private void UpdateDropFloor(ref Display state, Bounds player)
+        {
+            Vector2 center = player.center;
+            if (hasDropFloor && (state.Gates & DropBit) == 0)
+            {
+                float beforeFeet = previousPlayerCenter.y - player.extents.y;
+                float afterFeet = player.min.y;
+                if (beforeFeet >= dropBounds.max.y && afterFeet < dropBounds.max.y)
+                {
+                    float crossing = (beforeFeet - dropBounds.max.y) / (beforeFeet - afterFeet);
+                    float x = Mathf.Lerp(previousPlayerCenter.x, center.x, crossing);
+                    enteredDrop = x - player.extents.x >= dropBounds.min.x
+                        && x + player.extents.x <= dropBounds.max.x;
+                }
+                if (enteredDrop && player.max.y <= dropBounds.min.y) state.Gates |= DropBit;
+                if (afterFeet >= dropBounds.max.y) enteredDrop = false;
+            }
+            previousPlayerCenter = center;
+        }
+
+        private void OnCollisionEnter2D(Collision2D collision) => CheckWall(collision);
+        private void OnCollisionStay2D(Collision2D collision) => CheckWall(collision);
+
+        private void CheckWall(Collision2D collision)
+        {
+            if (!IsSpawned || !IsServer || !character.GameplayEnabled) return;
+            for (int i = 0; i < collision.contactCount; i++)
+            {
+                Vector2 normal = collision.GetContact(i).normal;
+                if (Mathf.Abs(normal.x) <= Mathf.Abs(normal.y) || normal.x * travelDirection >= 0f) continue;
+                ReverseTravel();
+                return;
+            }
+        }
+
+        private void ReverseTravel()
+        {
+            travelDirection = -travelDirection;
+            Vector2 velocity = body.linearVelocity;
+            velocity.x = moveSpeed * travelDirection;
+            body.linearVelocity = velocity;
         }
 
         private void SetGravity(int direction, bool spring)
@@ -247,7 +321,14 @@ namespace JumpJumpJumpJump.ChapterB
         {
             if (!IsSpawned || !IsServer || !character.GameplayEnabled || !other.enabled) return;
 
-            if (hazards.TryGetValue(other, out string failure))
+            if (projectileIndices.TryGetValue(other, out int shooter))
+            {
+                var state = display.Value;
+                if (!TryBounceProjectile(ref state, shooter)) return;
+                other.gameObject.SetActive(false);
+                display.Value = state;
+            }
+            else if (hazards.TryGetValue(other, out string failure))
             {
                 if (!IsLethalContact(other)) return;
                 retryStatus = failure;
@@ -260,10 +341,21 @@ namespace JumpJumpJumpJump.ChapterB
                 state.Gates |= (byte)(ceiling ? 1 : 2);
                 display.Value = state;
             }
-            else if (other == exit && GreenOpen && BlueOpen)
+            else if (other == exit && GreenOpen && (!hasBlueGate || BlueOpen) && (!hasDropFloor || DropClosed))
             {
                 character.TryClearStage();
             }
+        }
+
+        // 같은 탄의 접촉이 여러 프레임 들어와도 한 번만 가로 진행 방향을 바꿉니다.
+        private bool TryBounceProjectile(ref Display state, int shooter)
+        {
+            int bit = 1 << shooter;
+            if ((state.HitProjectiles & bit) != 0) return false;
+            state.HitProjectiles |= (byte)bit;
+            ReverseTravel();
+            state.FacesRight = travelDirection > 0;
+            return true;
         }
 
         private bool IsLethalContact(Collider2D other)
@@ -292,6 +384,12 @@ namespace JumpJumpJumpJump.ChapterB
         {
             foreach (var surface in surfaces)
             {
+                if (surface.Kind == LabGravitySurface.DropFloor)
+                {
+                    surface.Collider.enabled = DropClosed;
+                    surface.Art.color = new Color(1f, 1f, 1f, DropClosed ? 1f : .38f);
+                    continue;
+                }
                 byte bit = GateBit(surface.Kind);
                 if (bit == 0) continue;
                 bool closed = (display.Value.Gates & bit) == 0;
@@ -302,11 +400,25 @@ namespace JumpJumpJumpJump.ChapterB
                 button.Art.color = (button.OnCeiling ? GreenOpen : BlueOpen) ? new Color(.44f, .54f, .63f) : Color.white;
         }
 
-        private void UpdateThreats(double time)
+        private static int ShotIndex(double time, float offset) => (int)Math.Floor((time - offset) / ProjectilePeriod);
+
+        private static float LaserPhase(float elapsedSeconds, float offset)
+            => Mathf.Repeat(elapsedSeconds + offset, LaserPeriod);
+
+        internal string GetLaserStatus(int index)
         {
-            bool laserOn = time % 4 < 2;
+            float phase = LaserPhase(Elapsed, lasers[index].Offset);
+            bool on = phase < LaserOnSeconds;
+            float remaining = (on ? LaserOnSeconds : LaserPeriod) - phase;
+            return $"L{index + 1} {(on ? "ON" : "OFF")} {remaining:0.0}s";
+        }
+
+        private void UpdateThreats(Display state)
+        {
+            double time = state.Seconds;
             foreach (var laser in lasers)
             {
+                bool laserOn = LaserPhase(state.Seconds, laser.Offset) < LaserOnSeconds;
                 if (IsServer) laser.Span.enabled = laserOn;
                 laser.Beam.sprite = laserOn ? laserActiveArt : laserIdleArt;
                 laser.Beam.color = laserOn ? Color.white : BeamOff;
@@ -317,10 +429,12 @@ namespace JumpJumpJumpJump.ChapterB
                 saw.Body.transform.position = Vector3.Lerp(saw.Start.position, saw.End.position, (float)fraction);
                 saw.Body.transform.localRotation = Quaternion.Euler(0f, 0f, (float)(time * 132));
             }
-            foreach (var gun in shooters)
+            for (int i = 0; i < shooters.Length; i++)
             {
-                float x = leftWall.position.x + (float)((time - gun.Offset) % 4) * ProjectileSpeed;
-                bool fired = time >= gun.Offset && x <= rightWall.position.x + .512f;
+                var gun = shooters[i];
+                float x = leftWall.position.x + (float)((time - gun.Offset) % ProjectilePeriod) * ProjectileSpeed;
+                bool fired = time >= gun.Offset && x <= rightWall.position.x + .512f
+                    && (state.HitProjectiles & (1 << i)) == 0;
                 gun.Projectile.gameObject.SetActive(fired);
                 if (fired) gun.Projectile.position = new Vector3(x, gun.Emitter.position.y, 0f);
             }
@@ -330,7 +444,7 @@ namespace JumpJumpJumpJump.ChapterB
         {
             if (!IsSpawned) return;
             var state = display.Value;
-            if (!IsServer) UpdateThreats(state.Seconds);
+            if (!IsServer) UpdateThreats(state);
             if (!chick) return;
             chick.flipX = !state.FacesRight;
             chick.flipY = state.Up;

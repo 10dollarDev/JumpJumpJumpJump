@@ -9,11 +9,27 @@ namespace JumpJumpJumpJump.ChapterB
     public sealed class LabRotationChamberStage : NetworkBehaviour, IStageRules, IStageRoleRules, IStagePermissionDistribution
     {
         [Serializable]
+        private struct ButtonSite
+        {
+            public Collider2D Surface;
+            public float HorizontalOffset;
+
+            public Vector3 Position
+            {
+                get
+                {
+                    Bounds bounds = Surface.bounds;
+                    return new Vector3(bounds.center.x + HorizontalOffset, bounds.max.y, bounds.center.z);
+                }
+            }
+        }
+
+        [Serializable]
         private struct ArenaButton
         {
             public SpriteRenderer Plate;
             public Color Color;
-            public Transform[] Sites;
+            public ButtonSite[] Sites;
         }
 
         [Serializable]
@@ -43,7 +59,7 @@ namespace JumpJumpJumpJump.ChapterB
         private struct View : INetworkSerializable, IEquatable<View>
         {
             public float Elapsed, ButtonsReadyAt;
-            public byte Hits, Buttons, Sites, Failure;
+            public byte Hits, Buttons, Failure;
             public bool FacingRight, Grounded, Rising;
             public Laser FloorLaser, ColumnLaser;
 
@@ -53,7 +69,6 @@ namespace JumpJumpJumpJump.ChapterB
                 serializer.SerializeValue(ref ButtonsReadyAt);
                 serializer.SerializeValue(ref Hits);
                 serializer.SerializeValue(ref Buttons);
-                serializer.SerializeValue(ref Sites);
                 serializer.SerializeValue(ref Failure);
                 serializer.SerializeValue(ref FacingRight);
                 serializer.SerializeValue(ref Grounded);
@@ -63,7 +78,7 @@ namespace JumpJumpJumpJump.ChapterB
             }
 
             public bool Equals(View other) => Elapsed == other.Elapsed && ButtonsReadyAt == other.ButtonsReadyAt
-                && Hits == other.Hits && Buttons == other.Buttons && Sites == other.Sites && Failure == other.Failure
+                && Hits == other.Hits && Buttons == other.Buttons && Failure == other.Failure
                 && FacingRight == other.FacingRight && Grounded == other.Grounded && Rising == other.Rising
                 && FloorLaser.Equals(other.FloorLaser) && ColumnLaser.Equals(other.ColumnLaser);
         }
@@ -71,12 +86,14 @@ namespace JumpJumpJumpJump.ChapterB
         private const byte AllButtons = 15;
         public const int BossHealth = 3;
         private const float WireStartAngle = .055f, WireSpeed = .31f, WireHitRadius = .48f;
-        private const float ButtonHalfWidth = .68f, ButtonRelocationClearance = 2.56f, ButtonDelay = .45f;
+        private const float WireCycleSeconds = 6f, WireActiveSeconds = 4f;
+        private const float ButtonDelay = .45f;
         private const float WarningSeconds = .95f, ActiveSeconds = 98f / 120f;
         private const float FloorStart = 1.2f, FloorCooldown = 3.4f, ColumnStart = .75f, ColumnCooldown = 2.8f;
-        private const float PlateWidth = 1.2f, PlateHeight = .6f;
+        private const float PlateWidth = 1.10f, PlateHeight = .46f;
         private static readonly Color WireBlue = new(.16f, .39f, .93f);
         private static readonly Color WireWhite = new(.91f, .98f, 1f);
+        private static readonly Color WireIdleTint = new(.64f, .78f, .9f);
         private static readonly Color LaserAmber = new(.78f, .37f, .04f), LaserRed = new(.86f, .18f, .1f);
         private static readonly Color LaserWhite = new(1f, .94f, .73f);
 
@@ -100,8 +117,9 @@ namespace JumpJumpJumpJump.ChapterB
         private Rigidbody2D body;
         private BoxCollider2D bodyCollider;
         private PlayerJump jump;
-        private System.Random switchRandom, laserRandom;
-        private byte previousButton = byte.MaxValue;
+        private SpriteRenderer hubRenderer;
+        private System.Random laserRandom;
+        private readonly ContactPoint2D[] buttonContacts = new ContactPoint2D[16];
         private int direction = 1;
         private float runTime;
 
@@ -118,6 +136,7 @@ namespace JumpJumpJumpJump.ChapterB
             body = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<BoxCollider2D>();
             jump = GetComponent<PlayerJump>();
+            hubRenderer = hub.GetComponent<SpriteRenderer>();
         }
 
         public override void OnNetworkSpawn() => operatorSlot.OnValueChanged += OnOperatorChanged;
@@ -133,19 +152,14 @@ namespace JumpJumpJumpJump.ChapterB
         void IStageRules.ResetForAttempt()
         {
             direction = 1;
-            previousButton = byte.MaxValue;
-            int seed = UnityEngine.Random.Range(0, int.MaxValue);
-            switchRandom = new System.Random(seed ^ 0x3b9ed717);
-            laserRandom = new System.Random(seed);
-            var state = new View
+            laserRandom = new System.Random(UnityEngine.Random.Range(0, int.MaxValue));
+            view.Value = new View
             {
                 FacingRight = true,
                 Grounded = true,
                 FloorLaser = new Laser { NextWarning = float.PositiveInfinity },
                 ColumnLaser = new Laser { NextWarning = float.PositiveInfinity }
             };
-            RelocateButtons(ref state, false);
-            view.Value = state;
         }
 
         bool IStageRoleRules.NeedsSelection => OperatorSlot < 0;
@@ -247,30 +261,34 @@ namespace JumpJumpJumpJump.ChapterB
 
         private void CheckButtons(ref View state, Bounds player)
         {
-            byte contact = byte.MaxValue;
-            if (state.Grounded)
+            if (!state.Grounded || state.Hits == BossHealth || state.Elapsed < state.ButtonsReadyAt) return;
+
+            // 이번 라운드 버튼을 받치는 발판의 윗면에 실제로 서 있어야 눌립니다.
+            int count = bodyCollider.GetContacts(new ContactFilter2D { useTriggers = false }, buttonContacts);
+            for (int color = 0; color < buttons.Length; color++)
             {
-                for (byte color = 0; color < buttons.Length; color++)
+                int bit = 1 << color;
+                if ((state.Buttons & bit) != 0) continue;
+                ButtonSite site = buttons[color].Sites[state.Hits];
+                Vector3 position = site.Position;
+                if (Mathf.Abs(player.center.x - position.x) > PlateWidth * .5f
+                    || Mathf.Abs(player.min.y - position.y) > .10f) continue;
+
+                for (int i = 0; i < count; i++)
                 {
-                    Vector3 site = buttons[color].Sites[GetSite(state.Sites, color)].position;
-                    if (Mathf.Abs(player.min.y - site.y) > .10f || Mathf.Abs(player.center.x - site.x) > ButtonHalfWidth) continue;
-                    contact = color;
-                    break;
+                    ContactPoint2D contact = buttonContacts[i];
+                    if (!contact.enabled || contact.normal.y <= .5f
+                        || (contact.collider != site.Surface && contact.otherCollider != site.Surface)) continue;
+                    state.Buttons |= (byte)bit;
+                    if (state.Buttons == AllButtons) HitBoss(ref state);
+                    return;
                 }
             }
-
-            if (contact != byte.MaxValue && contact != previousButton && state.Elapsed >= state.ButtonsReadyAt)
-            {
-                state.Buttons |= (byte)(1 << contact);
-                if (state.Buttons == AllButtons) HitBoss(ref state);
-            }
-            previousButton = contact;
         }
 
         private void HitBoss(ref View state)
         {
             state.Hits++;
-            state.Buttons = 0;
             permissions.TryRecover(true, default);
             if (state.Hits == BossHealth)
             {
@@ -279,42 +297,12 @@ namespace JumpJumpJumpJump.ChapterB
                 return;
             }
 
-            RelocateButtons(ref state, true);
+            state.Buttons = 0;
+            state.ButtonsReadyAt = state.Elapsed + ButtonDelay;
             // 새로 열린 공격만 시작해 이전 공격의 쿨타임이 계속 흐르도록 합니다.
             if (state.Hits == 1) state.FloorLaser.NextWarning = state.Elapsed + FloorStart;
             if (state.Hits == 2) state.ColumnLaser.NextWarning = state.Elapsed + ColumnStart;
         }
-
-        private void RelocateButtons(ref View state, bool hasPreviousSites)
-        {
-            Vector2 foot = (Vector2)body.position + Vector2.down * bodyCollider.bounds.extents.y;
-            for (int color = 0; color < buttons.Length; color++)
-            {
-                int shift = color * 2;
-                int previous = hasPreviousSites ? GetSite(state.Sites, color) : -1;
-                Transform[] sites = buttons[color].Sites;
-                int selected = -1, choices = 0;
-                int farthest = -1;
-                float bestDistance = -1f;
-                for (int i = 0; i < sites.Length; i++)
-                {
-                    if (i == previous) continue;
-                    float distance = ((Vector2)sites[i].position - foot).sqrMagnitude;
-                    if (distance > bestDistance)
-                    {
-                        farthest = i;
-                        bestDistance = distance;
-                    }
-                    if (distance >= ButtonRelocationClearance * ButtonRelocationClearance && switchRandom.Next(++choices) == 0)
-                        selected = i;
-                }
-                if (selected < 0) selected = farthest;
-                state.Sites = (byte)((state.Sites & ~(3 << shift)) | (selected << shift));
-            }
-            state.ButtonsReadyAt = state.Elapsed + (hasPreviousSites ? ButtonDelay : 0f);
-        }
-
-        private static int GetSite(byte sites, int color) => (sites >> (2 * color)) & 3;
 
         private void UpdateRecoveryContacts()
         {
@@ -351,7 +339,8 @@ namespace JumpJumpJumpJump.ChapterB
 
         private bool TouchesWire(Vector2 center, float time)
         {
-            for (int i = 0; i < 2; i++)
+            if (!WireIsActive(time)) return false;
+            for (int i = 0; i < wires.Length; i++)
             {
                 WireEndpoints(time, i, out Vector2 start, out Vector2 end);
                 Vector2 delta = end - start;
@@ -361,9 +350,13 @@ namespace JumpJumpJumpJump.ChapterB
             return false;
         }
 
+        // 발사 여부와 무관하게 경과 시간으로 각도를 계산해 멈추거나 건너뛰지 않습니다.
+        private static float WireAngle(float time) => WireStartAngle - time * WireSpeed;
+        private static bool WireIsActive(float time) => time % WireCycleSeconds < WireActiveSeconds;
+
         private void WireEndpoints(float time, int index, out Vector2 start, out Vector2 end)
         {
-            float angle = WireStartAngle - time * WireSpeed + index * Mathf.PI / 2f;
+            float angle = WireAngle(time) + index * Mathf.PI / 2f;
             Vector2 origin = hub.position;
             Vector2 axis = new(Mathf.Cos(angle), Mathf.Sin(angle));
             start = origin - axis * DistanceToWall(origin, -axis);
@@ -381,15 +374,26 @@ namespace JumpJumpJumpJump.ChapterB
         {
             if (!IsSpawned) return;
             var state = view.Value;
-            for (int i = 0; i < wires.Length; i++)
-            {
-                WireEndpoints(state.Elapsed, i, out Vector2 start, out Vector2 end);
-                DrawBeam(wires[i], start, end, WireBlue, WireWhite, .64f, .20f, .072f, state.Elapsed, true);
-            }
+            DrawRotatingWires(state);
             DrawLaser(floorBeam, state.FloorLaser, false, floorLanes, state.Elapsed);
             DrawLaser(columnBeam, state.ColumnLaser, true, columnLanes, state.Elapsed);
             ApplyButtonArt(state);
             ApplyChickPose(state);
+        }
+
+        private void DrawRotatingWires(View state)
+        {
+            bool live = state.Hits < BossHealth && WireIsActive(state.Elapsed);
+            hub.rotation = Quaternion.Euler(0f, 0f, WireAngle(state.Elapsed) * Mathf.Rad2Deg);
+            hubRenderer.color = live ? Color.white : WireIdleTint;
+            for (int i = 0; i < wires.Length; i++)
+            {
+                Beam wire = wires[i];
+                SetBeamVisible(wire, live);
+                if (!live) continue;
+                WireEndpoints(state.Elapsed, i, out Vector2 start, out Vector2 end);
+                DrawBeam(wire, start, end, WireBlue, WireWhite, .64f, .20f, .072f, state.Elapsed, true);
+            }
         }
 
         private void ApplyButtonArt(View state)
@@ -400,7 +404,8 @@ namespace JumpJumpJumpJump.ChapterB
                 bool held = (state.Buttons & (1 << color)) != 0;
                 float height = held ? PlateHeight / 3f : PlateHeight;
                 Transform art = button.Plate.transform;
-                art.position = button.Sites[GetSite(state.Sites, color)].position + Vector3.up * height * .5f;
+                int round = Mathf.Min(state.Hits, BossHealth - 1);
+                art.position = button.Sites[round].Position + Vector3.up * height * .5f;
                 art.localScale = new Vector3(PlateWidth, height, 1f);
                 Color ink = held ? button.Color * .55f : button.Color;
                 ink.a = state.Elapsed >= state.ButtonsReadyAt ? 1f : .48f;
@@ -425,7 +430,7 @@ namespace JumpJumpJumpJump.ChapterB
         private void DrawLaser(Beam beam, Laser laser, bool vertical, float[] lanes, float time)
         {
             bool visible = laser.LanePlusOne != 0;
-            beam.Halo.enabled = beam.Body.enabled = beam.Core.enabled = visible;
+            SetBeamVisible(beam, visible);
             if (!visible) return;
             float lane = lanes[laser.LanePlusOne - 1];
             Vector2 start = vertical ? new Vector2(lane, laserView.yMin) : new Vector2(laserView.xMin, lane);
@@ -434,6 +439,9 @@ namespace JumpJumpJumpJump.ChapterB
             DrawBeam(beam, start, end, live ? LaserRed : LaserAmber, live ? LaserWhite : LaserAmber,
                 .88f, live ? .32f : .08f, live ? .12f : .045f, time, false);
         }
+
+        private static void SetBeamVisible(Beam beam, bool visible)
+            => beam.Halo.enabled = beam.Body.enabled = beam.Core.enabled = visible;
 
         private static void DrawBeam(Beam beam, Vector2 start, Vector2 end, Color color, Color core,
             float haloWidth, float bodyWidth, float coreWidth, float time, bool electric)
