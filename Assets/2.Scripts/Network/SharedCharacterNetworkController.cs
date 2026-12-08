@@ -49,6 +49,8 @@ namespace JumpJumpJumpJump.Networking
         private Vector3 initialPosition;
         private Quaternion initialRotation;
         private Vector3 initialScale;
+        private Vector3? checkpointPosition;
+        private bool checkpointMovesRight;
         private double nextHeartbeat;
         private double lastHostHeartbeat;
         private double retryAt;
@@ -66,6 +68,7 @@ namespace JumpJumpJumpJump.Networking
         public bool CanRetryStage => IsSpawned && connection && connection.IsGameReady && connection.Players.Count >= 2
             && (phase.Value == SharedGamePhase.Playing || phase.Value == SharedGamePhase.Cleared);
         public event Action StageStateChanged;
+        public event Action LocalJumpPressed;
         internal bool IsStageGameplayRunning => gameplayEnabled;
 
         internal void SetStageSectionPaused(bool paused)
@@ -150,6 +153,7 @@ namespace JumpJumpJumpJump.Networking
                 if (slot >= 0)
                 {
                     localPressed = true;
+                    LocalJumpPressed?.Invoke();
                     SendLocalInput(true);
                 }
             }
@@ -178,6 +182,14 @@ namespace JumpJumpJumpJump.Networking
             SetPhase(SharedGamePhase.Cleared);
             RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
             continueAt = Time.realtimeSinceStartupAsDouble + clearTransitionDelaySeconds;
+            return true;
+        }
+
+        internal bool TrySetCheckpoint(Vector3 position, bool movingRight)
+        {
+            if (!CanResolveStage()) return false;
+            checkpointPosition = position;
+            checkpointMovesRight = movingRight;
             return true;
         }
 
@@ -287,6 +299,9 @@ namespace JumpJumpJumpJump.Networking
         // 위치·물리·점프·권한을 초기 상태로 되돌리고 현재 참가 인원을 적용합니다.
         private void RestartStage()
         {
+            bool resumeCheckpoint = phase.Value == SharedGamePhase.Retrying && checkpointPosition.HasValue;
+            if (!resumeCheckpoint) checkpointPosition = null;
+            Vector3 restartPosition = checkpointPosition ?? initialPosition;
             progressSaveFailed = false;
             stageSectionPaused = false;
             SetPhase(SharedGamePhase.Loading);
@@ -305,10 +320,10 @@ namespace JumpJumpJumpJump.Networking
                 if (!heartbeats.ContainsKey(clientId)) heartbeats[clientId] = now;
                 if (!hostReachable.ContainsKey(clientId)) hostReachable[clientId] = true;
             }
-            movement.ResetMovement();
-            body.position = initialPosition;
+            movement.ResetMovement(resumeCheckpoint ? checkpointMovesRight : null);
+            body.position = restartPosition;
             body.rotation = initialRotation.eulerAngles.z;
-            networkTransform.Teleport(initialPosition, initialRotation, initialScale);
+            networkTransform.Teleport(restartPosition, initialRotation, initialScale);
             if (!permissions.InitializeOnlineGame(roster.Count))
             {
                 SetPhase(SharedGamePhase.LoadFailed);
