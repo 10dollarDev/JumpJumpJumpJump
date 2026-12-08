@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JumpX4 · 두뇌 테스트</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #14293a;
+    --muted: #4e6374;
+    --line: #abbfc9;
+    --panel: #f7fafb;
+    --teal: #117d77;
+    --red: #ff6374;
+    --blue: #55abff;
+    --yellow: #ffcf42;
+    --green: #42d99e;
+    --mono: "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    background: radial-gradient(ellipse at 50% 0%, #f7f9fa 0%, #e6edf1 58%, #dee7ec 100%);
+    font: 15px/1.45 system-ui, "Malgun Gothic", sans-serif;
+  }
+  main { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 36px 0 32px; }
+  h1, h2, p, ol { margin: 0; }
+  button, input, select { font: inherit; }
+  button, select { cursor: pointer; }
+  :is(button, input, select):focus-visible { outline: 3px solid #248881; outline-offset: 3px; }
+  .page-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 20px; }
+  .identity { color: var(--muted); font-size: 13px; font-weight: 750; letter-spacing: .025em; }
+  .identity b { margin-right: 8px; color: var(--teal); font-family: var(--mono); letter-spacing: .09em; }
+  h1 { margin-top: 4px; font-size: clamp(34px, 5.7vw, 55px); line-height: 1.08; letter-spacing: -.075em; }
+  .setup { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+  .setup label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 700; }
+  .setup select, .setup button { min-height: 43px; border: 1px solid var(--line); border-radius: 7px; padding: 0 12px; }
+  .setup select { min-width: 88px; background: #f9fcfe; color: var(--ink); }
+  .setup button { min-width: 108px; background: #173b4b; color: white; border-color: #173b4b; font-weight: 750; }
+  .setup button:hover { background: #206264; border-color: #206264; }
+  .room {
+    border: 1px solid #a8bbc7; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 15px 36px #203f5619;
+    background: #edf3f5;
+  }
+  .phase-track {
+    list-style: none; display: grid; grid-template-columns: repeat(3, 1fr);
+    padding: 0; gap: 1px; border-bottom: 1px solid var(--line); background: var(--line);
+  }
+  .phase-track li {
+    display: flex; justify-content: center; align-items: center; gap: 9px;
+    min-height: 44px; padding: 6px; background: #f0f5f7; color: #526674;
+    font-size: 13px; font-weight: 710;
+  }
+  .phase-track li span { font: 700 12px var(--mono); color: #536979; }
+  .phase-track li[data-state="active"] { background: #fcffff; color: #0f5251; box-shadow: inset 0 -3px #218f83; }
+  .phase-track li[data-state="done"] { background: #e1f1ec; color: #1c6958; }
+  .phase-track li[data-state="active"] span, .phase-track li[data-state="done"] span { color: #147c70; }
+  .chamber {
+    padding: 19px 22px 0; position: relative; isolation: isolate;
+    background-color: #e2ecf2;
+    background-image: repeating-linear-gradient(0deg, transparent 0 29px, #547f9914 30px 31px),
+      repeating-linear-gradient(90deg, transparent 0 60px, #547f9917 61px 62px),
+      linear-gradient(135deg, #f7fbfd 0%, #e1edf4 62%, #d1e3ed 100%);
+  }
+  .monitor {
+    border: 1px solid #557182; border-radius: 11px; overflow: hidden;
+    box-shadow: 0 0 0 4px #aebfc957, 0 8px 20px #244d661e;
+    background: #112733; color: #e8f6fa;
+  }
+  .monitor-top, .monitor-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .monitor-top {
+    padding: 13px 16px; border-bottom: 1px solid #7296aa43;
+    background: #173442; min-height: 53px;
+  }
+  .monitor-top h2 { font-size: clamp(15px, 2vw, 18px); letter-spacing: -.025em; }
+  .mode { margin-left: auto; display: flex; align-items: center; gap: 7px; font: 700 12px var(--mono); color: #a7e7db; white-space: nowrap; }
+  .mode::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 9px #65edbe4a; }
+  [data-mode="retry"] .mode { color: #ffd3ac; }
+  .arena {
+    position: relative; min-height: 222px; display: grid; align-items: center; justify-items: center;
+    padding: 22px 12px; isolation: isolate; overflow: hidden;
+    background: repeating-linear-gradient(0deg, #698d9b0d 0 1px, transparent 1px 5px),
+      radial-gradient(ellipse at center, #194252 0%, #102936 62%, #102633 100%);
+  }
+  .arena > [hidden] { display: none !important; }
+  .queue {
+    --tile: clamp(33px, 7.35vw, 78px);
+    --spacing: clamp(6px, 1.15vw, 14px);
+    --visible: 7;
+    width: min(100%, calc(var(--visible) * (var(--tile) + var(--spacing))));
+    overflow: hidden; padding: 12px 0 12px 5px;
+    mask-image: linear-gradient(90deg, #000 0 92%, #0004 100%);
+  }
+  .queue-track { display: flex; align-items: center; gap: var(--spacing); width: max-content; transition: transform 160ms cubic-bezier(.15,.63,.33,1); }
+  .queue[data-reset="true"] .queue-track { transition: none; }
+  .tile {
+    position: relative; width: var(--tile); height: var(--tile); flex: 0 0 var(--tile); border-radius: 6px;
+    background: var(--tone); box-shadow: inset 0 0 0 1px #ffffff52, inset 0 -4px 0 #02101824;
+    opacity: .88; transform: scale(.91); transition: transform 150ms ease, opacity 150ms ease;
+  }
+  .tile[data-current="true"] { opacity: 1; transform: scale(1); outline: 2px solid #e9fbff; outline-offset: 3px; }
+  .focus-frame { position: relative; display: grid; place-items: center; width: 132px; aspect-ratio: 1; }
+  .focus-frame::before { content: ""; position: absolute; inset: 0; border: 1px dashed #90b5c175; border-radius: 12px; }
+  .sample { width: 104px; aspect-ratio: 1; position: relative; border-radius: 8px; background: var(--tone, transparent); }
+  .sample[data-color] { box-shadow: inset 0 0 0 1px #ffffff52, inset 0 -5px 0 #02101826, 0 0 22px #020b152e; }
+  .word {
+    position: relative; display: grid; place-items: center; color: var(--tone);
+    min-width: 140px; font: 850 clamp(56px, 12vw, 112px)/1 system-ui, sans-serif;
+    letter-spacing: -.072em;
+  }
+  .notice { text-align: center; padding: 0 10px; }
+  .notice strong { display: block; color: #effcfd; font-size: clamp(28px, 5vw, 45px); letter-spacing: -.06em; }
+  .notice p { margin-top: 6px; color: #bcd6df; font-size: 14px; }
+  .cross {
+    display: block; position: absolute; z-index: 1; inset: 0; margin: auto; pointer-events: none;
+    width: 48%; min-width: 26px; max-width: 67px; aspect-ratio: 1; height: auto;
+    filter: drop-shadow(0 0 2px #081721) drop-shadow(0 2px 3px #07151d);
+  }
+  .cross::before, .cross::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 100%; height: 23%;
+    border: 2px solid white; background: var(--error); border-radius: 4px;
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+  .cross::after { transform: translate(-50%, -50%) rotate(-45deg); }
+  .word .cross { width: 82px; max-width: none; }
+  .monitor-bottom { min-height: 50px; padding: 9px 16px; border-top: 1px solid #7296aa43; background: #15303e; }
+  .rule { color: #c2dde5; font-size: 13px; }
+  .numbers { display: flex; align-items: center; gap: 13px; flex-shrink: 0; font: 700 14px var(--mono); color: #e6f8fb; }
+  #timer[data-low="true"] { color: #ffadab; }
+  .meter { height: 4px; background: #203c4a; }
+  .meter span { display: block; width: 100%; height: 100%; background: #70cbbd; transform-origin: left; transform: scaleX(0); }
+  .character-bay { height: 125px; display: grid; place-items: end center; position: relative; padding-bottom: 16px; overflow: hidden; }
+  .character-bay::before {
+    content: ""; position: absolute; inset: auto 0 14px; height: 1px; background: #7596a763;
+    box-shadow: 0 3px 0 #ffffffb0;
+  }
+  .character-bay::after {
+    content: ""; position: absolute; bottom: 12px; width: 136px; height: 10px;
+    background: #6b96ad42; border: 1px solid #668a9b74; border-radius: 50%; z-index: -1;
+  }
+  .character {
+    width: 90px; height: 90px; object-fit: contain; align-self: end; position: relative;
+    filter: drop-shadow(0 3px 3px #25485d5c);
+  }
+  .roster {
+    padding: 13px 18px 16px; border-top: 1px solid #afc4cf;
+    background: linear-gradient(#f4f8fa, #eaf1f4);
+  }
+  .roster-head { display: flex; justify-content: space-between; gap: 8px 14px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+  .roster-head h2 { font-size: 14px; }
+  .roster-head p { color: var(--muted); font-size: 12px; }
+  .players { display: grid; grid-template-columns: repeat(var(--count, 4), minmax(0, 1fr)); gap: 8px; }
+  .player {
+    min-width: 0; display: grid; gap: 2px; padding: 7px 9px 8px;
+    border: 1px solid #aabcce; border-top: 3px solid var(--tone); border-radius: 7px;
+    background: #fafdfe;
+  }
+  .player input {
+    width: 100%; min-width: 0; border: 1px solid transparent; border-radius: 4px;
+    padding: 4px 5px; font-size: 14px; font-weight: 740; color: var(--ink); background: #edf3f6;
+  }
+  .player input[readonly] { background: transparent; outline: none; }
+  .pad {
+    display: flex; justify-content: space-between; align-items: center; gap: 5px;
+    background: transparent; color: var(--ink); border: 1px solid transparent; border-radius: 4px;
+    padding: 3px 4px; min-height: 32px; text-align: left; user-select: none; touch-action: manipulation;
+  }
+  .pad:hover:enabled { background: #e4edf2; border-color: #b9cad4; }
+  .pad:disabled { opacity: .72; cursor: default; }
+  .player[data-flash="true"] { box-shadow: inset 0 0 0 2px var(--tone); }
+  .label-color { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 740; }
+  .label-color::before { content: ""; width: 12px; height: 12px; border-radius: 3px; background: var(--tone); border: 1px solid #14293a42; }
+  kbd { border: 1px solid #b3c5d0; border-radius: 4px; padding: 2px 5px; background: #f4f9fb; font: 650 11px var(--mono); color: #2e4c5c; }
+  .footer { min-height: 22px; margin-top: 10px; color: #455e70; font-size: 12px; }
+  @media (max-width: 690px) {
+    main { width: calc(100% - 28px); padding: 22px 0; }
+    .queue { --visible: 5; }
+    .chamber { padding: 12px 12px 0; }
+    .arena { min-height: 187px; }
+    .character-bay { height: 102px; }
+    .character { width: 74px; height: 74px; }
+    .monitor-top, .monitor-bottom { padding-inline: 10px; }
+    .roster { padding-inline: 10px; }
+  }
+  @media (max-width: 465px) {
+    .page-head { align-items: start; flex-direction: column; gap: 13px; margin-bottom: 13px; }
+    .phase-track li { gap: 5px; min-height: 40px; font-size: 11px; }
+    .phase-track li span { font-size: 10px; }
+    .rule { font-size: 11px; }
+    .numbers { gap: 7px; font-size: 12px; }
+    .players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .footer { font-size: 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .queue-track, .tile { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="page-head">
+    <div>
+      <p class="identity"><b>JUMPX4</b>정밀 실험실</p>
+      <h1>두뇌 테스트</h1>
+    </div>
+    <div class="setup">
+      <label>참가 인원
+        <select id="player-count">
+          <option value="2">2명</option><option value="3">3명</option><option value="4" selected>4명</option>
+        </select>
+      </label>
+      <button id="start" type="button">테스트 시작</button>
+    </div>
+  </header>
+
+  <section id="room" class="room" data-mode="ready" aria-label="실험실 플레이 화면">
+    <ol id="phase-track" class="phase-track" aria-label="테스트 진행 순서">
+      <li><span>01</span>색 순서</li>
+      <li><span>02</span>색 기억</li>
+      <li><span>03</span>글자 색</li>
+    </ol>
+    <div class="chamber">
+      <section class="monitor" aria-labelledby="phase-title">
+        <div class="monitor-top">
+          <h2 id="phase-title">테스트 대기</h2>
+          <output id="status" class="mode" role="status" aria-live="polite">READY</output>
+        </div>
+        <div class="arena">
+          <div id="queue" class="queue" hidden aria-label="왼쪽부터 입력할 색">
+            <div id="queue-track" class="queue-track"></div>
+          </div>
+          <div id="memory" class="focus-frame" hidden><div id="sample" class="sample"></div></div>
+          <div id="word" class="word" hidden></div>
+          <div id="notice" class="notice"><strong>테스트 준비</strong><p>참가 인원과 닉네임을 정한 뒤 시작하세요.</p></div>
+        </div>
+        <div class="monitor-bottom">
+          <p id="rule" class="rule">색 순서 → 색 기억 → 글자 색</p>
+          <div class="numbers"><span id="counter" aria-label="입력한 개수">—</span><span id="timer" aria-label="남은 시간">—</span></div>
+        </div>
+        <div class="meter" aria-hidden="true"><span id="time-bar"></span></div>
+      </section>
+      <div class="character-bay">
+        <img class="character" alt="연구복을 입은 노란 플레이어 캐릭터" src="data:image/webp;base64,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">
+      </div>
+    </div>
+    <section class="roster" aria-labelledby="players-title">
+      <div class="roster-head"><h2 id="players-title">플레이어</h2><p>색 버튼을 클릭하거나 표시된 키를 누르세요.</p></div>
+      <div id="players" class="players"></div>
+    </section>
+  </section>
+  <p class="footer">한 PC에서 시험하는 로컬 입력창입니다. 실제 게임에서는 각 플레이어가 자기 PC의 Space로 입력합니다.</p>
+</main>
+<script>
+"use strict";
+const COLORS = [
+  {word: "Red", key: "Space", code: "Space", tone: "#ff6374"},
+  {word: "Blue", key: "A", code: "KeyA", tone: "#55abff"},
+  {word: "Yellow", key: "S", code: "KeyS", tone: "#ffcf42"},
+  {word: "Green", key: "D", code: "KeyD", tone: "#42d99e"}
+];
+const PHASES = [
+  {title: "색 순서", count: 30, time: 40000, rule: "가장 왼쪽 색의 플레이어가 입력하세요."},
+  {title: "색 기억", count: 10, time: 0, rule: "본 색을 같은 순서로 입력하세요."},
+  {title: "글자 색", count: 20, time: 30000, rule: "화면에 쓰인 단어의 글자 색을 입력하세요."}
+];
+const BLINK = {lead: 300, on: 520, off: 240, pause: 1000};
+const RETRY_TIME = 2000;
+const STAGE_BREAK = 680;
+const ECHO_TIME = 400;
+const get = id => document.getElementById(id);
+const ui = {
+  room: get("room"), count: get("player-count"), start: get("start"), players: get("players"),
+  title: get("phase-title"), status: get("status"), phases: [...get("phase-track").children],
+  queue: get("queue"), track: get("queue-track"), memory: get("memory"), sample: get("sample"),
+  word: get("word"), notice: get("notice"), rule: get("rule"), counter: get("counter"),
+  timer: get("timer"), bar: get("time-bar")
+};
+const names = COLORS.map((_, i) => "Player " + (i + 1));
+const playerPads = [];
+const lastSequences = new Map();
+let run = {phase: 0, mode: "ready", progress: 0};
+let count = Number(ui.count.value);
+let queuedCue = null;
+
+function shuffled(items) {
+  const result = items.slice();
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+function randomColors(phase, length) {
+  const sequence = Array.from({length}, () => Math.floor(Math.random() * count));
+  const key = phase + "/" + count;
+  const previous = lastSequences.get(key);
+  if (previous && previous.every((color, i) => color === sequence[i])) {
+    const index = Math.floor(Math.random() * length);
+    sequence[index] = (sequence[index] + 1) % count;
+  }
+  lastSequences.set(key, sequence);
+  return sequence;
+}
+
+function wordDeck(length) {
+  const pool = Array.from({length: count * count}, (_, i) => ({word: Math.floor(i / count), ink: i % count}));
+  const result = [];
+  while (result.length < length) {
+    const pack = shuffled(pool);
+    if (pack[0] === result.at(-1)) [pack[0], pack[1]] = [pack[1], pack[0]];
+    result.push(...pack);
+  }
+  return result.slice(0, length);
+}
+
+function setColor(element, color) {
+  if (color === null) {
+    delete element.dataset.color;
+    element.style.removeProperty("--tone");
+    return;
+  }
+  element.dataset.color = color;
+  element.style.setProperty("--tone", COLORS[color].tone);
+}
+
+function placeError(element, slot) {
+  const cross = document.createElement("span");
+  cross.className = "cross";
+  cross.dataset.slot = slot;
+  cross.style.setProperty("--error", COLORS[slot].tone);
+  cross.setAttribute("role", "img");
+  cross.setAttribute("aria-label", COLORS[slot].word + " input error");
+  element.append(cross);
+}
+
+function showNotice(title, subtitle) {
+  ui.notice.hidden = false;
+  ui.notice.querySelector("strong").textContent = title;
+  ui.notice.querySelector("p").textContent = subtitle;
+}
+
+function makePlayers() {
+  ui.players.replaceChildren();
+  ui.players.style.setProperty("--count", count);
+  playerPads.length = 0;
+  for (let i = 0; i < count; i++) {
+    const color = COLORS[i];
+    const card = document.createElement("div");
+    card.className = "player";
+    setColor(card, i);
+    const name = document.createElement("input");
+    name.type = "text";
+    name.maxLength = 24;
+    name.value = names[i];
+    name.setAttribute("aria-label", color.word + " 플레이어 닉네임");
+    name.addEventListener("input", () => { names[i] = name.value; });
+    name.addEventListener("blur", () => {
+      names[i] = name.value.trim() || "Player " + (i + 1);
+      name.value = names[i];
+    });
+    const pad = document.createElement("button");
+    pad.type = "button";
+    pad.className = "pad";
+    pad.dataset.slot = i;
+    pad.setAttribute("aria-label", color.word + " 입력 (" + color.key + ")");
+    const label = document.createElement("span");
+    label.className = "label-color";
+    label.textContent = color.word;
+    const key = document.createElement("kbd");
+    key.textContent = color.key;
+    pad.append(label, key);
+    pad.addEventListener("click", () => accept(i, performance.now()));
+    card.append(name, pad);
+    ui.players.append(card);
+    playerPads.push({card, pad, name, flashUntil: 0});
+  }
+}
+
+function renderState() {
+  const current = PHASES[run.phase];
+  const mode = run.mode;
+  ui.room.dataset.mode = mode;
+  ui.room.dataset.phase = String(run.phase + 1);
+  ui.title.textContent = mode === "ready" ? "테스트 대기" : mode === "cleared" ? "테스트 완료" : current.title;
+  ui.rule.textContent = mode === "ready" ? "색 순서 → 색 기억 → 글자 색" :
+    mode === "watch" || mode === "memory-pause" ? "가운데 화면에 깜빡이는 색의 순서를 기억하세요." : current.rule;
+  ui.start.textContent = mode === "ready" ? "테스트 시작" : "다시 시작";
+  playerPads.forEach(({pad, name}) => {
+    pad.disabled = mode !== "input";
+    name.readOnly = mode !== "ready" && mode !== "cleared";
+  });
+  ui.phases.forEach((item, i) => {
+    item.dataset.state = mode === "cleared" || i < run.phase ? "done" : i === run.phase ? "active" : "pending";
+    if (mode !== "cleared" && i === run.phase) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+  });
+  ui.counter.textContent = mode === "ready" ? "—" : run.progress + " / " + current.count;
+  const status = ({
+    ready: "READY", input: "INPUT", watch: "WATCH", "memory-pause": "GET READY",
+    retry: run.failure === "timeout" ? "TIME OUT" : "WRONG INPUT",
+    transition: "TEST PASSED", cleared: "STAGE CLEAR"
+  })[mode];
+  if (ui.status.textContent !== status) ui.status.textContent = status;
+}
+
+function makeQueue() {
+  ui.queue.dataset.reset = "true";
+  ui.track.style.transform = "translateX(0)";
+  ui.track.replaceChildren(...run.sequence.map((color, i) => {
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    tile.dataset.current = i === 0 ? "true" : "false";
+    setColor(tile, color);
+    return tile;
+  }));
+  // 새 순서의 첫 칸을 확정한 뒤부터 이동 효과를 사용합니다.
+  void ui.track.offsetWidth;
+  delete ui.queue.dataset.reset;
+}
+
+function showSamples() {
+  const mode = run.mode;
+  ui.notice.hidden = ui.queue.hidden = ui.memory.hidden = ui.word.hidden = true;
+  if (mode === "ready") {
+    showNotice("테스트 준비", "참가 인원과 닉네임을 정한 뒤 시작하세요.");
+  } else if (mode === "cleared") {
+    showNotice("세 테스트 통과", "세 가지 테스트를 모두 완료했습니다.");
+  } else if (run.phase === 0 && mode !== "transition") {
+    ui.queue.hidden = false;
+  } else if (run.phase === 1) {
+    ui.memory.hidden = false;
+  } else if (run.phase === 2 && mode !== "transition") {
+    ui.word.hidden = false;
+  } else {
+    showNotice(PHASES[run.phase].title + " 통과", "다음 화면을 준비하고 있어요.");
+  }
+}
+
+function beginPhase(phase, now) {
+  const options = PHASES[phase];
+  const sequence = phase === 2 ? wordDeck(options.count) : randomColors(phase, options.count);
+  run = {
+    phase, progress: 0, mode: phase === 1 ? "watch" : "input", sequence,
+    deadline: options.time ? now + options.time : 0, watchStarted: now + BLINK.lead,
+    echoUntil: 0, nextAt: 0, failure: null
+  };
+  queuedCue = null;
+  ui.sample.replaceChildren();
+  setColor(ui.sample, null);
+  ui.word.replaceChildren();
+  showSamples();
+  if (phase === 0) makeQueue();
+  if (phase === 2) showWord();
+  renderState();
+  drawTime(now);
+}
+
+function showWord() {
+  const prompt = run.sequence[run.progress];
+  ui.word.textContent = COLORS[prompt.word].word;
+  setColor(ui.word, prompt.ink);
+}
+
+function showMemoryColor(color) {
+  if (queuedCue === color) return;
+  queuedCue = color;
+  setColor(ui.sample, color);
+}
+
+function restart() {
+  beginPhase(0, performance.now());
+}
+
+function fail(slot, now) {
+  run.mode = "retry";
+  run.failure = slot === null ? "timeout" : "wrong";
+  run.nextAt = now + RETRY_TIME;
+  if (slot !== null) {
+    if (run.phase === 0) placeError(ui.track.children[run.progress], slot);
+    if (run.phase === 1) {
+      showMemoryColor(slot);
+      placeError(ui.sample, slot);
+    }
+    if (run.phase === 2) placeError(ui.word, slot);
+  }
+  renderState();
+  drawTime(now);
+}
+
+function accept(slot, now) {
+  tick(now);
+  if (run.mode !== "input" || slot >= count) return;
+  const target = run.sequence[run.progress];
+  const expected = run.phase === 2 ? target.ink : target;
+  const player = playerPads[slot];
+  player.card.dataset.flash = "true";
+  player.flashUntil = now + 155;
+  if (slot !== expected) {
+    fail(slot, now);
+    return;
+  }
+
+  if (run.phase === 1) {
+    run.echoUntil = now + ECHO_TIME;
+    showMemoryColor(slot);
+  }
+  run.progress++;
+  if (run.progress === PHASES[run.phase].count) {
+    run.mode = run.phase === 2 ? "cleared" : "transition";
+    run.nextAt = now + STAGE_BREAK;
+    showSamples();
+  } else if (run.phase === 0) {
+    ui.track.children[run.progress - 1].dataset.current = "false";
+    ui.track.children[run.progress].dataset.current = "true";
+    ui.track.style.transform = "translateX(calc(" + (-run.progress) + " * (var(--tile) + var(--spacing))))";
+  } else if (run.phase === 2) {
+    showWord();
+  }
+  renderState();
+  drawTime(now);
+}
+
+function drawTime(now) {
+  const limit = PHASES[run.phase].time;
+  let remaining = 0;
+  let label = "—";
+  if (run.mode === "retry") {
+    label = Math.max(0, (run.nextAt - now) / 1000).toFixed(1) + "s";
+  } else if (run.mode === "input" && limit) {
+    remaining = Math.max(0, run.deadline - now);
+    label = remaining > 5000 ? Math.ceil(remaining / 1000) + "s" : (remaining / 1000).toFixed(1) + "s";
+  }
+  if (ui.timer.textContent !== label) ui.timer.textContent = label;
+  ui.timer.dataset.low = String(run.mode === "input" && remaining > 0 && remaining < 5000);
+  ui.bar.style.transform = "scaleX(" + (limit ? remaining / limit : 0) + ")";
+}
+
+function tick(now) {
+  for (const player of playerPads) {
+    if (player.flashUntil > 0 && now >= player.flashUntil) {
+      delete player.card.dataset.flash;
+      player.flashUntil = 0;
+    }
+  }
+  if (run.mode === "retry" && now >= run.nextAt) {
+    beginPhase(run.phase, now);
+  } else if (run.mode === "transition" && now >= run.nextAt) {
+    beginPhase(run.phase + 1, now);
+  } else if (run.mode === "watch" || run.mode === "memory-pause") {
+    const elapsed = now - run.watchStarted;
+    const cycle = BLINK.on + BLINK.off;
+    const showLength = (run.sequence.length - 1) * cycle + BLINK.on;
+    if (elapsed >= showLength + BLINK.pause) {
+      run.mode = "input";
+      showMemoryColor(null);
+      renderState();
+    } else if (elapsed >= showLength) {
+      if (run.mode !== "memory-pause") {
+        run.mode = "memory-pause";
+        showMemoryColor(null);
+        renderState();
+      }
+    } else if (elapsed >= 0) {
+      const index = Math.floor(elapsed / cycle);
+      showMemoryColor(elapsed % cycle < BLINK.on ? run.sequence[index] : null);
+    }
+  } else if (run.mode === "input" && run.deadline && now >= run.deadline) {
+    fail(null, now);
+  } else if (run.mode === "input" && run.phase === 1 && now >= run.echoUntil) {
+    showMemoryColor(null);
+  }
+  drawTime(now);
+}
+
+ui.start.addEventListener("click", restart);
+ui.count.addEventListener("change", () => {
+  count = Number(ui.count.value);
+  run = {phase: 0, mode: "ready", progress: 0};
+  makePlayers();
+  showSamples();
+  renderState();
+  drawTime(performance.now());
+});
+document.addEventListener("keydown", event => {
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement ||
+      event.ctrlKey || event.metaKey || event.altKey) return;
+  const slot = COLORS.findIndex(color => color.code === event.code);
+  if (slot < 0 || slot >= count || run.mode === "ready" || run.mode === "cleared") return;
+  event.preventDefault();
+  if (!event.repeat) accept(slot, performance.now());
+});
+makePlayers();
+renderState();
+function animate(now) {
+  tick(now);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

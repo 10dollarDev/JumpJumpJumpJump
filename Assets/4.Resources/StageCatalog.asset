@@ -51,6 +51,26 @@ MonoBehaviour:
       displayName: "A-4 \xB7 \uBB3C\uB958 \uBD84\uB958"
       thumbnail: {fileID: 0}
   - chapterName: Chapter B
-    stages: []
+    stages:
+    - id: CB_S01_Shutter
+      sceneName: CB_S01_Shutter
+      displayName: B-1 - Shutter Phase
+      thumbnail: {fileID: 21300000, guid: 6cfe2c445a0d9d94bbdf808113c33854, type: 3}
+    - id: CB_S02_GravityRelay
+      sceneName: CB_S02_GravityRelay
+      displayName: B-2 - Gravity Relay
+      thumbnail: {fileID: 21300000, guid: 2d054a979082d0543af06e5bb3c50eb1, type: 3}
+    - id: CB_S03_RotationChamber
+      sceneName: CB_S03_RotationChamber
+      displayName: B-3 - Rotation Chamber
+      thumbnail: {fileID: 21300000, guid: 74cc07bc08920904b982edabe9bb5610, type: 3}
+    - id: CB_S04_Pinball
+      sceneName: CB_S04_Pinball
+      displayName: B-4 - Pinball
+      thumbnail: {fileID: 21300000, guid: 66897e4a8c4a46245b5125e3905114d8, type: 3}
+    - id: CB_S05_BrainTest
+      sceneName: CB_S05_BrainTest
+      displayName: B-5 - Brain Test
+      thumbnail: {fileID: 0}
   - chapterName: Chapter C
     stages: []
