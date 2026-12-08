@@ -19,6 +19,8 @@ namespace JumpJumpJumpJump.Burger
         [SerializeField] private Frame[] right, left;
         [SerializeField] private Transform plate;
         [SerializeField] private SpriteRenderer[] layers;
+        [SerializeField] private SpriteRenderer bottomBun, topBun;
+        [SerializeField] private float bottomBunHeight = .20f;
         [SerializeField] private Sprite[] ingredients;
         [SerializeField] private float[] ingredientHeights;
         [SerializeField] private float plateHeight;
@@ -81,16 +83,19 @@ namespace JumpJumpJumpJump.Burger
             Vector3 position = chick.transform.localPosition;
             position.y = standingFootY - (bounds.min.y + frame.footY * bounds.size.y) * chick.transform.localScale.y;
             chick.transform.localPosition = position;
-            plate.localPosition = bounds.min + Vector3.Scale(bounds.size, frame.plateAnchor);
+            plate.localPosition = bounds.min + Vector3.Scale(bounds.size, frame.plateAnchor) + Vector3.up * .10f;
         }
 
-        public void ShowPlate(ushort order, bool visible)
+        public void ShowPlate(ushort order, bool visible, bool showBottomBun, bool showTopBun)
         {
             plate.gameObject.SetActive(visible);
             int shift = 0;
             for (int remaining = order >> 3; remaining != 0; remaining >>= 3) shift += 3;
 
             float height = plateHeight;
+            bottomBun.enabled = showBottomBun;
+            bottomBun.transform.localPosition = new Vector3(0f, height, 0f);
+            if (showBottomBun) height += bottomBunHeight;
             foreach (SpriteRenderer layer in layers)
             {
                 int ingredient = shift < 0 ? -1 : ((order >> shift) & 7) - 1;
@@ -103,6 +108,8 @@ namespace JumpJumpJumpJump.Burger
                 }
                 shift -= 3;
             }
+            topBun.enabled = showTopBun;
+            topBun.transform.localPosition = new Vector3(0f, height, 0f);
         }
 
         private void FollowCamera(float characterX, bool snap)

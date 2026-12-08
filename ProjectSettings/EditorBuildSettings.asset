@@ -4,52 +4,6 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes:
-  - enabled: 1
-    path: Assets/1.Scenes/Network/01_Room.unity
-    guid: 1061133d5070810428cb844aba9caf9d
-  - enabled: 1
-    path: Assets/1.Scenes/Network/02_StageSelect.unity
-    guid: fc4d57d12c92410698a48d141d2b310b
-  - enabled: 1
-    path: Assets/1.Scenes/Network/Chapter01/C01_S01.unity
-    guid: b7f789e73a7d86f40a0551a4f92864cc
-  - enabled: 1
-    path: Assets/1.Scenes/Network/Chapter01/C01_S02.unity
-    guid: 4b40e54fe9306f546842cbce3a3242f2
-  - enabled: 1
-    path: Assets/1.Scenes/Network/Chapter01/C01_S03.unity
-    guid: 3a0b852e75442124680d4b12c6f10979
-  - enabled: 1
-    path: Assets/Tests/PlayerMoveSpriteTest.unity
-    guid: a7d817b8436bbbf4e92527e4c85a9ece
-  - enabled: 1
-    path: Assets/1.Scenes/Network/FarmFourFloors/Farm_Four_Floors_PreviewRoom.unity
-    guid: 93bc5d3508ba8e0439090d716093861b
-  - enabled: 1
-    path: Assets/1.Scenes/Network/Chapter01/C01_S04.unity
-    guid: ca509b817cee86947898912b2c0b1d75
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterA/CA_S01_Parcel.unity
-    guid: be8dbf062b83dad42bdc09301077be68
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterA/CA_S02_Burger.unity
-    guid: b29d105cc7a09014dacf9e114f6507de
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S01_Shutter.unity
-    guid: 3b002875022195245b55f18780f9dba6
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S02_GravityRelay.unity
-    guid: 1bcc1d4d9b7e18548a2cce08e76b92ce
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S03_RotationChamber.unity
-    guid: a576e4bddc44bb24ca40a16ba69317d9
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S04_Pinball.unity
-    guid: 5ee3f4fe22f76234896652732a3be67f
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S05_BrainTest.unity
-    guid: bc6a54a39e8776d4a9af09e215c3b953
-  m_configObjects:
-    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
+  m_Scenes: []
+  m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

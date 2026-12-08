@@ -18,15 +18,19 @@ MonoBehaviour:
     stages:
     - id: C01_S01
       sceneName: C01_S01
+      displayName: 
       thumbnail: {fileID: -2570770334225313506, guid: 1c9e765a711c70a48a39fe7b09a36367, type: 3}
     - id: C01_S02
       sceneName: C01_S02
+      displayName: 
       thumbnail: {fileID: 8769247079142405774, guid: 0f26a870b9ab21740922b45821923683, type: 3}
     - id: C01_S03
       sceneName: C01_S03
+      displayName: 
       thumbnail: {fileID: 0}
     - id: C01_S04
       sceneName: C01_S04
+      displayName: 
       thumbnail: {fileID: 0}
   - chapterName: Chapter A
     stages:
@@ -37,6 +41,14 @@ MonoBehaviour:
     - id: CA_S02_Burger
       sceneName: CA_S02_Burger
       displayName: "A-2 \xB7 Burger Assembly"
+      thumbnail: {fileID: 0}
+    - id: CA_S03_WindowCleaning
+      sceneName: CA_S03_WindowCleaning
+      displayName: "A-3 \xB7 Window Cleaning"
+      thumbnail: {fileID: 0}
+    - id: CA_S04_Conveyor
+      sceneName: CA_S04_Conveyor
+      displayName: "A-4 \xB7 \uBB3C\uB958 \uBD84\uB958"
       thumbnail: {fileID: 0}
   - chapterName: Chapter B
     stages:
