@@ -8,6 +8,12 @@ using UnityEngine.InputSystem;
 
 namespace JumpJumpJumpJump.Networking
 {
+    internal interface IStageJumpInput
+    {
+        bool CanAcceptJump { get; }
+        void QueueJumpInput(int slot, bool pressed);
+    }
+
     public enum SharedGamePhase : byte
     {
         Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected,
@@ -39,6 +45,7 @@ namespace JumpJumpJumpJump.Networking
         private JumpPermissionManager permissions;
         private NetworkTransform networkTransform;
         private Rigidbody2D body;
+        private IStageJumpInput stageJumpInput;
         private Vector3 initialPosition;
         private Quaternion initialRotation;
         private Vector3 initialScale;
@@ -51,6 +58,7 @@ namespace JumpJumpJumpJump.Networking
         private bool started;
         private bool gameplayEnabled;
         private bool localPressed;
+        private bool stageSectionPaused;
 
         public SharedGamePhase Phase => phase.Value;
         public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
@@ -58,6 +66,26 @@ namespace JumpJumpJumpJump.Networking
         public bool CanRetryStage => IsSpawned && connection && connection.IsGameReady && connection.Players.Count >= 2
             && (phase.Value == SharedGamePhase.Playing || phase.Value == SharedGamePhase.Cleared);
         public event Action StageStateChanged;
+        internal bool IsStageGameplayRunning => gameplayEnabled;
+
+        internal void SetStageSectionPaused(bool paused)
+        {
+            if (!IsSpawned || !IsServer || stageSectionPaused == paused) return;
+            stageSectionPaused = paused;
+            AdvanceInputWindow();
+            inputGate.ClearPressed();
+            ApplyGameplayState();
+        }
+
+        internal void RestartStageSection(Vector3 position)
+        {
+            if (!IsSpawned || !IsServer || Phase != SharedGamePhase.Playing) return;
+            inputGate.ClearPressed();
+            movement.ResetMovement();
+            body.position = position;
+            networkTransform.Teleport(position, initialRotation, initialScale);
+            permissions.ResetForStageRestart();
+        }
 
         // 스폰 전에 이동과 권한 처리를 잠가 먼저 로딩한 호스트의 단독 진행을 막습니다.
         private void Awake()
@@ -67,6 +95,7 @@ namespace JumpJumpJumpJump.Networking
             permissions = GetComponent<JumpPermissionManager>();
             networkTransform = GetComponent<NetworkTransform>();
             body = GetComponent<Rigidbody2D>();
+            stageJumpInput = GetComponent<IStageJumpInput>();
             initialPosition = transform.position;
             initialRotation = transform.rotation;
             initialScale = transform.localScale;
@@ -159,11 +188,12 @@ namespace JumpJumpJumpJump.Networking
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void SubmitJumpInputRpc(uint sequence, uint window, bool pressed, RpcParams rpcParams = default)
         {
-            if (!IsServer || phase.Value != SharedGamePhase.Playing || !connection || !connection.IsGameReady
+            if (!IsServer || !gameplayEnabled || phase.Value != SharedGamePhase.Playing || !connection || !connection.IsGameReady
                 || !AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)) return;
             if (!inputGate.TryAccept(rpcParams.Receive.SenderClientId, sequence, window,
                 inputWindow.Value, pressed, out int slot)) return;
-            if (pressed) permissions.TryUsePermission(slot);
+            if (stageJumpInput != null) stageJumpInput.QueueJumpInput(slot, pressed);
+            else if (pressed) permissions.TryUsePermission(slot);
             else jump.ReleaseJumpForPlayer(slot);
         }
 
@@ -258,6 +288,7 @@ namespace JumpJumpJumpJump.Networking
         private void RestartStage()
         {
             progressSaveFailed = false;
+            stageSectionPaused = false;
             SetPhase(SharedGamePhase.Loading);
             roster.Clear();
             foreach (RoomPlayer player in connection.Players) roster.Add(player.ClientId);
@@ -318,14 +349,14 @@ namespace JumpJumpJumpJump.Networking
         // 서버의 시작 신호와 로컬 연결·인원 정보가 모두 준비된 경우에만 플레이합니다.
         private void ApplyGameplayState()
         {
-            bool enabled = IsSpawned && connection && connection.IsInRoom && connection.IsGameReady
+            bool enabled = IsSpawned && !stageSectionPaused && connection && connection.IsInRoom && connection.IsGameReady
                 && phase.Value == SharedGamePhase.Playing && IsHostResponsive(Time.realtimeSinceStartupAsDouble)
                 && permissions.PlayerCount == connection.Players.Count;
             if (enabled == gameplayEnabled) return;
             gameplayEnabled = enabled;
             if (!enabled) localPressed = false;
-            movement.SetGameplayEnabled(enabled);
-            jump.SetGameplayEnabled(enabled);
+            movement.SetGameplayEnabled(enabled && stageJumpInput == null);
+            jump.SetGameplayEnabled(enabled && stageJumpInput == null);
             permissions.SetGameplayEnabled(enabled);
         }
 

@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A-4 물류 분류</title>
+<style>
+:root{color-scheme:light;--ink:#172c2d;--muted:#536566;--paper:#f5f0e6;--line:#ded7c9;--green:#235f51}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans KR",system-ui,sans-serif}
+main{width:min(1320px,100%);margin:auto;padding:clamp(14px,3vw,42px)}
+header,.hud,.actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.parcel-legend{display:flex;flex-wrap:wrap;gap:.55rem 1.1rem;margin:.65rem 0;font-size:.85rem;font-weight:700}
+.parcel-legend span:nth-child(1){color:#795139}.parcel-legend span:nth-child(2){color:#325366}.parcel-legend span:nth-child(3){color:#634865}
+h1{font-size:clamp(26px,4vw,43px);letter-spacing:-.055em;margin:0}
+header p,.actions p{margin:5px 0;color:var(--muted);font-size:14px}
+select,button{font:inherit;border:1px solid #bcc6bd;border-radius:9px;background:#fffdf7;color:var(--ink);padding:9px 14px;cursor:pointer}
+button.primary{background:var(--green);border-color:var(--green);color:white;font-weight:800}
+button:disabled,select:disabled{cursor:default;opacity:.55}
+button:focus-visible,select:focus-visible{outline:3px solid #52968c;outline-offset:3px}
+.hud{margin:18px 0 10px;padding:11px 13px;background:#fffaf1;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.hud strong{font-size:20px;font-variant-numeric:tabular-nums}
+#rights{display:flex;gap:6px;flex-wrap:wrap}
+.slot{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;font-weight:800;border:1px solid var(--slot);border-radius:8px;background:white;color:#243738}
+.symbol{color:var(--slot);min-width:12px}
+.slot.empty{opacity:.49}
+.slot.recovered{animation:recover .42s ease-out}
+@keyframes recover{from{background:var(--slot);color:white;transform:scale(1.16)}to{background:white;color:#243738;transform:scale(1)}}
+.slot.recovered .symbol{animation:recover-symbol .42s ease-out}
+@keyframes recover-symbol{from{color:white}to{color:var(--slot)}}
+@media(prefers-reduced-motion:reduce){.slot.recovered,.slot.recovered .symbol{animation:none}}
+.view{position:relative;overflow:hidden;border-radius:13px;background:#314c48;box-shadow:0 6px 20px #33291a24}
+canvas{width:100%;display:block;height:auto}
+.cover{position:absolute;inset:0;display:grid;place-items:center;background:#172b2885;padding:10px}
+.cover[hidden]{display:none}
+.card{background:#fff9ed;border:1px solid #b5c3b6;border-radius:14px;text-align:center;max-width:min(94%,450px);padding:clamp(11px,2.4vw,27px)}
+.card h2{margin:0 0 8px;font-size:clamp(18px,3vw,30px)}
+.card p{margin:0 0 15px;font-size:14px}
+.parcel-legend span:nth-child(4){color:#862e2b}
+.actions{justify-content:flex-start;margin-top:12px}
+.actions .status{margin-left:auto;min-height:1.4em;color:#334e4b;font-weight:700}
+#keys{display:flex;gap:6px;flex-wrap:wrap}
+#keys button{touch-action:none;min-width:44px;border-color:var(--slot)}
+@media(max-width:600px){.hud .rightsLabel{display:none}.actions .status{margin-left:0}main{padding:10px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>A-4 물류 분류</h1><p>위에서 상자를 눌러 아래 벨트로 보내고, 다섯 번째 웨이브까지 버티세요.</p></div>
+<label>인원 <select id="players"><option value="4">4인</option><option value="3">3인</option><option value="2">2인</option></select></label></header>
+<div class="hud">
+  <span>웨이브 <strong id="wave">1 / 5</strong></span>
+  <span>남은 시간 <strong id="timer">98.9초</strong></span>
+  <span class="rightsLabel">점프권</span><div id="rights"></div>
+  <span>분류 <strong id="score">0</strong></span><span>오분류 <strong id="faults">0</strong></span>
+</div>
+<div class="view">
+  <canvas id="field" width="1280" height="590" aria-label="위쪽 벨트에서 상자를 밟아 아래쪽 벨트로 보내는 고정 화면"></canvas>
+  <div id="cover" class="cover"><div class="card"><h2 id="title">물류 분류 시작</h2><p id="result">1–4 키로 각 참가자의 점프권을 씁니다. 짧게 누르면 낮게, 누르고 있으면 더 높게 뜁니다. 상승 중에 다른 키를 눌러 이어 뜁니다. × 표시 상자를 넘으려면 일반 상자 반동이 상승할 때 이어 뛰세요. 4웨이브부터는 선반 위의 색 상자도 밟을 수 있습니다. Space는 사용 가능한 권한을 골라 뛰는 테스트 입력입니다.</p><button class="primary" id="start">시작</button></div></div>
+</div>
+<p class="parcel-legend" aria-label="상자 반동 안내"><span>■ 일반</span><span>⌄ 완충 · 낮은 반동</span><span>⌃ 탄성 · 높은 반동</span><span>× 분류 금지 · 뛰어넘기</span></p>
+<div class="actions">
+ <button id="reset">다시 시작</button><button id="demo">공략 보기</button><label>시작 <select id="from"><option value="0">1웨이브</option><option value="1">2웨이브</option><option value="2">3웨이브</option><option value="3">4웨이브</option><option value="4">5웨이브</option></select></label><label>3웨이브 공략 <select id="choice"><option value="recover">회복 챙기기</option><option value="skip">회복 건너뛰기</option><option value="miss">추가 점프 놓치기</option></select></label><div id="keys"></div><p class="status" id="status" aria-live="polite"></p>
+</div>
+</main>
+<script>
+const TICK = 1/120;
+const CENTER = 430, LIMIT = 142, HALF = 19;
+const JUMP = 460, GRAVITY = 1270, HOLD_GRAVITY = 650, HOLD_TICKS = 21;
+const PARCELS = [
+  { bounce:233, fill:'#dda46d', edge:'#6a4434', rim:'#eaba8a', mark:'', label:'일반 상자' },
+  { bounce:140, fill:'#9ebfce', edge:'#325366', rim:'#c6dde3', mark:'⌄', label:'완충 상자' },
+  { bounce:410, fill:'#d7b6d4', edge:'#634865', rim:'#ead4e6', mark:'⌃', label:'탄성 상자' },
+  { bounce:170, fill:'#9a4440', edge:'#6c2524', rim:'#e4aba4', mark:'×', label:'분류 금지 상자' }
+];
+const SHELF = 140;
+const WAVES = [
+  {"speed":275,"length":1675,"boxes":[[1.907420323549356,61,68,0],[2.351147818720881,42,66,-1],[3.861038504777965,91,66,1],[4.266666666666667,80,63,-1,0,3],[4.737686482177429,109,74,-1],[6.57829014660757,71,69,2],[8.291326895565092,96,67,-1],[10.419675925925926,69,69,3],[11.262097560975608,162,80,0],[12.657495842242813,72,68,-1]],"jumps":[[155,5],[395,12],[476,5],[720,5],[930,12],[1180,5],[1265,21],[1450,5]]},
+  {"speed":300,"length":1940,"boxes":[[1.3182206799436735,65,76,-1,0,1],[2.0404705049969043,137,78,0],[3.6682224606580824,97,72,1],[5.657495842242813,72,70,2,0,1],[6.347208284140102,152,80,-1],[8.518220679943674,65,70,3],[10.520885093167701,99,72,0],[11.260030792917629,156,82,1],[14.061080004976983,75,70,-1]],"jumps":[[86,5],[165,12],[376,12],[610,5],[685,12],[950,5],[1200,12],[1271,5],[1620,5]]},
+  {"speed":335,"length":1910,"boxes":[[1.9125950380152057,89,67,0,0,1],[3.8823410013531805,56,65,-1],[4.216666666666667,72,65,-1,0,3],[4.6295500143307535,105,72,1],[6.844085346721055,67,66,2],[8.528094415659181,98,70,3],[9.25574199368516,171,82,-1],[11.213625429553266,78,72,0],[12.038687380828566,176,84,1],[13.980846325167036,92,74,-1]],"jumps":[[160,12],[390,5],[471,8],[750,5],[960,12],[1035,5],[1280,5],[1360,21],[1610,12]],"alternative":{"jumps":[[160,12],[390,21],[495,21],[750,5],[960,12],[1035,5],[1280,5],[1360,21],[1610,12]],"skip":[3]}},
+  {"speed":365,"length":2072,"boxes":[[1.0015540132770069,65,80,2,0,1],[2.4730502296784493,185,89,-1,140,2],[2.7249999999999996,68,69,-1,0,3],[3.007814021421617,226,83,0,140],[4.453009259259259,69,68,1],[5.341666666666667,46,57,-1,0,2],[5.616326895565093,96,72,2],[6.315188247384156,169,82,-1],[7.669371838111298,91,78,1],[8.965674334686515,56,73,3,0,2],[9.946408180213849,189,93,3,140],[11.489179658500372,92,83,0],[12.751554013277008,65,69,0],[13.587560240963855,145,82,1],[14.928009259259259,69,82,3],[16.119885958660014,73,71,-1]],"jumps":[[48,5],[181,12],[216,21],[464,5],[609,12],[683,5],[852,12],[1000,5],[1078,12],[1114,21],[1311,12],[1458,5],[1548,12],[1721,5],[1866,5]]},
+  {"speed":395,"length":4266,"boxes":[[0.9865526253266814,73,72,0,0,1],[2.1142361111111105,83,80,2,0,1],[3.2635083484208414,64,74,2,0,1],[3.5362975391498876,57,64,-1,0,3],[3.9729800853485067,142,86,3],[5.32544560689722,63,74,3],[6.461427748992516,98,73,1],[7.203684807256236,170,85,0],[8.575694973343488,88,77,2],[9.865674334686513,56,73,3,0,2],[11.319390879873868,247,99,2],[12.21463110956683,64,68,-1],[13.375501113585747,93,74,3,0,2],[14.841251061764348,78,79,0,0,1],[15.968220679943673,65,70,0],[16.76481647843942,148,84,1],[18.073181165099268,76,71,2],[19.301554013277006,65,73,3,0,1],[19.525,57,57,-1,0,3],[20.021306974190004,141,83,0],[21.392512404149752,58,74,1,0,2],[22.805264661081488,87,79,1,0,2],[22.991666666666664,57,64,-1,0,3],[23.239515093127807,148,78,2,140],[24.581930827886712,68,79,0,0,1],[26.031060070671376,195,91,3,140],[27.42926170468187,89,80,2],[28.684887346610342,65,76,1],[29.882381520627344,70,72,0,0,1],[30.266666666666666,58,59,-1,0,3],[30.635001391982183,162,88,1],[31.98084632516704,92,83,2],[32.925,46,58,-1,0,3],[33.21582917557615,72,83,0],[34.09166666666667,46,58,-1,0,3],[34.423597494553384,68,72,-1]],"jumps":[[50,5],[181,12],[319,5],[399,12],[566,5],[712,12],[788,5],[959,12],[1108,5],[1189,21],[1222,21],[1261,21],[1538,12],[1711,8],[1844,5],[1931,12],[2102,5],[2244,5],[2324,12],[2492,5],[2666,12],[2879,5],[3011,12],[3047,21],[3222,12],[3370,5],[3516,5],[3594,21],[3770,12],[3917,5],[4060,5]]}
+];
+const TOTAL = WAVES.reduce((a,w)=>a+w.length,0);
+function capacity(players){
+  return Array.from({length:players},(_,i)=>Math.floor(4/players)+(i<4%players?1:0));
+}
+function planGuide(caps, wave, colors, alternate=false){
+  const w=WAVES[wave], lead=colors[1];
+  const jumps=alternate?w.alternative.jumps:w.jumps;
+  // Positions are authored against the reference route at the center line.
+  const recoveries=jumps.map(()=>[]);
+  colors.forEach((slot,i)=>{
+    if(slot<0||(alternate&&w.alternative.skip.includes(i)))return;
+    const hit=Math.floor(w.boxes[i][0]/TICK);
+    const next=jumps.findIndex(([frame])=>frame>hit);
+    if(next>=0)recoveries[next].push(slot);
+  });
+  const blocked=new Set();
+  function assign(index, remaining, last){
+    if(index===jumps.length)return [];
+    const rights=remaining.slice();
+    for(const slot of recoveries[index]){
+      if(rights[slot]===caps[slot])return null;
+      rights[slot]++;
+    }
+    const key=index+'|'+rights.join('');
+    if(blocked.has(key))return null;
+    const nextRecovery=recoveries.slice(index+1).find(slots=>slots.length)??[];
+    const slots=rights.map((_,slot)=>slot).filter(slot=>rights[slot]>0);
+    slots.sort((a,b)=>Number(nextRecovery.includes(b))-Number(nextRecovery.includes(a))
+      ||Number(a===last)-Number(b===last)||rights[b]-rights[a]);
+    for(const slot of slots){
+      if(wave===2){
+        const receiver=colors[3];
+        if(index===0&&slot!==colors[0])continue;
+        if(index===1&&slot!==receiver)continue;
+        if((index===2||(index===3&&alternate))&&slot===receiver)continue;
+        if(index===3&&!alternate&&slot!==receiver)continue;
+      }
+      if(wave===1&&index<=2&&(slot===lead)===(index===1))continue;
+      rights[slot]--;
+      const tail=assign(index+1,rights,slot);
+      rights[slot]++;
+      if(tail){
+        const [frame,duration]=jumps[index];
+        return [[frame,slot,duration],...tail];
+      }
+    }
+    blocked.add(key);
+    return null;
+  }
+  return assign(0,caps,-1);
+}
+function canUseColors(caps, wave, colors){
+  return planGuide(caps,wave,colors)&&
+    (!WAVES[wave].alternative||planGuide(caps,wave,colors,true));
+}
+function rollColors(players, previous){
+  const caps=capacity(players);
+  return WAVES.map((w,wave)=>{
+    for(let attempt=0;attempt<24;attempt++){
+      const colors=w.boxes.map(box=>box[3]<0?-1:Math.floor(Math.random()*players));
+      if(colors.every((slot,i)=>slot===previous?.[wave]?.[i]))continue;
+      if(canUseColors(caps,wave,colors))return colors;
+    }
+    const first=Math.floor(Math.random()*players);
+    for(let i=0;i<players;i++){
+      const colors=w.boxes.map(box=>box[3]<0?-1:(box[3]+first+i)%players);
+      if(canUseColors(caps,wave,colors))return colors;
+    }
+    throw new Error('No playable color layout for wave '+(wave+1));
+  });
+}
+function makeRun(players, wave=0, colors=rollColors(players)){
+  const caps=capacity(players);
+  return {players,caps,rights:caps.slice(),colors,wave, frame:0,time:0,
+    x:CENTER,y:0,vy:0,hold:0,handled:0,processed:[],badgeTaken:false,
+    effects:[],marked:[],started:[],refilledAt:caps.map(()=>-Infinity),lastJump:null,lastFault:-1000,faults:0,
+    score:0,failed:false,cleared:false,pushing:false};
+}
+function jump(s, slot, duration){
+  if(slot<0 || !s.rights[slot] || (s.y>0 && s.vy<=0)) return false;
+  s.rights[slot]--;
+  s.lastJump={slot,time:s.time,duration};
+  s.vy=JUMP;
+  s.hold=duration;
+  return true;
+}
+function boxX(w,box,frame){ return CENTER+w.speed*(box[0]-frame*TICK); }
+function step(s, action=-1, duration=HOLD_TICKS, record=true){
+  if(s.failed||s.cleared)return;
+  const w=WAVES[s.wave];
+  const gap=s.handled===w.boxes.length;
+  const jumped=!gap && jump(s,action,duration);
+  let nextY=Math.max(0,s.y+s.vy*TICK);
+  let nextV=nextY===0?0:s.vy-(s.hold>0 && s.vy>0 ? HOLD_GRAVITY:GRAVITY)*TICK;
+  s.hold=Math.max(0,s.hold-1);
+  const previousX=s.x;
+  if(gap && s.wave<WAVES.length-1)s.x=Math.min(CENTER,s.x+225*TICK);
+  s.pushing=false;
+  for(let i=0;i<w.boxes.length;i++){
+    if(s.processed[i])continue;
+    const box=w.boxes[i],x=boxX(w,box,s.frame), nx=x-w.speed*TICK;
+    const h=box[1], half=box[2]/2, base=box[4]??0, kind=box[5]??0;
+    if(nx+half<s.x-HALF){ s.processed[i]=2;s.handled++; continue; }
+    if(s.vy<=0 && s.y>=h && nextY<=h){
+      const fraction=(s.y-h)/(s.y-nextY||1);
+      const at=x+(nx-x)*fraction;
+      if(Math.abs(s.x-at)<=half+HALF-4){
+        nextY=h;nextV=PARCELS[kind].bounce;s.hold=0;
+        s.handled++;
+        if(kind===3){
+          s.processed[i]=3;
+          s.faults++;
+          s.lastFault=s.time;
+          s.x-=s.wave===4?100:76;
+          if(record)s.effects.push({x:at,h,born:s.time,fault:true});
+          continue;
+        }
+        s.processed[i]=1;s.score++;
+        const color=s.colors[s.wave][i];
+        const refill=color>=0&&s.rights[color]<s.caps[color];
+        if(refill){
+          s.rights[color]++;
+          s.refilledAt[color]=s.time;
+        }
+        if(record){
+          s.effects.push({x:at,h:h-base,base,half,color,kind,born:s.time,refill});
+          s.marked.push({wave:s.wave,box:i,frame:s.frame,color,kind,refill,rights:[...s.rights]});
+        }
+        continue;
+      }
+    }
+    if(!base && nextY<h-.1 && nx-half<s.x+HALF && x-half>=previousX+HALF-w.speed*TICK-.1 && nx+half>previousX-HALF){
+      s.x=nx-half-HALF;
+      s.pushing=true;
+    }
+  }
+  s.y=nextY;s.vy=nextV;
+  s.frame++;s.time++;
+  if(s.x-HALF<=LIMIT){s.failed=true;return jumped;}
+  if(s.wave<WAVES.length-1 && !s.badgeTaken && s.handled===w.boxes.length &&
+      badgeX(s)>=s.x-35 && badgeX(s)<=s.x+40 && s.y<=48){
+    if(record)s.started.push({wave:s.wave,frame:s.frame,before:[...s.rights],x:s.x});
+    s.rights=s.caps.slice();s.badgeTaken=true;
+  }
+  if(s.frame>=w.length && (s.wave===WAVES.length-1 || (s.badgeTaken && s.x===CENTER))){
+    if(s.wave===WAVES.length-1){s.cleared=true;return jumped;}
+    s.wave++;s.frame=0;s.handled=0;s.processed=[];s.badgeTaken=false;
+  }
+  return jumped;
+}
+function badgeX(s){ const w=WAVES[s.wave];return Math.max(CENTER+12,CENTER+210-(s.frame-(w.length-150))*2.1); }
+
+const get=id=>document.getElementById(id);
+const c=get('field').getContext('2d');
+const W=1280,H=590,TOP=388,LOWER=532;
+const slots=[
+  {name:'빨강',ink:'#bb3f40',mark:'●'},
+  {name:'파랑',ink:'#2b67a8',mark:'■'},
+  {name:'노랑',ink:'#a66c00',mark:'◆'},
+  {name:'초록',ink:'#237752',mark:'▲'},
+];
+let state=makeRun(4), running=false, auto=false, previous=0, carry=0;
+const pendingJumps=[], heldInputs=new Map();
+let guide=[], activeJump=null, shown='', lastNotice='';
+function rectangle(x,y,w,h,r,color,stroke){
+  c.beginPath();c.roundRect(x,y,w,h,r);
+  if(color){c.fillStyle=color;c.fill();}
+  if(stroke){c.lineWidth=2;c.strokeStyle=stroke;c.stroke();}
+}
+function line(color,width,...points){
+  c.beginPath();c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);
+  c.lineWidth=width;c.strokeStyle=color;c.stroke();
+}
+function font(value,x,y,size,color,align='left',weight=700){
+  c.font=weight+' '+size+'px "Noto Sans KR", sans-serif';c.textAlign=align;c.fillStyle=color;c.fillText(value,x,y);
+}
+function oval(x,y,rx,ry,fill,edge){
+  c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();
+  if(edge){c.lineWidth=2.5;c.strokeStyle=edge;c.stroke();}
+}
+const backdrop=document.createElement('canvas');
+backdrop.width=W;backdrop.height=H;
+const bg=backdrop.getContext('2d');
+const wash=bg.createLinearGradient(0,0,0,H);
+wash.addColorStop(0,'#efe0c3');wash.addColorStop(1,'#d5b88f');
+bg.fillStyle=wash;bg.fillRect(0,0,W,H);
+bg.fillStyle='#e5d3b0';bg.fillRect(0,510,W,80);
+bg.fillStyle='#ba9d77';bg.fillRect(0,52,W,8);
+for(const left of [70,990]){
+  bg.fillStyle='#bca58066';bg.fillRect(left,94,200,280);
+  for(let y=128;y<340;y+=76){
+    bg.fillStyle='#f1dbb5';bg.fillRect(left+8,y,184,60);
+    bg.fillStyle='#bca580';bg.fillRect(left+8,y+60,184,6);
+    bg.fillStyle='#c8ab80';bg.fillRect(left+20,y+16,45,44);bg.fillRect(left+78,y+24,75,36);
+  }
+}
+for(const x of [340,645,931]){
+  bg.fillStyle='#fff1c9';bg.fillRect(x-58,98,116,103);
+  bg.fillStyle='#bfaa86';bg.fillRect(x-58,145,116,6);bg.fillRect(x-3,98,6,103);
+}
+function belt(y,speed){
+  rectangle(-3,y,W+6,44,4,'#4e6c66','#294947');
+  rectangle(-2,y+5,W+4,22,4,'#334e4d');
+  line('#d5deca',3,[0,y],[W,y]);
+  const offset=(state.time*TICK*speed%46+46)%46;
+  for(let x=-46+offset;x<W+35;x+=46){
+    oval(x,y+17,10,7,'#90a59b');
+    line('#425b57',1.5,[x-6,y+17],[x+6,y+17]);
+  }
+  for(let x=74;x<W;x+=188){
+    rectangle(x,y+43,13,41,4,'#596c62');
+    rectangle(x-13,y+82,38,8,3,'#485f58');
+  }
+}
+function box(x,y,w,h,symbol,kind=0){
+  const parcel=PARCELS[kind];
+  rectangle(x-w/2,y-h,w,h,5,parcel.fill,parcel.edge);
+  rectangle(x-w/2+3,y-h+4,w-6,6,2,parcel.rim);
+  rectangle(x-8,y-h+1,16,Math.min(17,h*.26),2,'#f4dcab');
+  if(symbol>=0){
+    const col=slots[symbol];
+    rectangle(x-16,y-h/2-9,32,25,5,col.ink);
+    font(col.mark,x,y-h/2+10,17,'#fff','center');
+  }else if(!kind){
+    line('#a37050',2,[x-11,y-h/2+3],[x+11,y-h/2+3]);
+  }
+  if(kind)font(parcel.mark,x,y-(symbol>=0?6:12),23,kind===3?'#fff4d4':parcel.edge,'center',900);
+}
+function chick(){
+  const x=state.x,y=TOP-state.y;
+  c.save();
+  c.translate(x,y);c.scale(1.25,1.25);c.translate(-x,-y);
+  const s=state.pushing?0:Math.sin(state.time*.31)*3.4;
+  oval(x+8,y-3,6,4,'#8d4c2e');oval(x-8+s,y-3,6,4,'#8d4c2e');
+  oval(x,y-22,21,19,'#fbd24b','#825522');
+  oval(x-7,y-19,10,6,'#edaa35');
+  rectangle(x-13,y-41,27,9,4,'#3d6a5e','#234b47');
+  rectangle(x+7,y-34,15,4,2,'#3d6a5e');
+  oval(x+8,y-28,2.8,3.3,'#3a2b29');
+  c.fillStyle='#b96830';c.beginPath();c.moveTo(x+18,y-24);c.lineTo(x+26,y-20);c.lineTo(x+18,y-17);c.closePath();c.fill();
+  if(state.pushing){
+    line('#b2473b',3,[x-31,y-32],[x-42,y-32]);line('#b2473b',3,[x-29,y-18],[x-39,y-18]);
+  }
+  c.restore();
+}
+function drawShelf(){
+  const y=TOP-SHELF;
+  rectangle(200,y+4,W-206,10,4,'#617a73');
+  line('#b5c6ad',3,[200,y+4],[W,y+4]);
+  for(let x=224;x<W;x+=83)line('#485e58',2,[x+6,y+7],[x,y+10],[x+6,y+13]);
+  rectangle(203,y-23,63,19,4,'#2d564d');
+  font('선반',234,y-9,13,'#fffaec','center');
+}
+function paint(){
+  c.drawImage(backdrop,0,0);
+  if(WAVES[state.wave].boxes.some(box=>box[4]))drawShelf();
+  belt(LOWER,157);belt(TOP,-WAVES[state.wave].speed);
+  c.fillStyle='#b4494426';c.fillRect(0,TOP-117,LIMIT,117);
+  for(let y=TOP-121;y<TOP;y+=13)line('#a13f3a',2,[LIMIT,y],[LIMIT,y+7]);
+  font('퇴장선',LIMIT-7,TOP-103,17,'#803834','right');
+  line('#8da8a3',2,[CENTER-13,TOP+67],[CENTER+13,TOP+67]);
+  const w=WAVES[state.wave];
+  w.boxes.forEach((b,i)=>{
+    const x=boxX(w,b,state.frame);
+    if((state.processed[i]===1||state.processed[i]===3)||x-b[2]/2>W||x+b[2]/2<0)return;
+    const base=b[4]??0;
+    box(x,TOP-base,b[2],b[1]-base,state.colors[state.wave][i],b[5]);
+  });
+  for(const e of state.effects){
+    const t=(state.time-e.born)*TICK;
+    if(e.fault){
+      if(t<.34){
+        const spread=t*82;
+        c.save();c.globalAlpha=1-t/.34;
+        font('×',e.x,TOP-e.h-12-spread,31+spread,'#c44234','center',900);
+        c.restore();
+      }
+      continue;
+    }
+    const fall=Math.min(1,t/.36);
+    const x=e.x+Math.max(0,t-.36)*157;
+    if(x>=W+e.half||t<0)continue;
+    const stomp=Math.max(0,1-t/.10), land=Math.max(0,1-Math.abs(t-.38)/.07);
+    const sortedHeight=e.h+(Math.min(e.h,66)-e.h)*fall;
+    box(x,TOP-e.base+(LOWER-TOP+e.base)*fall*fall,e.half*2*(1+stomp*.14+land*.07),
+        sortedHeight*(1-stomp*.23-land*.10),e.color,e.kind);
+    if(t<.26){
+      line('#fff7db',3,[e.x-16,TOP-e.base-e.h-5],[e.x-26,TOP-e.base-e.h-15]);
+      line('#fff7db',3,[e.x+14,TOP-e.base-e.h-7],[e.x+23,TOP-e.base-e.h-17]);
+    }
+    if(t>=.36&&t<.53){
+      const spread=(t-.36)*100;
+      c.save();c.globalAlpha=1-(t-.36)/.17;
+      line('#fff2ce',3,[x-e.half-spread,LOWER-3],[x-e.half+9-spread,LOWER-8]);
+      line('#fff2ce',3,[x+e.half-9+spread,LOWER-8],[x+e.half+spread,LOWER-3]);
+      c.restore();
+    }
+    if(e.refill&&t<.74)
+      font(slots[e.color].mark+' +1',e.x,TOP-e.base-e.h-58-t*35,25,slots[e.color].ink,'center',900);
+  }
+  if(state.wave<WAVES.length-1 && state.handled===w.boxes.length && !state.badgeTaken){
+    const x=badgeX(state);
+    rectangle(x-27,TOP-54,54,54,10,'#297262','#164f45');
+    font('↻',x,TOP-12,39,'#fff4db','center',800);
+  }
+  chick();
+}
+function holdLabel(duration){
+  return duration<8?'짧게':duration<17?'중간':'길게';
+}
+function render(){
+  const w=WAVES[state.wave];
+  get('wave').textContent=(state.wave+1)+' / '+WAVES.length;
+  const remaining = Math.max(0,w.length-state.frame)+WAVES.slice(state.wave+1).reduce((sum,next)=>sum+next.length,0);
+  get('timer').textContent=(remaining*TICK).toFixed(1)+'초';
+  get('score').textContent=state.score;
+  get('faults').textContent=state.faults;
+  const recovered=state.refilledAt.map(time=>state.time-time<50);
+  const signature=state.rights.join('/')+recovered.join('/');
+  if(signature!==shown){
+    shown=signature;
+    get('rights').innerHTML=state.rights.map((n,i)=>
+      '<span class="slot '+(n?'':'empty')+(recovered[i]?' recovered':'')+'" style="--slot:'+slots[i].ink+'" aria-label="'+slots[i].name+' 권한 '+n+'회"><span class="symbol">'+slots[i].mark+'</span>'+n+'</span>').join('');
+  }
+  const recent=state.marked.at(-1);
+  const notice=state.failed?'퇴장선 밖으로 밀렸습니다.':state.cleared?'모든 웨이브 생존 완료':
+     state.time-state.lastFault<90?'분류 금지 상자 · 뒤로 밀렸습니다.':
+     state.pushing?'밀리는 중 · 점프해서 빠져나오세요.':
+     state.badgeTaken?'전원 회복 완료 · 다음 웨이브 준비':
+     state.handled===w.boxes.length&&state.wave<WAVES.length-1?'중앙 복귀 · 전원 회복 접근 중':
+     auto&&state.lastJump&&state.time-state.lastJump.time<45?slots[state.lastJump.slot].name+' · '+holdLabel(state.lastJump.duration):
+     recent?.wave===state.wave&&recent.refill&&state.frame-recent.frame<75?slots[recent.color].name+' 점프권 +1':
+     state.wave===0&&state.frame>=408&&state.frame<516?'일반 상자를 밟은 뒤 상승 중에 이어 뛰세요.':
+     state.wave===2&&state.frame>=380&&state.frame<620?
+       (state.processed[3]===2?'회복 상자를 건너뜀 · 남은 권한으로 이어가기':'일반 → 빨간 상자 → 회복 상자'):
+     recent?.wave===state.wave&&recent.kind&&state.frame-recent.frame<44?PARCELS[recent.kind].label+' 반동':
+     state.wave===3&&state.frame>=265&&state.frame<365?'탄성 반동으로 금지 상자를 넘고 선반에 착지하세요.':
+     state.wave===3&&state.frame>=580&&state.frame<685?'탄성 상자 뒤에 회복 상자가 옵니다.':
+     state.wave===4&&state.frame>=285&&state.frame<=430?'파란 완충 상자를 밟으면 바로 이어 뛰세요. 뒤에 빨간 상자가 옵니다.':
+     state.wave===4&&state.frame>=2220&&state.frame<2334?'마지막 구간 · 완충 상자 뒤에 빨간 상자':
+     state.wave===4&&state.frame>=2632&&state.frame<2780?'탄성 반동으로 빨간 상자를 넘고 선반으로':'';
+  if(notice!==lastNotice){lastNotice=notice;get('status').textContent=notice;}
+  const end=state.failed||state.cleared;
+  if(end){
+    get('cover').hidden=false;
+    get('title').textContent=state.cleared?'마감 완료':'분류 중단';
+    get('result').textContent=state.cleared?'모든 웨이브를 버텼습니다. 분류 '+state.score+'개.':'상자에 밀려 왼쪽 퇴장선을 넘었습니다.';
+    get('start').textContent='다시 도전';
+  }
+  get('players').disabled=running&&!end;
+  get('demo').textContent=auto&&running&&!end?'직접 플레이':'공략 보기';
+  paint();
+}
+function setKeys(){
+  const root=get('keys');
+  root.replaceChildren();
+  for(let i=0;i<state.players;i++){
+    const b=document.createElement('button');
+    b.textContent=(i+1)+' '+slots[i].mark;
+    b.setAttribute('aria-label',slots[i].name+' 점프');
+    b.style.setProperty('--slot',slots[i].ink);
+    b.onpointerdown=e=>{
+      e.preventDefault();b.setPointerCapture(e.pointerId);queue(i,e.pointerId);
+    };
+    b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>release(e.pointerId);
+    b.onclick=e=>{if(e.detail===0)queue(i);};
+    root.append(b);
+  }
+}
+function start(watch=false, preserveColors=false){
+  const players=Number(get('players').value);
+  const colors=state.players===players?state.colors:rollColors(players);
+  const from=Number(get('from').value);
+  state=makeRun(players,from,watch||preserveColors?colors:rollColors(players,colors));
+  const choice=get('choice').value;
+  const skipGuide=choice==='skip';
+  guide=watch?WAVES.map((_,wave)=>{
+    const alternate=wave===2&&skipGuide;
+    const route=planGuide(state.caps,wave,state.colors[wave],alternate);
+    return wave===2&&choice==='miss'?route.filter(jump=>jump[0]!==WAVES[2].jumps[2][0]):route;
+  }):[];
+  clearJumpInputs();
+  auto=watch;running=true;carry=0;get('cover').hidden=true;
+  document.activeElement?.blur();render();
+}
+function clearJumpInputs(){
+  pendingJumps.length=0;
+  heldInputs.clear();
+  activeJump=null;
+}
+function queue(slot, source=null){
+  if(!running||auto||state.failed||state.cleared||heldInputs.has(source))return;
+  const input={slot,held:source!==null};
+  if(input.held)heldInputs.set(source,input);
+  pendingJumps.push(input);
+}
+function release(source){
+  const input=heldInputs.get(source);
+  if(input)input.held=false;
+  heldInputs.delete(source);
+}
+function loop(now){
+  if(running&&previous){
+    carry+=Math.min(.05,(now-previous)/1000);
+    while(carry>=TICK&&!state.failed&&!state.cleared){
+      if(auto){
+        const j=guide[state.wave].find(j=>j[0]===state.frame);
+        step(state,j?.[1]??-1,j?.[2]??21);
+      }else{
+        if(!activeJump?.held)state.hold=0;
+        const input=pendingJumps.shift();
+        const slot=input?.slot===4?state.rights.findIndex(Boolean):(input?.slot??-1);
+        if(step(state,slot,input?.held?HOLD_TICKS:1))activeJump=input;
+      }
+      carry-=TICK;
+    }
+    render();
+    if(state.failed||state.cleared)running=false;
+  }
+  previous=now;
+  requestAnimationFrame(loop);
+}
+const keySlot={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3,Space:4};
+window.addEventListener('keydown',e=>{
+  if(e.code==='KeyR'){if(!e.repeat)start();return;}
+  if(e.target instanceof HTMLButtonElement||e.target instanceof HTMLSelectElement)return;
+  if(!(e.code in keySlot)||e.repeat)return;
+  e.preventDefault();queue(keySlot[e.code],e.code);
+});
+window.addEventListener('keyup',e=>release(e.code));
+window.addEventListener('blur',clearJumpInputs);
+get('players').onchange=()=>{state=makeRun(Number(get('players').value));setKeys();render();};
+for(const id of ['from','choice']){
+  get(id).onchange=()=>{if(auto&&running)start(true,true);};
+}
+get('start').onclick=get('reset').onclick=()=>start();
+get('demo').onclick=()=>start(!(auto&&running),true);
+setKeys();render();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

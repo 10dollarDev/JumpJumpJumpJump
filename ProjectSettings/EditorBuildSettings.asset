@@ -35,6 +35,12 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterA/CA_S02_Burger.unity
     guid: b29d105cc7a09014dacf9e114f6507de
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterA/CA_S03_WindowCleaning.unity
+    guid: 18ddc0813a64a9b4ba7d44b4d346880f
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterA/CA_S04_Conveyor.unity
+    guid: a9a723bfac585624b8777950abd4716f
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

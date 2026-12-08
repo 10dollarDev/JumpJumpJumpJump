@@ -16,7 +16,7 @@ namespace JJJJ.ChapterA.StageA02
     }
 
     public enum ServingSide { Left, Right }
-    public enum BurgerStagePhase { Working, ExitOpen, Cleared, FailedOrderLimit, FailedTimeLimit }
+    public enum BurgerStagePhase { Working, ExitOpen, Cleared, FailedTimeLimit }
     public enum BurgerSubmission { Ignored, Rejected, Accepted, ExitOpened }
 
     /// <summary>
@@ -25,9 +25,8 @@ namespace JJJJ.ChapterA.StageA02
     /// </summary>
     public sealed class BurgerStageRules
     {
-        public const double TimeLimitSeconds = 105;
+        public const double TimeLimitSeconds = 84;
         public const int OrderTarget = 5;
-        public const int AllowedWrongOrders = 2;
 
         // Each entry is a mask of excluded ingredients. Order within a burger does not matter.
         private static readonly byte[] Exclusions = { 1, 2, 3, 4, 6, 9, 10, 12, 16, 17, 18, 24 };
@@ -101,8 +100,6 @@ namespace JJJJ.ChapterA.StageA02
             if (!correct)
             {
                 WrongOrders++;
-                if (WrongOrders > AllowedWrongOrders)
-                    Phase = BurgerStagePhase.FailedOrderLimit;
                 return BurgerSubmission.Rejected;
             }
 

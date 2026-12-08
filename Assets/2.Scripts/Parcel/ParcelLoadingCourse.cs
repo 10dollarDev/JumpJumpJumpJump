@@ -11,6 +11,8 @@ namespace JumpJumpJumpJump.Parcel
         Ready, Launched, SoftBounce, Center, Front, Back, Dropped, Loaded, Departed
     }
 
+    public enum ParcelThrowHeight : byte { Regular, Low, High }
+
     public struct ParcelState : INetworkSerializable, IEquatable<ParcelState>
     {
         public Vector2 Position;
@@ -19,6 +21,8 @@ namespace JumpJumpJumpJump.Parcel
         public uint Attempt;
         public bool Active;
         public ParcelCue Cue;
+        public ParcelThrowHeight Height;
+        public bool Preparing;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -28,17 +32,20 @@ namespace JumpJumpJumpJump.Parcel
             serializer.SerializeValue(ref Attempt);
             serializer.SerializeValue(ref Active);
             serializer.SerializeValue(ref Cue);
+            serializer.SerializeValue(ref Height);
+            serializer.SerializeValue(ref Preparing);
         }
 
         public bool Equals(ParcelState other) => Position.Equals(other.Position) && TruckOffset.Equals(other.TruckOffset)
-            && Loaded == other.Loaded && Attempt == other.Attempt && Active == other.Active && Cue == other.Cue;
+            && Loaded == other.Loaded && Attempt == other.Attempt && Active == other.Active && Cue == other.Cue
+            && Height == other.Height && Preparing == other.Preparing;
     }
 
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(SharedCharacterNetworkController), typeof(BoxCollider2D))]
     public sealed class ParcelLoadingCourse : NetworkBehaviour
     {
-        public const int Target = 3;
+        public const int Target = 4;
 
         [SerializeField] private Transform launcher;
         [SerializeField] private Transform bedLeft;
@@ -46,10 +53,16 @@ namespace JumpJumpJumpJump.Parcel
         [SerializeField] private Transform returnPoint;
         [SerializeField] private Transform parcelArt;
         [SerializeField] private Transform truck;
+        [SerializeField] private GameObject[] loadedParcels;
         [SerializeField] private GameObject turnWall;
         [SerializeField] private GameObject finish;
         [SerializeField] private Transform finishLine;
         [SerializeField] private TMP_Text deliveryText;
+        [SerializeField] private TMP_Text throwHeightText;
+        [SerializeField] private float lowLaunchOffset = -.22f;
+        [SerializeField] private float lowLaunchVelocityY = 2.5f;
+        [SerializeField] private float highLaunchOffset = 6.43f;
+        [SerializeField, Min(.1f)] private float lowWarningSeconds = .7f;
         [SerializeField, Min(.01f)] private float halfBox = .30f;
         [SerializeField] private Vector2 launchVelocity = new(5.61f, .85f);
         [SerializeField, Min(.1f)] private float gravity = 12f;
@@ -73,6 +86,11 @@ namespace JumpJumpJumpJump.Parcel
         private uint displayedAttempt;
         private bool displayedActive;
         private int displayedLoads = -1;
+        private readonly ParcelThrowHeight[] throwOrder = new ParcelThrowHeight[Target];
+        private float preparationRemaining;
+        private int jumpsSinceLaunch;
+        private bool highOpeningCompleted;
+        private bool risingDoubleJump;
 
         public ParcelState State => synchronized.Value;
 
@@ -90,12 +108,14 @@ namespace JumpJumpJumpJump.Parcel
         public override void OnNetworkSpawn()
         {
             character.StageStateChanged += OnStageStateChanged;
+            if (IsServer) jump.JumpStarted += OnJumpStarted;
             OnStageStateChanged();
         }
 
         public override void OnNetworkDespawn()
         {
             character.StageStateChanged -= OnStageStateChanged;
+            if (IsServer) jump.JumpStarted -= OnJumpStarted;
         }
 
         private void OnStageStateChanged()
@@ -111,6 +131,7 @@ namespace JumpJumpJumpJump.Parcel
                 case SharedGamePhase.WaitingForPlayers:
                     initialized = false;
                     leftReturnPoint = false;
+                    preparationRemaining = 0f;
                     synchronized.Value = default;
                     SetGate(false);
                     break;
@@ -127,8 +148,18 @@ namespace JumpJumpJumpJump.Parcel
             if (!initialized)
             {
                 initialized = true;
-                if (!Launch(ref state)) initialized = false;
+                ShuffleThrows();
+                BeginSupply(ref state);
                 previousHead = head;
+            }
+            else if (state.Preparing)
+            {
+                preparationRemaining -= step;
+                if (preparationRemaining <= 0)
+                {
+                    character.SetStageSectionPaused(false);
+                    Launch(ref state);
+                }
             }
             else if (state.Loaded == Target)
             {
@@ -140,26 +171,72 @@ namespace JumpJumpJumpJump.Parcel
                 bool inReturn = head.x <= returnPoint.position.x;
                 if (!inReturn) leftReturnPoint = true;
                 if (state.Active) AdvanceBox(ref state, head, step);
-                else if (leftReturnPoint && inReturn && movement.IsMovingRight && Launch(ref state))
-                    leftReturnPoint = false;
+                else if (leftReturnPoint && inReturn && movement.IsMovingRight)
+                    BeginSupply(ref state);
             }
 
             synchronized.Value = state;
             previousHead = head;
         }
 
-        private bool Launch(ref ParcelState state)
+        private void ShuffleThrows()
         {
-            if (!permissions.TryRecover(true, default)) return false;
+            throwOrder[0] = ParcelThrowHeight.Regular;
+            throwOrder[1] = ParcelThrowHeight.Low;
+            throwOrder[2] = ParcelThrowHeight.High;
+            throwOrder[3] = (ParcelThrowHeight)UnityEngine.Random.Range(0, 3);
+            for (int i = Target - 1; i > 0; i--)
+            {
+                int other = UnityEngine.Random.Range(0, i + 1);
+                (throwOrder[i], throwOrder[other]) = (throwOrder[other], throwOrder[i]);
+            }
+        }
+
+        private void BeginSupply(ref ParcelState state)
+        {
+            leftReturnPoint = false;
+            state.Height = throwOrder[state.Loaded];
+            state.Preparing = true;
+            if (state.Height == ParcelThrowHeight.Low)
+            {
+                preparationRemaining = lowWarningSeconds;
+                character.SetStageSectionPaused(true);
+            }
+            else
+            {
+                preparationRemaining = 0f;
+                Launch(ref state);
+            }
+        }
+
+        private void OnJumpStarted(bool chainedWhileRising)
+        {
+            jumpsSinceLaunch++;
+            if (jumpsSinceLaunch == 2) risingDoubleJump = chainedWhileRising;
+        }
+
+        private void Launch(ref ParcelState state)
+        {
+            if (!permissions.TryRecover(true, default)) return;
+            state.Preparing = false;
             state.Attempt++;
             state.Position = launcher.position;
+            state.Position.y += state.Height switch
+            {
+                ParcelThrowHeight.Low => lowLaunchOffset,
+                ParcelThrowHeight.High => highLaunchOffset,
+                _ => 0f
+            };
             state.Active = true;
             state.Cue = ParcelCue.Launched;
             velocity = launchVelocity;
+            if (state.Height == ParcelThrowHeight.Low) velocity.y = lowLaunchVelocityY;
             drift = velocity.x;
             contactCooldown = .08f;
             hadWalkingBounce = false;
-            return true;
+            jumpsSinceLaunch = 0;
+            highOpeningCompleted = false;
+            risingDoubleJump = false;
         }
 
         private Vector2 ReadHead()
@@ -184,22 +261,27 @@ namespace JumpJumpJumpJump.Parcel
                 float x = Mathf.Lerp(from.x, to.x, crossing);
                 if (x - halfBox >= bedLeft.position.x && x + halfBox <= bedRight.position.x)
                 {
+                    state.Position = new Vector2(x, bedHeight + halfBox);
                     state.Loaded++;
                     state.Active = false;
                     state.Cue = state.Loaded == Target ? ParcelCue.Departed : ParcelCue.Loaded;
+                    if (state.Loaded < Target) state.Height = throwOrder[state.Loaded];
                     if (state.Loaded == Target) SetGate(true);
                     return;
                 }
             }
 
             contactCooldown -= step;
-            if (!hadWalkingBounce && contactCooldown <= 0f &&
+            bool canHead = state.Height != ParcelThrowHeight.High || highOpeningCompleted ||
+                (jumpsSinceLaunch == 2 && risingDoubleJump);
+            if (canHead && !hadWalkingBounce && contactCooldown <= 0f &&
                 Crosses(oldBottom - previousHead.y, bottom - head.y, out crossing))
             {
                 float offset = Mathf.Lerp(from.x - previousHead.x, to.x - head.x, crossing);
                 float reach = player.bounds.extents.x + halfBox;
                 if (Mathf.Abs(offset) <= reach)
                 {
+                    highOpeningCompleted = true;
                     Bounce(ref state, offset, reach, (head.y - previousHead.y) / step);
                     to.y = head.y + halfBox + .025f;
                 }
@@ -254,6 +336,15 @@ namespace JumpJumpJumpJump.Parcel
         private void LateUpdate()
         {
             ParcelState state = State;
+            if (throwHeightText)
+                throwHeightText.text = state.Loaded == Target || (!state.Preparing && state.Attempt == 0)
+                    ? string.Empty
+                    : (state.Active ? "BOX: " : "NEXT: ") + (state.Height switch
+                    {
+                        ParcelThrowHeight.Low => "LOW",
+                        ParcelThrowHeight.High => "HIGH",
+                        _ => "REGULAR"
+                    });
             SetGate(state.Loaded == Target);
             parcelArt.gameObject.SetActive(state.Active);
             if (state.Active)
@@ -271,6 +362,8 @@ namespace JumpJumpJumpJump.Parcel
             if (displayedLoads != state.Loaded)
             {
                 deliveryText.text = $"{state.Loaded}/{Target}";
+                for (int i = 0; i < loadedParcels.Length; i++)
+                    loadedParcels[i].SetActive(i < state.Loaded);
                 displayedLoads = state.Loaded;
             }
         }
