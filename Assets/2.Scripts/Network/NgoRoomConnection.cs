@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading.Tasks;
 using Netcode.Transports;
 using Steamworks;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -21,6 +22,7 @@ namespace JumpJumpJumpJump.Networking
     public sealed class NgoRoomConnection : RoomConnection
     {
         private const int MaxPlayers = 4;
+        private const string SteamRosterMessage = "Room.SteamRoster";
 #if JJJJ_DIRECT_TEST
         private const ushort DefaultPort = 7777;
         [SerializeField, Tooltip("개발 중 Steam 대신 로컬 또는 IP 직접 연결을 사용")]
@@ -36,8 +38,11 @@ namespace JumpJumpJumpJump.Networking
         private string stageSelectionSceneName = "02_StageSelect";
         private readonly HashSet<ulong> admittedClients = new HashSet<ulong>();
         private readonly HashSet<ulong> connectedPlayers = new HashSet<ulong>();
+        private readonly Dictionary<ulong, ulong> playerSteamIds = new Dictionary<ulong, ulong>();
         private NetworkManager manager;
         private SteamNetworkingSocketsTransport steamTransport;
+        private Callback<PersonaStateChange_t> personaChanged;
+        private ulong localSteamId;
         private NetworkSceneManager networkScenes;
         private string loadingSceneName;
         private bool lobbyReturnPending;
@@ -144,6 +149,11 @@ namespace JumpJumpJumpJump.Networking
                 }
                 bool started = isHost ? manager.StartHost() : manager.StartClient();
                 if (!started) throw new InvalidOperationException("네트워크를 시작하지 못했습니다.");
+                if (localSteamId != 0)
+                {
+                    personaChanged = Callback<PersonaStateChange_t>.Create(OnPersonaChanged);
+                    if (!isHost) manager.CustomMessagingManager.RegisterNamedMessageHandler(SteamRosterMessage, ReceiveSteamRoster);
+                }
                 networkScenes = manager.SceneManager;
                 networkScenes.OnSceneEvent += OnSceneEvent;
                 await WaitForConnectionAsync(isHost);
@@ -193,6 +203,7 @@ namespace JumpJumpJumpJump.Networking
                 return false;
             }
 
+            localSteamId = localId;
             steamTransport = gameObject.AddComponent<SteamNetworkingSocketsTransport>();
             steamTransport.ConnectToSteamID = hostId;
             manager.NetworkConfig.NetworkTransport = steamTransport;
@@ -534,6 +545,7 @@ namespace JumpJumpJumpJump.Networking
             stopping = true;
             try
             {
+                ClearSteamRoster();
                 UnsubscribeSceneEvents();
                 if (!manager) return true;
                 if (manager.IsListening || manager.IsClient || manager.IsServer || manager.ShutdownInProgress)
@@ -565,7 +577,8 @@ namespace JumpJumpJumpJump.Networking
         {
             if (stopping || destroyed || (!IsInRoom && State != RoomState.Connecting)) return;
             // 새 참가자는 기존 참가자 목록도 받고, 이후 입장·퇴장 이벤트로 갱신합니다.
-            if (data.EventType == ConnectionEvent.ClientConnected || data.EventType == ConnectionEvent.PeerConnected)
+            bool connected = data.EventType == ConnectionEvent.ClientConnected || data.EventType == ConnectionEvent.PeerConnected;
+            if (connected)
             {
                 connectedPlayers.Add(data.ClientId);
                 if (data.PeerClientIds.IsCreated)
@@ -577,13 +590,96 @@ namespace JumpJumpJumpJump.Networking
                 lobbyReturnPending = true;
             }
 
+            if (localSteamId != 0 && manager.IsHost)
+            {
+                if (connected)
+                {
+                    // 호스트는 Steam 소켓이 확인한 상대 계정과 NGO 참가자 ID를 연결합니다.
+                    ulong steamId = data.ClientId == manager.LocalClientId ? localSteamId
+                        : manager.GetTransportIdFromClientId(data.ClientId);
+                    RememberSteamId(data.ClientId, steamId);
+                }
+                else playerSteamIds.Remove(data.ClientId);
+                BroadcastSteamRoster();
+            }
+            PublishPlayers();
+        }
+
+        private void BroadcastSteamRoster()
+        {
+            // 새 참가자도 먼저 들어온 사람들의 계정 ID를 받을 수 있도록 현재 명단을 보냅니다.
+            using var writer = new FastBufferWriter(sizeof(byte) + playerSteamIds.Count * 2 * sizeof(ulong), Allocator.Temp);
+            writer.WriteValueSafe((byte)playerSteamIds.Count);
+            foreach (var player in playerSteamIds)
+            {
+                writer.WriteValueSafe(player.Key);
+                writer.WriteValueSafe(player.Value);
+            }
+            manager.CustomMessagingManager.SendNamedMessageToAll(SteamRosterMessage, writer);
+        }
+
+        private void ReceiveSteamRoster(ulong sender, FastBufferReader reader)
+        {
+            if (sender != NetworkManager.ServerClientId || localSteamId == 0 || stopping || destroyed
+                || !reader.TryBeginRead(sizeof(byte))) return;
+            reader.ReadValue(out byte count);
+            if (count > MaxPlayers || !reader.TryBeginRead(count * 2 * sizeof(ulong))) return;
+
+            playerSteamIds.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                reader.ReadValue(out ulong clientId);
+                reader.ReadValue(out ulong steamId);
+                RememberSteamId(clientId, steamId);
+            }
+            PublishPlayers();
+        }
+
+        private void RememberSteamId(ulong clientId, ulong steamId)
+        {
+            var account = new CSteamID(steamId);
+            if (!account.IsValid() || !account.BIndividualAccount()) return;
+            playerSteamIds[clientId] = steamId;
+            // 친구로 등록되지 않은 참가자의 닉네임도 Steam에서 비동기로 받아옵니다.
+            if (steamId != localSteamId) SteamFriends.RequestUserInformation(account, true);
+        }
+
+        private void OnPersonaChanged(PersonaStateChange_t change)
+        {
+            if (!destroyed && !stopping && (change.m_ulSteamID == localSteamId
+                || playerSteamIds.ContainsValue(change.m_ulSteamID))) PublishPlayers();
+        }
+
+        private void ClearSteamRoster()
+        {
+            if (localSteamId != 0 && manager) manager.CustomMessagingManager?.UnregisterNamedMessageHandler(SteamRosterMessage);
+            personaChanged?.Dispose();
+            personaChanged = null;
+            playerSteamIds.Clear();
+            localSteamId = 0;
+        }
+
+        private void PublishPlayers()
+        {
             var ids = new List<ulong>(connectedPlayers);
             ids.Sort();
             var players = new RoomPlayer[ids.Count];
             for (int i = 0; i < ids.Count; i++)
                 players[i] = new RoomPlayer(ids[i], ids[i] == NetworkManager.ServerClientId,
-                    ids[i] == manager.LocalClientId);
+                    ids[i] == manager.LocalClientId, GetSteamName(ids[i]));
             SetPlayers(players);
+        }
+
+        private string GetSteamName(ulong clientId)
+        {
+            if (localSteamId == 0) return null;
+            string name;
+            if (clientId == manager.LocalClientId) name = SteamFriends.GetPersonaName();
+            else if (playerSteamIds.TryGetValue(clientId, out ulong steamId)) name = SteamFriends.GetFriendPersonaName(new CSteamID(steamId));
+            else return null;
+
+            name = name?.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ').Trim();
+            return string.IsNullOrEmpty(name) || string.Equals(name, "[unknown]", StringComparison.OrdinalIgnoreCase) ? null : name;
         }
 
         // 연결이 끊긴 참가자의 예약 자리를 반환하고 본인 연결이 끊겼으면 방을 정리합니다.
@@ -648,6 +744,7 @@ namespace JumpJumpJumpJump.Networking
 #if JJJJ_DIRECT_TEST
             CancelPublicIpLookup();
 #endif
+            ClearSteamRoster();
             UnsubscribeSceneEvents();
             if (!manager) return;
             manager.OnClientDisconnectCallback -= OnDisconnected;

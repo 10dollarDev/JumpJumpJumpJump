@@ -15,11 +15,13 @@ namespace JumpJumpJumpJump.Parcel
             public Sprite cap;
             public Vector2 localScale;
             public float localHeight;
+            public Vector2 capOffset;
         }
 
         [SerializeField] private SpriteRenderer chick;
         [SerializeField] private SpriteRenderer vest;
         [SerializeField] private SpriteRenderer cap;
+        [SerializeField] private float capScale = 1f;
         [SerializeField] private Frame[] frames;
 
         private readonly Dictionary<Sprite, Frame> byChick = new();
@@ -28,6 +30,7 @@ namespace JumpJumpJumpJump.Parcel
         {
             foreach (Frame frame in frames)
                 byChick.Add(frame.chick, frame);
+            cap.transform.localScale = new Vector3(capScale, capScale, 1f);
         }
 
         private void LateUpdate()
@@ -38,6 +41,10 @@ namespace JumpJumpJumpJump.Parcel
             cap.sprite = frame.cap;
             vest.flipX = cap.flipX = chick.flipX;
             vest.flipY = cap.flipY = chick.flipY;
+            cap.transform.localPosition = new Vector3(
+                chick.flipX ? -frame.capOffset.x : frame.capOffset.x,
+                chick.flipY ? -frame.capOffset.y : frame.capOffset.y,
+                cap.transform.localPosition.z);
 
             if (frame.localScale.y <= 0f) return;
             // Fit the visible feet and cap to the existing collider without scaling the player.

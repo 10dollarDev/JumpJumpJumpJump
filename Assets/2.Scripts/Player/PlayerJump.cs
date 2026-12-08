@@ -1,3 +1,4 @@
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -32,7 +33,7 @@ public class PlayerJump : NetworkBehaviour
     private bool jumpButtonHeld;
     private int jumpButtonOwner = -1;
     private bool gameplayEnabled = true;
-    private bool soloTestMode;
+    public event Action<bool> JumpStarted;
 
     // 공유 캐릭터의 물리와 충돌 컴포넌트를 확보합니다.
     private void Awake()
@@ -45,7 +46,7 @@ public class PlayerJump : NetworkBehaviour
     // 실제 착지는 공중 연속 점프 상태만 끝냅니다. 보유량은 그대로 둡니다.
     private void FixedUpdate()
     {
-        if (!gameplayEnabled || (!soloTestMode && (!IsSpawned || !IsServer)))
+        if (!gameplayEnabled || !IsSpawned || !IsServer)
             return;
 
         if (airborneFromJump && IsGrounded()) airborneFromJump = false;
@@ -60,9 +61,10 @@ public class PlayerJump : NetworkBehaviour
     public bool TryJumpFromPermission(int playerIndex)
     {
         // 발판에서 걸어 떨어졌다면 새로 뛰지 못합니다. 실제 점프로 시작한 체공 중에는 허용합니다.
-        if ((!soloTestMode && (!IsSpawned || !IsServer)) || !CanJumpFromCurrentState()) return false;
+        if (!IsSpawned || !IsServer || !CanJumpFromCurrentState()) return false;
 
         Vector2 velocity = body.linearVelocity;
+        bool chainedWhileRising = airborneFromJump && velocity.y > 0.01f;
         velocity.y = jumpVelocity;
         body.linearVelocity = velocity;
 
@@ -70,13 +72,14 @@ public class PlayerJump : NetworkBehaviour
         jumpButtonHeld = true;
         jumpHoldTime = 0f;
         airborneFromJump = true;
+        JumpStarted?.Invoke(chainedWhileRising);
         return true;
     }
 
     // 현재 점프를 시작한 참가자가 키를 떼었을 때만 상승 유지와 상승 속도를 종료합니다.
     public void ReleaseJumpForPlayer(int playerIndex)
     {
-        if ((!soloTestMode && (!IsSpawned || !IsServer)) || !jumpButtonHeld || jumpButtonOwner != playerIndex)
+        if (!IsSpawned || !IsServer || !jumpButtonHeld || jumpButtonOwner != playerIndex)
             return;
 
         StopJumpHold(true);
@@ -100,7 +103,7 @@ public class PlayerJump : NetworkBehaviour
     // 재시작 시 누르기 소유자와 체공 상태, 세로 속도와 중력을 초기화합니다.
     public void ResetForStageRestart()
     {
-        if (!soloTestMode && !IsServer)
+        if (!IsServer)
             return;
 
         jumpButtonHeld = false;
@@ -118,16 +121,6 @@ public class PlayerJump : NetworkBehaviour
     {
         gameplayEnabled = enabled;
         if (!enabled) StopJumpHold(false);
-    }
-
-    /// <summary>Enables the existing serialized jump settings for an offline C chapter test scene.</summary>
-    public void SetSoloTestMode(bool enabled)
-    {
-        body = GetComponent<Rigidbody2D>();
-        bodyCollider = GetComponent<Collider2D>();
-        baseGravityScale = body.gravityScale;
-        soloTestMode = enabled;
-        gameplayEnabled = enabled;
     }
 
     // 최대 유지 시간과 상승 조건 안에서만 팀원의 추가 상승 가속을 적용합니다.

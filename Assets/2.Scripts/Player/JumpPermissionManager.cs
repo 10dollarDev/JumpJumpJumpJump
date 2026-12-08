@@ -1,4 +1,5 @@
 using System;
+using JumpJumpJumpJump.Networking;
 using Unity.Netcode;
 using UnityEngine;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -73,6 +74,7 @@ public class JumpPermissionManager : NetworkBehaviour
     // 참가자들은 각자 접지를 판정하는 대신 호스트의 점프 가능 상태를 표시합니다.
     private readonly NetworkVariable<bool> jumpAvailable = new(false);
     private bool onlineManaged;
+    private IStageJumpInput stageJumpInput;
     private bool gameplayEnabled = true;
     private int lastJumpFrame = -1;
 
@@ -84,6 +86,7 @@ public class JumpPermissionManager : NetworkBehaviour
     private void Awake()
     {
         if (!playerJump) playerJump = GetComponent<PlayerJump>();
+        stageJumpInput = GetComponent<IStageJumpInput>();
     }
 
     // 온라인 초기화는 전원 로딩이 끝난 뒤 실제 참가 인원으로 실행합니다.
@@ -137,8 +140,21 @@ public class JumpPermissionManager : NetworkBehaviour
     // 값이 달라질 때만 보내므로 이동 중에도 동일한 상태를 반복 전송하지 않습니다.
     private void UpdateJumpAvailability()
     {
-        bool available = CanModify() && playerJump && playerJump.CanJumpFromCurrentState();
+        bool available = CanModify() && (stageJumpInput != null
+            ? stageJumpInput.CanAcceptJump : playerJump && playerJump.CanJumpFromCurrentState());
         if (jumpAvailable.Value != available) jumpAvailable.Value = available;
+    }
+
+    internal void PublishStageBalances(int red, int blue, int yellow, int green)
+    {
+        if (!CanModify()) return;
+        var next = balances.Value;
+        next.Red = red;
+        next.Blue = blue;
+        next.Yellow = yellow;
+        next.Green = green;
+        if (!next.Equals(balances.Value)) balances.Value = next;
+        UpdateJumpAvailability();
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -163,7 +179,7 @@ public class JumpPermissionManager : NetworkBehaviour
     // 호스트에서 본인 점프가 실제로 시작된 경우에만 잔량 1개를 차감합니다.
     public bool TryUsePermission(int playerIndex)
     {
-        if (!CanModify() || playerIndex < 0 || playerIndex >= PlayerCount
+        if (!CanModify() || stageJumpInput != null || playerIndex < 0 || playerIndex >= PlayerCount
             || lastJumpFrame == Time.frameCount) return false;
 
         JumpBalances current = balances.Value;

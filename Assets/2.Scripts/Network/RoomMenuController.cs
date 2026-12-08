@@ -34,6 +34,28 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField] private Button copyButton;
         [SerializeField, Tooltip("호스트가 전원을 챕터·스테이지 선택 화면으로 이동시키는 버튼")]
         private Button startButton;
+        [SerializeField] private Button unlockAllStagesButton;
+        private TMP_Text unlockAllStagesLabel;
+        private TMP_FontAsset[] playerNameFonts;
+        private TMP_FontAsset systemNameFont;
+        private bool checkedSystemNameFont;
+
+        private void Awake()
+        {
+            if (playerNameTexts == null) return;
+            playerNameFonts = new TMP_FontAsset[playerNameTexts.Length];
+            for (int i = 0; i < playerNameTexts.Length; i++)
+            {
+                TMP_Text label = playerNameTexts[i];
+                if (!label) continue;
+                playerNameFonts[i] = label.font;
+                // 닉네임의 태그나 줄바꿈 표기를 텍스트 그대로 표시합니다.
+                label.richText = false;
+                label.parseCtrlCharacters = false;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.overflowMode = TextOverflowModes.Ellipsis;
+            }
+        }
 
         private void OnEnable()
         {
@@ -48,6 +70,8 @@ namespace JumpJumpJumpJump.Networking
             BindButton(quitButton, OnQuitClicked);
             BindButton(copyButton, OnCopyConnectionInfoClicked);
             BindButton(startButton, OnStartGameClicked);
+            BindButton(unlockAllStagesButton, OnUnlockAllStagesClicked);
+            if (unlockAllStagesButton) unlockAllStagesLabel = unlockAllStagesButton.GetComponentInChildren<TMP_Text>(true);
             if (connection) connection.Changed += Refresh;
             Refresh();
         }
@@ -61,6 +85,7 @@ namespace JumpJumpJumpJump.Networking
             if (quitButton) quitButton.onClick.RemoveListener(OnQuitClicked);
             if (copyButton) copyButton.onClick.RemoveListener(OnCopyConnectionInfoClicked);
             if (startButton) startButton.onClick.RemoveListener(OnStartGameClicked);
+            if (unlockAllStagesButton) unlockAllStagesButton.onClick.RemoveListener(OnUnlockAllStagesClicked);
             if (connection) connection.Changed -= Refresh;
         }
 
@@ -91,6 +116,11 @@ namespace JumpJumpJumpJump.Networking
         }
         public async void OnLeaveRoomClicked() => await ExecuteAsync(() => connection.LeaveRoomAsync());
         public async void OnStartGameClicked() => await ExecuteAsync(() => connection.OpenStageSelectionAsync());
+
+        public void OnUnlockAllStagesClicked()
+        {
+            if (connection && connection.TryUnlockAllStages()) ShowMessage("All stages unlocked for this room.");
+        }
 
         public void OnQuitClicked()
         {
@@ -160,6 +190,13 @@ namespace JumpJumpJumpJump.Networking
                 startButton.gameObject.SetActive(connection && connection.State == RoomState.Hosting);
                 startButton.interactable = connection && connection.CanOpenStageSelection;
             }
+            if (unlockAllStagesButton)
+            {
+                unlockAllStagesButton.gameObject.SetActive(connection && connection.State == RoomState.Hosting && connection.IsLocalHost);
+                unlockAllStagesButton.interactable = connection && connection.CanUnlockAllStages;
+                if (unlockAllStagesLabel) unlockAllStagesLabel.text = connection && connection.AllStagesUnlockedForRoom
+                    ? "All Stages Unlocked" : "Unlock All Stages";
+            }
             bool steamAddress = connection && connection.JoinInputHint == "Host SteamID64";
             if (connectionInfoHeading) connectionInfoHeading.text = steamAddress ? "SteamID64" : "Host address";
             if (connectionInfoHelp) connectionInfoHelp.text = steamAddress ? "Share the host’s SteamID64\nto invite a teammate."
@@ -186,11 +223,36 @@ namespace JumpJumpJumpJump.Networking
                         continue;
                     }
                     RoomPlayer player = connection.Players[i];
-                    string name = player.IsHost ? "Host" : $"Client {i}";
-                    playerNameTexts[i].text = name + (player.IsLocal ? " (me)" : string.Empty);
+                    string name = player.DisplayName ?? (steamAddress ? $"Player {i + 1}" : player.IsHost ? "Host" : $"Client {i}");
+                    TMP_Text label = playerNameTexts[i];
+                    label.font = GetPlayerNameFont(playerNameFonts[i], name);
+                    label.text = name + (player.IsLocal ? " (me)" : string.Empty);
                 }
             }
             if (statusText) statusText.text = connection ? connection.Status : "Assign a room connection component.";
+        }
+
+        private TMP_FontAsset GetPlayerNameFont(TMP_FontAsset original, string name)
+        {
+            if (!original || original.HasCharacters(name)) return original;
+            if (!checkedSystemNameFont)
+            {
+                // 기본 폰트에 한글이 없으면 운영체제에서 사용 가능한 한글 폰트를 찾습니다.
+                checkedSystemNameFont = true;
+                string[] installed = Font.GetOSInstalledFontNames();
+                foreach (string family in new[] { "Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", "Apple SD Gothic Neo" })
+                {
+                    if (Array.IndexOf(installed, family) < 0) continue;
+                    systemNameFont = TMP_FontAsset.CreateFontAsset(family, "Regular", 52);
+                    if (systemNameFont) break;
+                }
+            }
+            return systemNameFont ? systemNameFont : original;
+        }
+
+        private void OnDestroy()
+        {
+            if (systemNameFont) Destroy(systemNameFont);
         }
     }
 }

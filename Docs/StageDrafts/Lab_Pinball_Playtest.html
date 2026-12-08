@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JumpX4 · 실험실 핀볼</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0c1523;
+    --panel: #142235;
+    --line: #2a4158;
+    --ink: #f0f7ff;
+    --muted: #b2c5d9;
+    --accent: #9be4ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 system-ui, sans-serif; }
+  main { width: min(1260px, calc(100% - 36px)); margin: 30px auto; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(29px, 4vw, 45px); line-height: 1.12; letter-spacing: -.06em; }
+  h2 { font-size: 15px; }
+  header { display: flex; align-items: baseline; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 18px; }
+  header p, .help, .subtle { color: var(--muted); font-size: 13px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 284px; gap: 14px; align-items: start; }
+  .board, .panel { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  .main-canvas { display: block; width: 100%; height: auto; background: #d5e8f6; touch-action: none; }
+  .board-bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 11px 14px; min-height: 48px; }
+  #status { color: var(--accent); font: 13px/1.35 ui-monospace, monospace; }
+  #clock { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 700; }
+  .panel { display: grid; gap: 13px; padding: 13px; }
+  .actions, .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button { min-height: 36px; padding: 6px 9px; border: 1px solid #426681; border-radius: 6px; color: var(--ink); background: #20364e; font: 650 13px system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+  button:hover:not(:disabled) { background: #2d4e6a; }
+  button:disabled { cursor: default; opacity: .52; }
+  button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #players { margin: 0 0 7px 6px; padding: 3px 8px; border: 1px solid #426681; border-radius: 5px; background: #20364e; color: var(--ink); }
+  button.primary { color: #0b2535; background: #97dcf1; border-color: #9ae0ff; }
+  button.primary:hover:not(:disabled) { background: #c4ecfa; }
+  .role { text-align: left; border-left: 4px solid var(--team); padding-inline: 8px; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .role[hidden] { display: none; }
+  .role[data-ready="true"] { border-color: var(--team); background: #33516c; }
+  kbd { padding: 1px 5px; border-radius: 4px; background: #0e1e2e; color: #e9f4ff; font: 12px ui-monospace, monospace; }
+  .map-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 5px; }
+  #overview { display: block; width: 100%; height: 330px; border-radius: 7px; background: #0c1929; cursor: crosshair; }
+  .checks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; color: var(--muted); font-size: 12px; }
+  .checks label { display: flex; align-items: center; gap: 4px; }
+  .checks input { accent-color: #81d5ff; }
+  .help { margin-top: 10px; }
+  @media (max-width: 920px) {
+    .layout { grid-template-columns: minmax(0, 1fr) 230px; }
+    #overview { height: 270px; }
+  }
+  @media (max-width: 700px) {
+    main { width: calc(100% - 20px); margin: 14px auto; }
+    .layout { grid-template-columns: 1fr; }
+    .panel { grid-template-columns: 1fr 1fr; align-items: start; }
+    .tools, .checks { grid-column: 1 / -1; }
+    .actions { grid-template-columns: repeat(4, 1fr); }
+    .roles { margin-top: 7px; }
+    #overview { height: 215px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>실험실 핀볼</h1>
+    <p>플리퍼를 이어 쳐서 캐릭터를 위쪽 출구까지 올리세요.</p>
+  </header>
+  <div class="layout">
+    <section class="board" aria-label="핀볼 플레이 화면">
+      <canvas id="stage" class="main-canvas" width="780" height="680" tabindex="0" aria-label="세로 핀볼 코스"></canvas>
+      <div class="board-bar">
+        <span id="status" role="status">Ready.</span>
+        <span id="clock" aria-label="플레이 시간">0.00 s</span>
+      </div>
+    </section>
+    <aside class="panel" aria-label="테스트 조작">
+      <div class="tools">
+        <label class="subtle" for="players">테스트 인원</label>
+        <select id="players" aria-label="테스트 인원">
+          <option value="2" selected>2인</option><option value="3">3인</option><option value="4">4인</option>
+        </select>
+        <div class="actions">
+          <button id="start" type="button">테스트 시작</button>
+          <button id="guide" class="primary" type="button">공략 재생</button>
+          <button id="pause" type="button" disabled>일시정지</button>
+          <button id="reset" type="button">재시작</button>
+        </div>
+        <div class="roles" id="roles" aria-label="색별 플리퍼 조작"></div>
+      </div>
+      <section>
+        <div class="map-head"><h2>전체 맵</h2><span id="height" class="subtle">고도 0%</span></div>
+        <canvas id="overview" width="256" height="330" aria-label="전체 맵 미리보기"></canvas>
+      </section>
+      <section>
+        <h2>공중 조작</h2>
+        <p class="subtle">바닥 스프링 위에서 1번 플레이어가 Space를 길게 눌렀다 놓으면 더 높이 발사됩니다. 공중에서는 색별 키가 해당 플리퍼를 조작합니다.</p>
+        <p id="metrics" class="subtle">재발사 0 · 플리퍼 0</p>
+      </section>
+      <div class="checks">
+        <label><input type="checkbox" id="route"> 공략 위치 및 장치 번호</label>
+        <span class="subtle">전체 맵을 클릭해 배치를 둘러볼 수 있어요.</span>
+      </div>
+    </aside>
+  </div>
+  <p class="help"><kbd>Space</kbd> 빨강 · <kbd>A</kbd> 파랑 · <kbd>S</kbd> 노랑(3인 이상) · <kbd>D</kbd> 초록(4인) · <kbd>P</kbd> 일시정지 · <kbd>R</kbd> 재시작</p>
+</main>
+<script id="pinball-sim">
+"use strict";
+
+// 읽을 순서: LAYOUT에서 맵을 편집하고, PinballRun에서 충돌과 입력을 확인합니다.
+// 좌표 원점은 좌상단입니다. x는 오른쪽, y는 아래쪽으로 증가합니다.
+const WORLD = { width: 780, height: 4700, left: 39, right: 741, top: 112, bottom: 4640 };
+const STEP = 1 / 120;
+const GRAVITY = 640;
+const BALL_RADIUS = 19;
+const SPRING = { x: 393, y: 4588, readyRadius: 40, chargeSeconds: 1.15, minSpeed: 610, maxSpeed: 1220 };
+const FLIPPER_STROKE = .43;
+const FLIPPER_LENGTH = Math.hypot(83, 50);
+const FLIPPER_THICKNESS = 11;
+const FLIPPER_RISE = .075;
+const EXIT = {
+  x: 252, y: 153, mouthY: 173, mouthHalfWidth: 93, captureDepth: 57, shaftHalfWidth: 35,
+  deckThickness: 5, minReboundSpeed: 340,
+  walkX: 628, floorY: 111, walkSpeed: 230,
+  points: [[252, 154], [252, 111], [252, 92]]
+};
+const RETURN_FLIPPERS = [
+  { id: "F00R", x: 326, y: 4470, pivot: [243, 4520], rest: .21, active: -.54,
+    side: -1, slot: 0, color: 0, next: "F01", kick: [84, -1035] },
+  { id: "F00B", x: 460, y: 4470, pivot: [543, 4520], rest: .21, active: -.54,
+    side: 1, slot: 1, color: 1, next: "F01", kick: [-79, -1035] }
+];
+const DRAIN_PULL = .30, EXIT_TRANSFER = .48;
+const GATE_HINGE_RADIUS = 9, GATE_BLADE_RADIUS = 4;
+const GATE_OPEN_ANGLE = 1.19, GATE_OPEN_SPEED = 15, GATE_CLOSE_SPEED = 8;
+const COLORS = [
+  { label: "빨강", en: "Red", key: "Space", alias: "Digit1", fill: "#ef5269", dark: "#9b2942" },
+  { label: "파랑", en: "Blue", key: "A", alias: "Digit2", fill: "#329aed", dark: "#185c9c" },
+  { label: "노랑", en: "Yellow", key: "S", alias: "Digit3", fill: "#ffd164", dark: "#956014" },
+  { label: "초록", en: "Green", key: "D", alias: "Digit4", fill: "#51d69d", dark: "#206f57" }
+];
+
+// x,y는 타격점입니다. side -1은 왼쪽에, 1은 오른쪽에 축을 둡니다.
+// kick은 고정 장치의 속도 가산 벡터입니다. next는 공략 재생에만 쓰입니다.
+const LAYOUT = {
+  flippers: [
+    { id: "F01", x: 407, y: 3770, color: 0, side: 1, rest: 1.12, next: "B01", kick: [-63, -1160] },
+    { id: "F02", x: 385, y: 2770, color: 1, side: -1, next: "F03", kick: [92, -825] },
+    { id: "F03", x: 506, y: 2375, color: 2, side: 1, next: "S01", kick: [-381, -683] },
+    { id: "F04", x: 312, y: 1866, color: 3, side: 1, next: "R02", kick: [403, -566] },
+    { id: "F05", x: 217, y: 1100, color: 0, side: -1, next: "F06", kick: [189, -894] },
+    { id: "F06", x: 521, y: 650, color: 1, side: 1, next: "F07", kick: [-235, -689] },
+    { id: "F07", x: 135, y: 327, color: 2, side: -1, mount: 39, next: "EXIT", kick: [198, -502] },
+    { id: "F08", x: 162, y: 4020, color: 2, side: -1, mount: 39, next: "F01", kick: [210, -590] },
+    { id: "F09", x: 649, y: 4190, color: 3, side: 1, mount: 741, next: "F01", kick: [-150, -880] },
+    { id: "F10", x: 641, y: 3470, color: 1, side: 1, mount: 741, next: "B01", kick: [-240, -861] },
+    { id: "F11", x: 124, y: 2544, color: 0, side: -1, mount: 39, next: "F03", kick: [346, -510] },
+    { id: "F12", x: 624, y: 2083, color: 3, side: 1, mount: 741, next: "F04", kick: [-380, -466] },
+    { id: "F13", x: 123, y: 1508, color: 2, side: -1, mount: 39, next: "F05", kick: [126, -745] },
+    { id: "F14", x: 639, y: 1115, color: 0, side: 1, mount: 741, next: "F06", kick: [-143, -854] }
+  ],
+  bumpers: [
+    { id: "B01", x: 426, y: 2894, radius: 26, power: 405, next: "S04" },
+    { id: "B02", x: 385, y: 4172, radius: 24, power: 440, travel: 110, period: 2.6, phase: .28 },
+    { id: "B03", x: 559, y: 2632, radius: 24, power: 465 },
+    { id: "B04", x: 300, y: 2210, radius: 25, power: 420, travel: 51, period: 2.75 },
+    { id: "B05", x: 495, y: 1746, radius: 24, power: 435 },
+    { id: "B06", x: 110, y: 1269, radius: 25, power: 405 },
+    { id: "B07", x: 439, y: 849, radius: 25, power: 465, travel: 42, period: 2.1 },
+    { id: "B08", x: 511, y: 470, radius: 24, power: 460 },
+    { id: "B09", x: 621, y: 3011, radius: 23, power: 460, travel: 50, period: 2.4, phase: .12 },
+    { id: "B10", x: 445, y: 250, radius: 25, power: 225 }
+  ],
+  slingshots: [
+    { id: "S01", x: 157, y: 1983, vertices: [[39, 1925], [157, 1983], [39, 2035]], next: "F04", kick: [86, -467] },
+    { id: "S02", x: 156, y: 4265, equilateral: [72, .23], next: "F01", kick: [278, -738],
+      travel: 26, period: 3.1, phase: .1 },
+    { id: "S03", x: 691, y: 3779, vertices: [[741, 3670], [649, 3779], [741, 3802]], next: "F01", kick: [-180, -713] },
+    { id: "S04", x: 197, y: 3060, vertices: [[123, 3034], [199, 3001], [208, 3115]], next: "F02", kick: [45, -725] },
+    { id: "S05", x: 364, y: 1540, equilateral: [84, -.48], next: "F05", kick: [-186, -696],
+      travel: 28, period: 3.5, phase: .42 },
+    { id: "S06", x: 690, y: 1408, vertices: [[691, 1360], [651, 1420], [726, 1444]], next: "F05", kick: [-322, -655] },
+    { id: "S07", x: 568, y: 555, equilateral: [78, .75], kick: [45, -616] },
+    { id: "S08", x: 344, y: 3528, vertices: [[324, 3489], [378, 3525], [312, 3570]],
+      next: "F01", kick: [-216, -697], travel: 16, period: 2.9, phase: .18 }
+  ],
+  gates: [
+    { id: "G01", x: 321, y: 3363, width: 92, slope: -.18, direction: -1, hingeRight: true },
+    { id: "G02", x: 249, y: 2484, width: 94, slope: .19, direction: -1 },
+    { id: "G03", x: 425, y: 2020, width: 82, slope: -.23, direction: -1 },
+    { id: "G04", x: 411, y: 413, width: 94, slope: -.19, direction: -1, hingeRight: true },
+    { id: "G05", x: 327, y: 958, width: 96, slope: -.24, direction: 1, hingeRight: true },
+    { id: "G06", x: 635, y: 2497, width: 99, slope: .20, direction: 1, hingeRight: true },
+    { id: "G07", x: 195, y: 1699, width: 104, slope: .16, direction: 1, hingeRight: true },
+    { id: "G08", x: 625, y: 926, width: 91, slope: -.14, direction: 1 }
+  ],
+  ramps: [
+    { id: "R02", x: 544, y: 1619, points: [[544, 1619], [582, 1550], [578, 1487], [540, 1429], [479, 1376]],
+      duration: .57, next: "F05", kick: [-189, -657] },
+    // 하단 레일은 양 끝이 열려 있고 부딪히는 방향으로만 캐릭터를 튕깁니다.
+    { id: "R03", x: 168, y: 3615, points: [[219, 3742], [159, 3678], [151, 3603], [176, 3544], [219, 3487]],
+      passive: true }
+  ],
+  // 눈에 보이는 벽과 경사판은 양쪽에서 충돌하는 선분입니다.
+  walls: [
+    { id: "W02", a: [39, 4354], b: [236, 4520], radius: 9, funnel: true },
+    { id: "W03", a: [741, 4354], b: [550, 4520], radius: 9, funnel: true },
+    { id: "W21", a: [236, 4557], b: [353, 4620], radius: 8, funnel: true },
+    { id: "W22", a: [550, 4557], b: [433, 4620], radius: 8, funnel: true },
+    { id: "W04", a: [209, 3912], b: [279, 3962], radius: 8 },
+    { id: "W05", a: [534, 3635], b: [600, 3698], radius: 9 },
+    { id: "W06", a: [123, 3321], b: [194, 3372], radius: 8 },
+    { id: "W07", a: [39, 2695], b: [147, 2761], radius: 8 },
+    { id: "W08", a: [513, 2755], b: [595, 2733], radius: 8 },
+    { id: "W09", a: [39, 2270], b: [146, 2328], radius: 8 },
+    { id: "W10", a: [741, 1922], b: [611, 1994], radius: 8 },
+    { id: "W11", a: [586, 2303], b: [661, 2336], radius: 9 },
+    { id: "W13", a: [39, 952], b: [152, 1010], radius: 8 },
+    { id: "W14", a: [88, 794], b: [180, 731], radius: 8 },
+    { id: "W17", a: [217, 3230], b: [304, 3185], radius: 8 },
+    { id: "W18", a: [568, 3272], b: [657, 3214], radius: 8 },
+    { id: "W19", a: [278, 2385], b: [361, 2331], radius: 8 },
+    { id: "W20", a: [330, 1291], b: [397, 1240], radius: 8 }
+  ],
+  bands: [
+    { y: 4510, name: "RETURN BAY" },
+    { y: 3735, name: "LIFT" },
+    { y: 2840, name: "BOUNCE ARRAY" },
+    { y: 2230, name: "SWITCHBACK" },
+    { y: 1360, name: "TRANSFER" },
+    { y: 480, name: "EXIT SHAFT" }
+  ]
+};
+const DEVICES = new Map([
+  ...LAYOUT.flippers.map(part => [part.id, { ...part, kind: "flipper" }]),
+  ...LAYOUT.bumpers.map(part => [part.id, { ...part, kind: "bumper" }]),
+  ...LAYOUT.slingshots.map(part => [part.id, { ...part, kind: "slingshot" }]),
+  ...LAYOUT.ramps.map(part => [part.id, { ...part, kind: "ramp" }]),
+  ["EXIT", EXIT]
+]);
+const FLIPPERS = [...LAYOUT.flippers, ...RETURN_FLIPPERS];
+
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const lerp = (a, b, t) => a + (b - a) * t;
+const xy = ([x, y]) => ({ x, y });
+
+function trackFor(points) {
+  const route = points.map(xy);
+  const legs = route.slice(1).map((b, index) => {
+    const a = route[index];
+    return { a, b, size: distance(a, b) };
+  });
+  return { legs, size: legs.reduce((sum, leg) => sum + leg.size, 0) };
+}
+
+function trackPoint(track, progress) {
+  let next = track.size * clamp(progress, 0, 1);
+  for (const leg of track.legs) {
+    if (next <= leg.size) {
+      const t = next / leg.size;
+      return { x: lerp(leg.a.x, leg.b.x, t), y: lerp(leg.a.y, leg.b.y, t) };
+    }
+    next -= leg.size;
+  }
+  return track.legs.at(-1).b;
+}
+
+// 레일의 안쪽 폭은 캐릭터보다 넓고, 경로의 양 끝은 열어둡니다.
+function railSegments(points, halfWidth) {
+  const path = points.map(xy);
+  const rails = [-1, 1].map(side => path.map((point, index) => {
+    const a = path[Math.max(0, index - 1)], b = path[Math.min(path.length - 1, index + 1)];
+    const length = distance(a, b);
+    return { x: point.x - (b.y - a.y) / length * halfWidth * side,
+      y: point.y + (b.x - a.x) / length * halfWidth * side };
+  }));
+  return rails.flatMap(rail => rail.slice(1).map((b, index) => ({ a: rail[index], b })));
+}
+
+const EXIT_TRACK = trackFor(EXIT.points);
+const EXIT_RAILS = railSegments(EXIT.points.slice(0, 2), EXIT.shaftHalfWidth);
+const RAMP_RAILS = LAYOUT.ramps.map(ramp => ({
+  ramp,
+  rails: railSegments(ramp.points, 31),
+  forward: trackFor(ramp.points),
+  backward: trackFor([...ramp.points].reverse())
+}));
+
+function slingEdge(part, elapsed = 0) {
+  let vertices = part.vertices;
+  if (part.equilateral) {
+    const [length, rotation] = part.equilateral;
+    const radius = length / Math.sqrt(3);
+    vertices = [0, 1, 2].map(index => {
+      const angle = rotation + index * Math.PI * 2 / 3;
+      return [part.x + radius * Math.cos(angle), part.y + radius * Math.sin(angle)];
+    });
+  }
+  const offset = moverPose(part, elapsed).x - part.x;
+  const [a, b, c] = vertices.map(([x, y]) => ({ x: x + offset, y }));
+  return { a, b, c, edges: [[a,b], [b,c], [c,a]] };
+}
+
+function moverPose(part, elapsed) {
+  if (!part.travel) return { x: part.x, y: part.y, vx: 0 };
+  const rate = Math.PI * 2 / part.period;
+  const phase = elapsed * rate + (part.phase ?? 0) * Math.PI * 2;
+  return { x: part.x + Math.sin(phase) * part.travel, y: part.y,
+    vx: Math.cos(phase) * part.travel * rate };
+}
+
+function gateEnds(gate) {
+  const half = gate.width / 2;
+  const left = { x: gate.x - half, y: gate.y - half * gate.slope };
+  const right = { x: gate.x + half, y: gate.y + half * gate.slope };
+  return gate.hingeRight ? { hinge: right, stop: left } : { hinge: left, stop: right };
+}
+
+function closestPoint(point, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared === 0 ? 0
+    : clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared, 0, 1);
+  return { x: a.x + t * dx, y: a.y + t * dy, t };
+}
+
+function flipperPose(part, age) {
+  const swing = Math.min(clamp(age / FLIPPER_RISE, 0, 1), clamp((FLIPPER_STROKE - age) / .08, 0, 1));
+  const angle = lerp(part.rest ?? .68, part.active ?? -Math.atan2(50, 83), swing);
+  const base = part.pivot ? xy(part.pivot) : { x: part.x + part.side * 83, y: part.y + 50 };
+  const head = {
+    x: base.x - part.side * FLIPPER_LENGTH * Math.cos(angle),
+    y: base.y + FLIPPER_LENGTH * Math.sin(angle)
+  };
+  return { base, head };
+}
+
+function gatePose(gate, angle = 0) {
+  const { hinge, stop } = gateEnds(gate);
+  const stayX = stop.x - hinge.x, stayY = stop.y - hinge.y;
+  const radians = angle * gate.direction * (gate.hingeRight ? -1 : 1);
+  const cs = Math.cos(radians), sn = Math.sin(radians);
+  const tip = { x: hinge.x + stayX * cs - stayY * sn, y: hinge.y + stayX * sn + stayY * cs };
+  return { hinge, stop, tip };
+}
+
+class PinballRun {
+  constructor(playerCount = 2) {
+    this.playerCount = playerCount;
+    this.phase = "ready";
+    this.x = SPRING.x;
+    this.y = SPRING.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.elapsed = 0;
+    this.chargeTime = 0;
+    this.springShots = 0;
+    this.flashes = new Map();
+    this.strokes = new Map();
+    this.struck = new Map();
+    this.gateMotion = new Map(LAYOUT.gates.map(gate => [gate.id, { angle: 0, holdUntil: 0 }]));
+    this.cradleTime = 0;
+    this.relaunches = 0;
+    this.flips = 0;
+    this.target = null;
+    this.lastContact = null;
+    this.contactLockUntil = 0;
+    this.track = null;
+    this.drainTime = 0;
+    this.status = "Ready.";
+  }
+
+  start() {
+    this.phase = "cradled";
+    this.status = "Spring ready. Hold and release Space.";
+  }
+
+  release(color) {
+    if (color !== 0 || this.phase !== "charging") return false;
+    const charge = this.chargeTime / SPRING.chargeSeconds;
+    const speed = lerp(SPRING.minSpeed, SPRING.maxSpeed, charge);
+    if (this.springShots++ > 0) this.relaunches++;
+    this.phase = "playing";
+    this.applyKick({ id: "SPRING", kick: [20, -speed], next: "F01" });
+    this.status = "Spring launched · " + Math.round(charge * 100) + "%";
+    return true;
+  }
+
+  cancelCharge() {
+    if (this.phase !== "charging") return;
+    this.y = SPRING.y;
+    this.chargeTime = 0;
+    this.start();
+  }
+
+  applyKick(part, contact = null) {
+    // 반발 후 속도를 이어받고, 장치가 가진 고정된 방향으로 힘을 더합니다.
+    if (part.kick) {
+      this.vx = this.vx * .08 + part.kick[0];
+      this.vy = this.vy * .08 + part.kick[1];
+    } else {
+      this.vx += contact.nx * part.power;
+      this.vy += contact.ny * part.power;
+    }
+    this.target = part.next ?? null;
+    this.lastContact = part.id;
+    this.contactLockUntil = this.elapsed + .20;
+    this.flashes.set(this.lastContact, this.elapsed);
+  }
+
+  enterRamp(part, path, reverse = false) {
+    this.phase = "ramp";
+    const origin = trackPoint(path, 0);
+    this.track = { part, path, reverse, age: 0, dx: this.x - origin.x, dy: this.y - origin.y };
+    this.lastContact = part.id;
+    this.flashes.set(this.lastContact, this.elapsed);
+    this.status = reverse ? "Ramp · reverse." : "Ramp transfer.";
+  }
+
+  advanceTrack(dt) {
+    const { part, path, reverse, dx, dy } = this.track;
+    this.track.age += dt;
+    const t = clamp(this.track.age / part.duration, 0, 1);
+    const point = trackPoint(path, t);
+    const fraction = Math.max(0, 1 - t * 7);
+    const nextX = point.x + fraction * dx, nextY = point.y + fraction * dy;
+    this.vx = (nextX - this.x) / dt;
+    this.vy = (nextY - this.y) / dt;
+    this.x = nextX;
+    this.y = nextY;
+    if (t < 1) return;
+    this.phase = "playing";
+    this.track = null;
+    if (reverse) {
+      const { a, b, size } = path.legs.at(-1);
+      this.vx = (b.x - a.x) / size * 360;
+      this.vy = (b.y - a.y) / size * 360;
+      this.target = null;
+      this.flashes.set(part.id, this.elapsed);
+      this.status = "Ramp released downward.";
+    } else {
+      this.applyKick(part);
+    }
+  }
+
+  advanceDrain(dt) {
+    this.drainTime += dt;
+    if (this.phase === "draining") {
+      const t = clamp(this.drainTime / DRAIN_PULL, 0, 1);
+      const inlet = trackPoint(EXIT_TRACK, 0);
+      const eased = t * (2 - t);
+      this.x = lerp(this.drainFrom.x, inlet.x, eased);
+      this.y = lerp(this.drainFrom.y, inlet.y, eased);
+      if (t === 1) {
+        this.phase = "exitTransit";
+        this.status = "Exit transfer.";
+      }
+      return;
+    }
+    if (this.phase === "exitTransit") {
+      const progress = clamp((this.drainTime - DRAIN_PULL) / EXIT_TRANSFER, 0, 1);
+      const point = trackPoint(EXIT_TRACK, progress);
+      this.x = point.x;
+      this.y = point.y;
+      if (progress === 1) {
+        this.phase = "exitWalk";
+        this.vx = EXIT.walkSpeed;
+        this.vy = 0;
+        this.status = "Walking to exit.";
+      }
+      return;
+    }
+    // 흡입 구간이 끝나면 복도 바닥 높이에서 출구까지 자동으로 걷습니다.
+    this.x = Math.min(this.x + EXIT.walkSpeed * dt, EXIT.walkX);
+    this.y = EXIT.floorY - BALL_RADIUS;
+    if (this.x === EXIT.walkX) {
+      this.phase = "cleared";
+      this.vx = 0;
+      this.status = "Stage clear!";
+    }
+  }
+
+  ownerColor(flipper) {
+    // 하단 두 개는 디자인 색을 환산하지 않고 참가자 슬롯 0, 1에 직접 연결합니다.
+    if (flipper.slot !== undefined) return flipper.slot;
+    if (this.playerCount === 2 && flipper.color === 2) return 1;
+    if (this.playerCount < 4 && flipper.color === 3) return 0;
+    return flipper.color;
+  }
+
+  canPress(color) {
+    if (color < 0 || color >= this.playerCount) return false;
+    if (color === 0 && this.phase === "cradled") return true;
+    if (color === 0 && this.phase === "charging") return false;
+    return this.phase !== "ready" && this.phase !== "cleared"
+      && this.phase !== "draining" && this.phase !== "exitTransit" && this.phase !== "exitWalk"
+      && this.flipperAge(color) >= FLIPPER_STROKE;
+  }
+
+  flipperAge(color) {
+    return this.elapsed - (this.strokes.get(color) ?? -1);
+  }
+
+  press(color) {
+    if (!this.canPress(color)) return false;
+    if (color === 0 && this.phase === "cradled") {
+      this.phase = "charging";
+      this.chargeTime = 0;
+      this.status = "Spring charging… Release Space to launch.";
+      return true;
+    }
+    this.strokes.set(color, this.elapsed);
+    this.status = COLORS[color].en + " flippers activated.";
+    return true;
+  }
+
+  step(dt = STEP) {
+    if (this.phase === "ready" || this.phase === "cleared") return;
+    this.elapsed += dt;
+    if (this.phase !== "playing") this.checkGates(null, dt);
+    if (this.phase === "charging") {
+      this.chargeTime = Math.min(this.chargeTime + dt, SPRING.chargeSeconds);
+      this.y = SPRING.y + this.chargeTime / SPRING.chargeSeconds * 18;
+      return;
+    }
+    if (this.phase === "ramp") {
+      this.advanceTrack(dt);
+      return;
+    }
+    if (this.phase === "draining" || this.phase === "exitTransit" || this.phase === "exitWalk") {
+      this.advanceDrain(dt);
+      return;
+    }
+    if (this.phase === "cradling") {
+      this.cradleTime += dt;
+      const t = clamp(this.cradleTime / .22, 0, 1);
+      this.x = lerp(this.cradleFrom.x, SPRING.x, t);
+      this.y = lerp(this.cradleFrom.y, SPRING.y, t);
+      if (t === 1) {
+        this.phase = "cradled";
+        this.status = "Spring ready. Hold and release Space.";
+      }
+      return;
+    }
+    if (this.phase === "cradled") return;
+
+    const before = { x: this.x, y: this.y };
+    this.x += this.vx * dt;
+    this.y += this.vy * dt + .5 * GRAVITY * dt * dt;
+    this.vy = Math.min(1150, this.vy + GRAVITY * dt);
+
+    if (this.x < WORLD.left + BALL_RADIUS || this.x > WORLD.right - BALL_RADIUS) {
+      this.x = clamp(this.x, WORLD.left + BALL_RADIUS, WORLD.right - BALL_RADIUS);
+      this.vx *= -.72;
+    }
+    if (this.checkExit()) return;
+    this.checkGates(before, dt);
+    if (this.checkRampIntake()) return;
+    this.checkFlippers(before);
+    this.checkBumpersAndSlings(before);
+    this.checkWalls(before);
+    this.checkReturn();
+  }
+
+  checkExit() {
+    const dx = (this.x - EXIT.x) / EXIT.mouthHalfWidth;
+    const dy = (this.y - EXIT.mouthY) / EXIT.captureDepth;
+    if (dx * dx + dy * dy <= 1 && this.vy < 35) {
+      this.phase = "draining";
+      this.drainFrom = { x: this.x, y: this.y };
+      this.vx = 0;
+      this.vy = -140;
+      this.status = "Drain engaged.";
+      return true;
+    }
+    // 복도 바닥을 아래에서 맞으면 수평 속도를 유지하고 아래쪽으로 되튕깁니다.
+    const deckContactY = EXIT.floorY + EXIT.deckThickness + BALL_RADIUS;
+    if (this.y < deckContactY) {
+      this.y = deckContactY;
+      this.vy = Math.max(EXIT.minReboundSpeed, -this.vy * .95);
+      this.status = "Exit floor rebound.";
+    }
+    return false;
+  }
+
+  checkRampIntake() {
+    for (const { ramp, forward, backward } of RAMP_RAILS) {
+      if (ramp.passive) continue;
+      if (this.elapsed - (this.flashes.get(ramp.id) ?? -10) < .40) continue;
+      for (const path of [forward, backward]) {
+        const reverse = path === backward;
+        const { a, b, size } = path.legs[0];
+        if (distance(this, a) > BALL_RADIUS + (reverse ? 15 : 25)) continue;
+        const inwardSpeed = (this.vx * (b.x - a.x) + this.vy * (b.y - a.y)) / size;
+        if (inwardSpeed < 72) continue;
+        this.enterRamp(ramp, path, reverse);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  resolveSolid(before, a, b, thickness, restitution, surfaceVX = 0) {
+    const nearest = closestPoint(this, a, b);
+    const radius = BALL_RADIUS + thickness;
+    const gap = distance(this, nearest);
+    if (gap >= radius) return null;
+    let dx = this.x - nearest.x, dy = this.y - nearest.y;
+    let length = gap;
+    if (length < .01 || (before.x - nearest.x) * dx + (before.y - nearest.y) * dy < 0) {
+      const prior = closestPoint(before, a, b);
+      dx = before.x - prior.x;
+      dy = before.y - prior.y;
+      length = Math.hypot(dx, dy);
+    }
+    if (length < .01) { dx = 0; dy = -1; length = 1; }
+    const nx = dx / length, ny = dy / length;
+    this.x = nearest.x + nx * (radius + .10);
+    this.y = nearest.y + ny * (radius + .10);
+    this.deflect(nx, ny, restitution, surfaceVX);
+    return { nx, ny, t: nearest.t };
+  }
+
+  deflect(nx, ny, restitution, surfaceVX = 0) {
+    const inward = (this.vx - surfaceVX) * nx + this.vy * ny;
+    if (inward < 0) {
+      this.vx -= (1 + restitution) * inward * nx;
+      this.vy -= (1 + restitution) * inward * ny;
+    }
+  }
+
+  checkFlippers(before) {
+    for (const flipper of FLIPPERS) {
+      if (Math.abs(this.y - flipper.y) > 210 || Math.abs(this.x - flipper.x) > 180) continue;
+      const color = this.ownerColor(flipper);
+      const started = this.strokes.get(color);
+      const age = this.flipperAge(color);
+      const { base, head } = flipperPose(flipper, age);
+      if (flipper.mount) {
+        this.resolveSolid(before, { x: flipper.mount, y: base.y - 16 }, base, 6, .34);
+      }
+      // 대기 중에도 화면에 보이는 플리퍼 전체가 단단한 충돌체입니다.
+      const hit = this.resolveSolid(before, base, head, FLIPPER_THICKNESS, .34);
+      if (!hit || age < .026 || age >= FLIPPER_STROKE || hit.t < .16 || hit.ny > .35
+          || this.struck.get(flipper.id) === started
+          || this.elapsed < this.contactLockUntil) continue;
+      this.struck.set(flipper.id, started);
+      this.flips++;
+      this.applyKick(flipper, hit);
+      const inward = this.vx * hit.nx + this.vy * hit.ny;
+      if (inward < 0) {
+        this.vx -= inward * hit.nx;
+        this.vy -= inward * hit.ny;
+      }
+      this.status = COLORS[color].en + " flipper hit.";
+    }
+  }
+
+  checkBumpersAndSlings(before) {
+    for (const bumper of LAYOUT.bumpers) {
+      const ball = moverPose(bumper, this.elapsed);
+      const hit = this.resolveSolid(before, ball, ball, bumper.radius, .69, ball.vx);
+      if (!hit
+          || this.elapsed < this.contactLockUntil
+          || this.elapsed - (this.flashes.get(bumper.id) ?? -10) < .46) continue;
+      this.applyKick(bumper, hit);
+      this.status = "Pop bumper hit.";
+      return;
+    }
+    for (const sling of LAYOUT.slingshots) {
+      const { edges } = slingEdge(sling, this.elapsed);
+      const { vx } = moverPose(sling, this.elapsed);
+      const hit = edges.some(([a, b]) => this.resolveSolid(before, a, b, 7, .58, vx));
+      if (!hit || this.elapsed < this.contactLockUntil
+          || this.elapsed - (this.flashes.get(sling.id) ?? -10) < .46) continue;
+      this.applyKick(sling);
+      this.status = "Slingshot hit.";
+      return;
+    }
+  }
+
+  checkWalls(before) {
+    for (const wall of LAYOUT.walls) {
+      const a = xy(wall.a), b = xy(wall.b);
+      if (wall.funnel && this.x >= Math.min(a.x, b.x) && this.x <= Math.max(a.x, b.x)) {
+        // 바닥 경사 아래는 막힌 영역이므로 언제나 경사의 위쪽 면으로 밀어냅니다.
+        const length = distance(a, b);
+        const nx = (b.y - a.y) * Math.sign(b.x - a.x) / length;
+        const ny = -Math.abs(b.x - a.x) / length;
+        const gap = (this.x - a.x) * nx + (this.y - a.y) * ny;
+        const depth = BALL_RADIUS + wall.radius - gap;
+        if (depth <= 0) continue;
+        this.x += nx * (depth + .1);
+        this.y += ny * (depth + .1);
+        this.deflect(nx, ny, .12);
+      } else {
+        this.resolveSolid(before, a, b, wall.radius, wall.funnel ? .12 : .48);
+      }
+    }
+    for (const { rails } of RAMP_RAILS) {
+      for (const rail of rails) this.resolveSolid(before, rail.a, rail.b, 6, .41);
+    }
+  }
+
+  checkGates(before, dt = STEP) {
+    for (const gate of LAYOUT.gates) {
+      const motion = this.gateMotion.get(gate.id);
+      const oldPose = gatePose(gate, motion.angle);
+      const { hinge } = oldPose;
+      const near = before && Math.abs(this.x - gate.x) < gate.width / 2 + 65 && Math.abs(this.y - gate.y) < 150;
+      const prior = near ? gate.direction * (before.y - gate.y - (before.x - gate.x) * gate.slope) : 0;
+      const speed = gate.direction * (this.vy - this.vx * gate.slope);
+      const bladeGap = near ? distance(this, closestPoint(this, hinge, oldPose.tip)) : Infinity;
+      if (prior < 0 && speed > 0 && bladeGap <= BALL_RADIUS + GATE_BLADE_RADIUS + 1
+          && distance(this, hinge) > BALL_RADIUS + GATE_HINGE_RADIUS) {
+        motion.holdUntil = this.elapsed + .13;
+      }
+      if (near && prior > BALL_RADIUS && speed < 0) motion.holdUntil = 0;
+      const opening = this.elapsed < motion.holdUntil;
+      motion.angle = clamp(motion.angle + dt * (opening ? GATE_OPEN_SPEED : -GATE_CLOSE_SPEED), 0, GATE_OPEN_ANGLE);
+      if (!near) continue;
+      const { tip } = gatePose(gate, motion.angle);
+      if (this.resolveSolid(before, hinge, hinge, GATE_HINGE_RADIUS, .55)) {
+        this.status = "Gate post deflected.";
+      } else {
+        const blocked = this.resolveSolid(before, hinge, tip, GATE_BLADE_RADIUS, .18);
+        if (blocked && !opening) this.status = "Gate blade deflected.";
+        const now = gate.direction * (this.y - gate.y - (this.x - gate.x) * gate.slope);
+        if (motion.angle > .2 && Math.abs(this.x - gate.x) < gate.width / 2 && prior < 0 && now >= 0) {
+          this.flashes.set(gate.id, this.elapsed);
+        }
+      }
+    }
+  }
+
+  checkReturn() {
+    const gap = this.x - SPRING.x;
+    if (this.y >= SPRING.y - 18 && Math.abs(gap) < SPRING.readyRadius && this.vy >= 0) {
+      this.cradleFrom = { x: this.x, y: this.y };
+      this.cradleTime = 0;
+      this.phase = "cradling";
+      this.target = null;
+      this.vx = this.vy = 0;
+      this.status = "Settling onto the spring.";
+      return;
+    }
+    if (this.y < WORLD.bottom - BALL_RADIUS) return;
+    this.y = WORLD.bottom - BALL_RADIUS;
+    this.vx = Math.sign(-gap) * Math.max(145, Math.abs(this.vx) * .76);
+    this.vy = -Math.abs(this.vy) * .18;
+  }
+}
+
+function playGuideStep(run) {
+  // 공략도 조작 버튼과 같은 입력 창을 사용합니다.
+  if (run.phase === "cradled") {
+    run.press(0);
+    return;
+  }
+  if (run.phase === "charging") {
+    if (run.chargeTime >= .95) run.release(0);
+    return;
+  }
+  const next = DEVICES.get(run.target);
+  if (next?.kind !== "flipper" || distance(run, next) > 88 || (!next.guideRise && run.vy < 0)) return;
+  run.press(run.ownerColor(next));
+}
+
+function recordGuidePath(playerCount) {
+  // 디버그 경로는 실제 공략의 고정 시간 스텝을 그대로 기록합니다.
+  const demo = new PinballRun(playerCount);
+  const positions = [];
+  demo.start();
+  for (let tick = 0; tick < 45 / STEP; tick++) {
+    playGuideStep(demo);
+    demo.step();
+    if (tick % 4 === 0) positions.push({ x: demo.x, y: demo.y });
+    if (demo.phase === "cleared" || demo.relaunches > 1) break;
+  }
+  return positions;
+}
+</script>
+<script id="pinball-ui">
+"use strict";
+const $ = id => document.getElementById(id);
+const stage = $("stage"), ctx = stage.getContext("2d");
+const overview = $("overview"), map = overview.getContext("2d");
+const VIEW = stage.height;
+const N = "#223c59";
+const participantCount = () => Number($("players").value);
+let guidePath = recordGuidePath(participantCount());
+const roleButtons = COLORS.map(({ label, key, fill }, color) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "role";
+  button.hidden = color >= participantCount();
+  button.disabled = true;
+  button.style.setProperty("--team", fill);
+  button.append(document.createTextNode(label), Object.assign(document.createElement("kbd"), { textContent: key }));
+  let springOwner = null;
+  button.addEventListener("pointerdown", event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    if (useColor(color) && color === 0 && run.phase === "charging") {
+      springOwner = run;
+      button.setPointerCapture(event.pointerId);
+    }
+    stage.focus({ preventScroll: true });
+  });
+  button.addEventListener("pointerup", () => {
+    if (springOwner === run) run.release(0);
+    springOwner = null;
+  });
+  button.addEventListener("pointercancel", () => {
+    if (springOwner === run) run.cancelCharge();
+    springOwner = null;
+  });
+  button.addEventListener("click", event => {
+    // 키보드로 버튼을 직접 활성화하면 짧게 누른 입력으로 처리합니다.
+    if (event.detail === 0 && useColor(color) && color === 0 && run.phase === "charging") run.release(0);
+  });
+  $("roles").append(button);
+  return button;
+});
+
+let run = new PinballRun(participantCount());
+let paused = false, guide = false, inspecting = false, camera = WORLD.height - VIEW;
+let accumulated = 0, previousFrame = 0, springKey = null;
+
+function start(automated) {
+  run = new PinballRun(participantCount());
+  guide = automated;
+  paused = false;
+  inspecting = false;
+  accumulated = 0;
+  springKey = null;
+  run.start();
+  camera = WORLD.height - VIEW;
+  stage.focus({ preventScroll: true });
+}
+
+function useColor(color) {
+  return !paused && !guide && run.press(color);
+}
+
+function togglePause() {
+  if (run.phase === "ready" || run.phase === "cleared") return;
+  paused = !paused;
+  if (!paused) {
+    inspecting = false;
+    stage.focus({ preventScroll: true });
+  }
+}
+
+$("start").addEventListener("click", () => start(false));
+$("guide").addEventListener("click", () => start(true));
+$("pause").addEventListener("click", togglePause);
+$("reset").addEventListener("click", () => start(guide));
+$("players").addEventListener("change", () => {
+  run = new PinballRun(participantCount());
+  roleButtons.forEach((button, color) => { button.hidden = color >= run.playerCount; });
+  guidePath = recordGuidePath(run.playerCount);
+  paused = guide = inspecting = false;
+  accumulated = 0;
+  springKey = null;
+  camera = WORLD.height - VIEW;
+});
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.code === "KeyP" && !event.repeat) { togglePause(); return; }
+  if (event.code === "KeyR" && !event.repeat) { start(guide); return; }
+  const color = COLORS.findIndex(entry => event.code === (entry.key === "Space" ? "Space" : "Key" + entry.key)
+    || event.code === entry.alias);
+  if (color < 0 || (event.code === "Space" && document.activeElement?.matches("button,input,select"))) return;
+  event.preventDefault();
+  if (event.repeat) return;
+  if (useColor(color) && color === 0 && run.phase === "charging") springKey = event.code;
+});
+document.addEventListener("keyup", event => {
+  if (event.code !== springKey) return;
+  event.preventDefault();
+  springKey = null;
+  run.release(0);
+});
+window.addEventListener("blur", () => {
+  if (springKey === null) return;
+  springKey = null;
+  run.cancelCharge();
+});
+
+overview.addEventListener("pointerdown", event => {
+  const bounds = overview.getBoundingClientRect();
+  const y = (event.clientY - bounds.top) * overview.height / bounds.height;
+  camera = clamp((y - 10) / (overview.height - 20) * WORLD.height - VIEW / 2, 0, WORLD.height - VIEW);
+  inspecting = true;
+  if (run.phase !== "ready" && run.phase !== "cleared") paused = true;
+});
+
+function line(g, x1, y1, x2, y2, color, width) {
+  g.beginPath();
+  g.moveTo(x1, y1);
+  g.lineTo(x2, y2);
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.stroke();
+}
+
+function circle(g, x, y, radius, fill, stroke, width = 3) {
+  g.beginPath();
+  g.arc(x, y, radius, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+  if (stroke) {
+    g.strokeStyle = stroke;
+    g.lineWidth = width;
+    g.stroke();
+  }
+}
+
+function rounded(g, x, y, w, h, radius, fill, stroke, width = 3) {
+  g.beginPath();
+  g.roundRect(x, y, w, h, radius);
+  g.fillStyle = fill;
+  g.fill();
+  if (stroke) {
+    g.strokeStyle = stroke;
+    g.lineWidth = width;
+    g.stroke();
+  }
+}
+
+function text(g, value, x, y, color, size, weight = 700) {
+  g.fillStyle = color;
+  g.font = weight + " " + size + "px system-ui, sans-serif";
+  g.fillText(value, x, y);
+}
+
+function visible(y, margin = 115) {
+  return y > camera - margin && y < camera + VIEW + margin;
+}
+
+function drawShaft() {
+  ctx.fillStyle = "#dfedf8";
+  ctx.fillRect(0, camera, WORLD.width, VIEW);
+  const first = Math.floor(camera / 174) * 174;
+  for (let y = first; y < camera + VIEW + 174; y += 174) {
+    for (let x = 50; x < WORLD.right - 20; x += 166) {
+      rounded(ctx, x, y + 4, 159, 167, 7, "#e6f0f9", "#c7dcec", 2);
+      circle(ctx, x + 12, y + 15, 2, "#afcadf");
+      circle(ctx, x + 147, y + 15, 2, "#afcadf");
+    }
+  }
+  for (const side of [0, WORLD.right]) {
+    ctx.fillStyle = "#314e6b";
+    ctx.fillRect(side, camera, WORLD.left, VIEW);
+    line(ctx, side + 11, camera, side + 11, camera + VIEW, "#607e9b", 6);
+    line(ctx, side + 41, camera, side + 41, camera + VIEW, "#172f4a", 5);
+  }
+  for (let y = Math.ceil(camera / 292) * 292; y <= camera + VIEW + 100; y += 292) {
+    for (const x of [8, WORLD.width - 35]) {
+      rounded(ctx, x, y + 30, 27, 85, 6, "#3d6481", "#1a3552", 3);
+      rounded(ctx, x + 8, y + 42, 10, 60, 5, "#93d7ed");
+    }
+  }
+  for (const band of LAYOUT.bands) {
+    if (!visible(band.y)) continue;
+    text(ctx, band.name, WORLD.left + 24, band.y, "#7799b2", 15, 750);
+  }
+}
+
+function drawDrain() {
+  if (!visible(EXIT.mouthY)) return;
+  const { x, mouthY, mouthHalfWidth, shaftHalfWidth } = EXIT;
+  const active = ["draining", "exitTransit", "exitWalk", "cleared"].includes(run.phase);
+  rounded(ctx, x - shaftHalfWidth, EXIT.floorY, shaftHalfWidth * 2, 43, 8, "#496980", N, 4);
+  ctx.beginPath();
+  ctx.moveTo(x - shaftHalfWidth, mouthY - 40);
+  ctx.lineTo(x - mouthHalfWidth, mouthY - 5);
+  ctx.lineTo(x + mouthHalfWidth, mouthY - 5);
+  ctx.lineTo(x + shaftHalfWidth, mouthY - 40);
+  ctx.closePath();
+  ctx.fillStyle = "#365779";
+  ctx.strokeStyle = N;
+  ctx.lineWidth = 5;
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x, mouthY - 2, mouthHalfWidth, 23, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "#0a2238";
+  ctx.strokeStyle = active ? "#88f0db" : "#7196af";
+  ctx.lineWidth = 6;
+  ctx.fill();
+  ctx.stroke();
+  line(ctx, x - mouthHalfWidth + 23, mouthY - 3, x + mouthHalfWidth - 23, mouthY - 3, "#30556f", 4);
+  if (run.phase === "draining") {
+    ctx.save();
+    ctx.globalAlpha = .58 * Math.sin(clamp(run.drainTime / DRAIN_PULL, 0, 1) * Math.PI);
+    for (const step of [0, 1, 2]) {
+      ctx.beginPath();
+      ctx.ellipse(x, mouthY + 25 + step * 17, mouthHalfWidth - 9 - step * 15, 13, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "#4fcfbf";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawExitHall() {
+  const { x, walkX, floorY, shaftHalfWidth, deckThickness } = EXIT;
+  if (!visible(floorY)) return;
+  const walking = run.phase === "exitWalk" || run.phase === "cleared";
+  const open = walking && run.x >= walkX - 82;
+  rounded(ctx, WORLD.left, 19, WORLD.right - WORLD.left, floorY - 16, 12, "#c2dbe9", N, 4);
+  for (let left = x + 53; left < walkX - 57; left += 99) {
+    rounded(ctx, left, 31, 83, 62, 5, "#dceaf4", "#a6c4d8", 2);
+    line(ctx, left + 14, 40, left + 58, 40, "#eef9ff", 4);
+  }
+  drawTrack(EXIT.points.slice(0, 2), EXIT_RAILS, walking ? "#aee9e0" : "#b9d5e6", null, shaftHalfWidth * 2);
+  line(ctx, WORLD.left, floorY, x - shaftHalfWidth, floorY, N, deckThickness * 2);
+  line(ctx, x + shaftHalfWidth, floorY, WORLD.right, floorY, N, deckThickness * 2);
+  if (run.phase !== "draining" && run.phase !== "exitTransit") {
+    line(ctx, x - shaftHalfWidth, floorY, x + shaftHalfWidth, floorY, "#577d97", deckThickness * 2);
+  }
+  rounded(ctx, walkX - 26, floorY - 64, 53, 64, 7, "#365676", N, 4);
+  rounded(ctx, walkX - 17, floorY - 54, 35, 52, 4, open ? "#132c3f" : "#708ca8", N, 2);
+  rounded(ctx, walkX - 30, floorY - 86, 61, 20, 5, open ? "#97edb4" : "#76b998", N, 2);
+  text(ctx, "EXIT", walkX - 16, floorY - 72, "#133934", 12, 900);
+}
+
+function drawSpring() {
+  const part = SPRING;
+  if (!visible(part.y, 180)) return;
+  const charge = run.phase === "charging" ? run.chargeTime / SPRING.chargeSeconds : 0;
+  const justLaunched = run.elapsed - (run.flashes.get("SPRING") ?? -10);
+  const top = part.y + BALL_RADIUS + charge * 18;
+  const springBottom = WORLD.bottom + 2;
+  line(ctx, WORLD.left, WORLD.bottom + 5, WORLD.right, WORLD.bottom + 5, N, 15);
+  rounded(ctx, part.x - 24, springBottom - 3, 48, 36, 7, "#355976", N, 4);
+  ctx.beginPath();
+  ctx.moveTo(part.x, top);
+  for (let coil = 1; coil < 12; coil++) {
+    ctx.lineTo(part.x + (coil % 2 ? 14 : -14), lerp(top, springBottom, coil / 12));
+  }
+  ctx.lineTo(part.x, springBottom);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#2a4968";
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  rounded(ctx, part.x - 23, top - 3, 46, 10, 5, "#8cd7eb", N, 3);
+  if (run.phase === "charging") {
+    rounded(ctx, part.x - 32, part.y - 33, 64, 9, 4, "#3b5975", N, 2);
+    if (charge > 0) rounded(ctx, part.x - 30, part.y - 31, 60 * charge, 5, 2, "#ffd775");
+    text(ctx, Math.round(charge * 100) + "%", part.x - 14, part.y - 37, N, 13);
+  } else if (run.phase === "cradled") {
+    rounded(ctx, part.x - 40, part.y - 43, 80, 19, 6, N);
+    text(ctx, "Hold Space", part.x - 32, part.y - 29, "#f7fbff", 12);
+  }
+  if (justLaunched < .21) drawBurst(part.x, part.y, "#60cce9", justLaunched / .21, 34);
+}
+
+function drawTrack(points, rails, tint, id, width = id ? 62 : 65) {
+  ctx.beginPath();
+  points.forEach(([x, y], index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.strokeStyle = tint;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  for (const { a, b } of rails) {
+    if (Math.max(a.y, b.y) < camera - 30 || Math.min(a.y, b.y) > camera + VIEW + 30) continue;
+    line(ctx, a.x, a.y, b.x, b.y, "#325776", 12);
+    line(ctx, a.x, a.y - 2, b.x, b.y - 2, "#8cbbd2", 4);
+  }
+  if (id && $("route").checked && visible(points[0][1])) {
+    text(ctx, id, points[0][0] - 18, points[0][1] + 58, N, 15);
+  }
+}
+
+function drawWall(wall) {
+  const [ax, ay] = wall.a, [bx, by] = wall.b;
+  if (Math.max(ay, by) < camera - 25 || Math.min(ay, by) > camera + VIEW + 25) return;
+  if (wall.funnel) {
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(bx, WORLD.bottom + 5);
+    ctx.lineTo(ax, WORLD.bottom + 5);
+    ctx.closePath();
+    ctx.fillStyle = "#adc6da";
+    ctx.fill();
+  }
+  line(ctx, ax + 4, ay + 5, bx + 4, by + 5, "#b1cadf", wall.radius * 2);
+  line(ctx, ax, ay, bx, by, N, wall.radius * 2);
+  line(ctx, ax, ay - 2, bx, by - 2, "#789ab6", wall.radius);
+  if ($("route").checked && wall.id !== "W01") text(ctx, wall.id, ax, ay + 32, N, 13);
+}
+
+function drawFlipper(part) {
+  if (!visible(part.y, 220)) return;
+  const slot = run.ownerColor(part);
+  const color = COLORS[slot];
+  const pulse = run.elapsed - (run.flashes.get(part.id) ?? -10);
+  const age = run.flipperAge(slot);
+  const { head, base } = flipperPose(part, age);
+  const moving = age < FLIPPER_STROKE;
+  if (part.mount) {
+    line(ctx, part.mount, base.y - 16, base.x, base.y, N, 12);
+    line(ctx, part.mount, base.y - 17, base.x, base.y - 2, "#789bb6", 6);
+  }
+  rounded(ctx, base.x - 24, base.y - 26, 48, 54, 7, "#7395b0", "#496885", 3);
+  rounded(ctx, base.x - 18, base.y - 17, 36, 39, 4, "#4c718e");
+  line(ctx, base.x, base.y + 4, head.x, head.y + 4, "#577b9b", 20);
+  line(ctx, base.x, base.y, head.x, head.y, N, FLIPPER_THICKNESS * 2);
+  line(ctx, base.x, base.y, head.x, head.y, color.dark, 17);
+  line(ctx, base.x, base.y - 2, head.x, head.y - 2, color.fill, 10);
+  circle(ctx, base.x, base.y, 11, "#eff7ff", N, 3);
+  circle(ctx, base.x, base.y, 5.8, color.dark);
+  circle(ctx, base.x, base.y - 22, 5.5, moving ? "#faffff" : color.fill, N, 2);
+  if (pulse < .22) drawBurst(head.x, head.y, color.fill, pulse / .22, 54);
+  if ($("route").checked) {
+    circle(ctx, part.x, part.y, 4, N);
+    text(ctx, part.id, base.x - 19, base.y + 64, N, 14);
+  }
+}
+
+function drawBurst(x, y, shade, age, size) {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, 1 - age);
+  for (let ray = 0; ray < 7; ray++) {
+    const angle = ray * Math.PI * 2 / 7;
+    const inner = 13 + age * size * .46, outer = 26 + age * size;
+    line(ctx, x + Math.cos(angle) * inner, y + Math.sin(angle) * inner,
+      x + Math.cos(angle) * outer, y + Math.sin(angle) * outer, shade, 7);
+  }
+  ctx.restore();
+}
+
+function drawMotionRail(part) {
+  if (!part.travel) return;
+  const left = part.x - part.travel, right = part.x + part.travel;
+  line(ctx, left, part.y, right, part.y, "#597b98", 10);
+  line(ctx, left, part.y - 2, right, part.y - 2, "#a6c1d4", 4);
+  for (const x of [left, right]) circle(ctx, x, part.y, 5, "#ffbb73", N, 2);
+}
+
+function drawBumper(part) {
+  if (!visible(part.y)) return;
+  const age = run.elapsed - (run.flashes.get(part.id) ?? -10);
+  const { x, y } = moverPose(part, run.elapsed);
+  drawMotionRail(part);
+  circle(ctx, x + 3, y + 5, part.radius + 3, "#7c9eb9", N, 3);
+  circle(ctx, x, y, part.radius, "#914356", N, 4);
+  circle(ctx, x, y, part.radius - 6, age < .24 ? "#fff3a7" : "#ffae62", "#7e462a", 2);
+  circle(ctx, x, y, part.radius - 13, "#fff5e4", "#c2745b", 3);
+  if (age < .25) drawBurst(x, y, "#ef7656", age / .25, part.radius + 11);
+  if ($("route").checked) text(ctx, part.id, x - 15, y + 46, N, 14);
+}
+
+function drawSlingshot(part) {
+  if (!visible(part.y)) return;
+  const { a, b, c, edges } = slingEdge(part, run.elapsed);
+  const { x, y } = moverPose(part, run.elapsed);
+  const age = run.elapsed - (run.flashes.get(part.id) ?? -10);
+  drawMotionRail(part);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.closePath();
+  ctx.fillStyle = age < .24 ? "#ffc29a" : "#edb096";
+  ctx.fill();
+  for (const [start,end] of edges) {
+    line(ctx, start.x, start.y, end.x, end.y, N, 14);
+    line(ctx, start.x, start.y, end.x, end.y, age < .24 ? "#ffc280" : "#f08767", 8);
+  }
+  for (const point of [a, b, c]) circle(ctx, point.x, point.y, 8, "#e4f1fd", N, 3);
+  if (age < .23) drawBurst(x, y, "#fc9c58", age / .23, 48);
+  if ($("route").checked) text(ctx, part.id, x - 16, y + 63, N, 14);
+}
+
+function drawGate(gate) {
+  if (!visible(gate.y)) return;
+  const angle = run.gateMotion.get(gate.id).angle;
+  const { hinge, stop, tip } = gatePose(gate, angle);
+  const tint = gate.direction === 1 ? "#aab2e0" : "#84c9bb";
+  const mark = gate.direction === 1 ? "#565c9a" : "#347972";
+  line(ctx, hinge.x, hinge.y, tip.x, tip.y, "#25485b", GATE_BLADE_RADIUS * 2);
+  line(ctx, hinge.x, hinge.y - 1, tip.x, tip.y - 1, angle > .05 ? "#d9f8f3" : tint, 4);
+  circle(ctx, hinge.x, hinge.y, GATE_HINGE_RADIUS, "#f2f8fc", N, 3);
+  circle(ctx, stop.x, stop.y, GATE_BLADE_RADIUS, mark, N, 1.5);
+  for (const dx of [-22, 22]) {
+    const y = gate.y - 30 * gate.direction + dx * gate.slope;
+    const tip = y + 4 * gate.direction, base = y - 4 * gate.direction;
+    line(ctx, gate.x + dx - 7, base, gate.x + dx, tip, mark, 4);
+    line(ctx, gate.x + dx, tip, gate.x + dx + 7, base, mark, 4);
+  }
+  if ($("route").checked) text(ctx, gate.id, gate.x - 13, gate.y + 63, N, 14);
+}
+
+function drawChick() {
+  if (run.phase === "cleared" || !visible(run.y, 70)) return;
+  ctx.save();
+  const walking = run.phase === "exitWalk";
+  const stride = walking ? (run.x - EXIT.x) * .105 : 0;
+  ctx.translate(run.x, run.y - (walking ? 5 + Math.abs(Math.sin(stride)) * 2.5 : 0));
+  if (!walking) ctx.rotate(clamp(run.vx / 2200, -.29, .29));
+  if (run.vx < -20) ctx.scale(-1, 1);
+  for (const x of [-9, 6]) {
+    const swing = walking ? Math.sin(stride) * (x < 0 ? 1 : -1) : 0;
+    rounded(ctx, x + swing * 6, 15 - Math.max(0, swing) * 5, 6, 10, 3, "#9f552c", N, 2);
+  }
+  circle(ctx, 0, -1, 22, "#ffc43a", N, 5);
+  ctx.beginPath();
+  ctx.moveTo(-19, 4);
+  ctx.quadraticCurveTo(-14, 26, 4, 21);
+  ctx.quadraticCurveTo(16, 19, 20, 7);
+  ctx.lineTo(9, 8);
+  ctx.lineTo(3, 13);
+  ctx.lineTo(-7, 6);
+  ctx.closePath();
+  ctx.fillStyle = "#f2f8ff";
+  ctx.fill();
+  line(ctx, 4, 12, 4, 19, "#a3bdd5", 2);
+  rounded(ctx, 10, 12, 7, 4, 2, "#4bbfda");
+  circle(ctx, 8, -9, 3.6, "#553321");
+  ctx.beginPath();
+  ctx.moveTo(19, -7);
+  ctx.lineTo(29, -4);
+  ctx.lineTo(20, 1);
+  ctx.closePath();
+  ctx.fillStyle = "#dd842c";
+  ctx.fill();
+  ctx.strokeStyle = N;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRoute() {
+  ctx.save();
+  ctx.setLineDash([13, 10]);
+  ctx.beginPath();
+  guidePath.forEach(({ x, y }, index) => index ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#547ea0";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawOverview() {
+  const w = overview.width, h = overview.height;
+  const sx = (w - 24) / WORLD.width, sy = (h - 20) / WORLD.height;
+  const px = x => 12 + x * sx, py = y => 10 + y * sy;
+  map.fillStyle = "#0c1929";
+  map.fillRect(0, 0, w, h);
+  rounded(map, px(WORLD.left), py(WORLD.top), (WORLD.right - WORLD.left) * sx, (WORLD.bottom - WORLD.top) * sy,
+    7, "#182e44", "#406481", 1);
+  for (const band of LAYOUT.bands) line(map, px(WORLD.left), py(band.y), px(WORLD.right), py(band.y), "#36536c", 1);
+  for (const f of FLIPPERS) {
+    const { base, head } = flipperPose(f, 1);
+    line(map, px(base.x), py(base.y), px(head.x), py(head.y), COLORS[run.ownerColor(f)].fill, 3);
+  }
+  for (const part of LAYOUT.bumpers) {
+    const b = moverPose(part, run.elapsed);
+    circle(map, px(b.x), py(b.y), 3, "#ffad76");
+  }
+  for (const part of LAYOUT.slingshots) {
+    const sling = moverPose(part, run.elapsed);
+    circle(map, px(sling.x), py(sling.y), 2.6, "#ff9e75");
+  }
+  for (const gate of LAYOUT.gates) {
+    line(map, px(gate.x - gate.width / 2), py(gate.y), px(gate.x + gate.width / 2), py(gate.y),
+      gate.direction === 1 ? "#aab2e0" : "#87cbbd", 2);
+  }
+  for (const wall of LAYOUT.walls) {
+    line(map, px(wall.a[0]), py(wall.a[1]), px(wall.b[0]), py(wall.b[1]), "#6b83a0", 1.5);
+  }
+  for (const track of [...LAYOUT.ramps, EXIT]) {
+    for (let i = 1; i < track.points.length; i++) {
+      const [ax, ay] = track.points[i - 1], [bx, by] = track.points[i];
+      line(map, px(ax), py(ay), px(bx), py(by), "#8bced0", 2);
+    }
+  }
+  rounded(map, px(SPRING.x) - 5, py(SPRING.y) + 4, 10, 4, 2, "#88cada");
+  rounded(map, px(WORLD.left), py(camera), (WORLD.right - WORLD.left) * sx, VIEW * sy, 4,
+    "rgba(158,217,255,.09)", "#92cee7", 1.6);
+  line(map, px(WORLD.left), py(EXIT.floorY), px(WORLD.right), py(EXIT.floorY), "#80d2bd", 2);
+  circle(map, px(EXIT.walkX), py(EXIT.floorY), 3.4, "#80eab1");
+  circle(map, px(run.x), py(run.y), 4.7, "#ffe082", "#101c2b", 2);
+}
+
+function render() {
+  ctx.save();
+  ctx.translate(0, -camera);
+  ctx.lineCap = "round";
+  drawShaft();
+  for (const { ramp, rails } of RAMP_RAILS) drawTrack(ramp.points, rails, "#bbe4e2", ramp.id);
+  LAYOUT.walls.forEach(drawWall);
+  drawSpring();
+  if ($("route").checked) drawRoute();
+  LAYOUT.gates.forEach(drawGate);
+  LAYOUT.bumpers.forEach(drawBumper);
+  LAYOUT.slingshots.forEach(drawSlingshot);
+  FLIPPERS.forEach(drawFlipper);
+  drawDrain();
+  drawExitHall();
+  drawChick();
+  ctx.restore();
+  drawOverview();
+  const progress = run.phase === "cleared" ? 1
+    : clamp((SPRING.y - run.y) / (SPRING.y - EXIT.y), 0, 1);
+  $("height").textContent = "고도 " + Math.floor(progress * 100) + "%";
+  $("metrics").textContent = "재발사 " + run.relaunches + " · 플리퍼 " + run.flips;
+  $("clock").textContent = run.elapsed.toFixed(2) + " s";
+  const status = paused ? (inspecting ? "Paused · map inspection" : "Paused.")
+    : (guide ? "Guide · " : "") + run.status;
+  if ($("status").textContent !== status) $("status").textContent = status;
+  $("pause").disabled = run.phase === "ready" || run.phase === "cleared";
+  $("pause").textContent = paused ? "계속" : "일시정지";
+  roleButtons.forEach((button, color) => {
+    const charging = color === 0 && run.phase === "charging";
+    button.disabled = (!run.canPress(color) && !charging) || paused || guide;
+    button.dataset.ready = String(charging || run.flipperAge(color) < FLIPPER_STROKE);
+  });
+}
+
+function frame(now) {
+  const dt = previousFrame ? Math.min(.05, (now - previousFrame) / 1000) : 0;
+  previousFrame = now;
+  if (!paused) {
+    accumulated += dt;
+    while (accumulated >= STEP) {
+      if (guide) playGuideStep(run);
+      run.step();
+      accumulated -= STEP;
+    }
+  }
+  if (!inspecting) {
+    const lookAhead = clamp(run.vy * .21, -186, 150);
+    const goal = clamp(run.y - VIEW * .58 + lookAhead, 0, WORLD.height - VIEW);
+    camera = lerp(camera, goal, 1 - Math.exp(-dt * 8));
+  }
+  render();
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
