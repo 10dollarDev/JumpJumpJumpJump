@@ -28,6 +28,7 @@ namespace JumpJumpJumpJump.ChapterC
         private GUIStyle speakerStyle;
         private GUIStyle lineStyle;
         private Font dialogueFont;
+        private bool externalPresentation;
 
         private void Awake()
         {
@@ -54,12 +55,12 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
 
-            if (Time.unscaledTime >= lineUntil) ClearDialogue();
+            if (!externalPresentation && Time.unscaledTime >= lineUntil) ClearDialogue();
         }
 
         private void LateUpdate()
         {
-            if (!character || !npcActor || character.Phase != SharedGamePhase.Playing) return;
+            if (externalPresentation || !character || !npcActor || character.Phase != SharedGamePhase.Playing) return;
 
             float dodgeTime = (Time.time - dodgeStartedAt) / DodgeDuration;
             // A quick forward burst on takeoff, followed by a return to the usual lead.
@@ -105,6 +106,19 @@ namespace JumpJumpJumpJump.ChapterC
 
         public void DodgeHazard() => dodgeStartedAt = Time.time;
 
+        internal void UseExternalPresentation(SharedCharacterNetworkController source)
+        {
+            character = source;
+            externalPresentation = true;
+            BindCharacter();
+        }
+
+        internal void SetExternalLine(string speakerName, string message)
+        {
+            speaker = speakerName;
+            line = message;
+        }
+
         /// <summary>Shows a line from a trigger or another NPC interaction.</summary>
         public bool ShowDialogue(string speakerName, string message, float duration = 0f)
         {
@@ -138,7 +152,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void AdvanceDialogue()
         {
-            if (!string.IsNullOrEmpty(line)) ClearDialogue();
+            if (!externalPresentation && !string.IsNullOrEmpty(line)) ClearDialogue();
         }
 
         private void OnStageStateChanged()

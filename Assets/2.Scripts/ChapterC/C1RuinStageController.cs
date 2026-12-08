@@ -1,207 +1,252 @@
-using System.Collections.Generic;
+using System;
 using JumpJumpJumpJump.Networking;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterC
 {
     [DefaultExecutionOrder(100)]
-    public sealed class C1RuinStageController : MonoBehaviour
+    [RequireComponent(typeof(SharedCharacterNetworkController), typeof(JumpPermissionManager))]
+    public sealed class C1RuinStageController : NetworkBehaviour, IStageJumpInput
     {
-        [SerializeField] private Transform course;
         [SerializeField] private DungeonNpcGuide guide;
         [SerializeField] private Camera stageCamera;
         [SerializeField] private SpriteRenderer vista;
+        [SerializeField] private Transform goblin, slab, gear;
+        [SerializeField] private Transform[] pitTiles, bendTiles, rocks, arrows;
+        [SerializeField] private GameObject[] rockDust;
+        [SerializeField] private SpriteRenderer[] arrowLights, refills;
 
-        private readonly List<(Transform Actor, Vector3 Origin)> spikes = new();
-        private readonly List<(Transform Actor, Vector3 Origin)> spikeTips = new();
-        private readonly List<(Transform Actor, Vector3 Origin)> ceilings = new();
-        private readonly List<(Transform Actor, Vector3 Origin)> walls = new();
-        private readonly List<(Transform Actor, Vector3 Origin)> lifts = new();
-        private readonly List<(Transform Actor, Vector3 Origin)> bridges = new();
-        private readonly List<Boulder> boulders = new();
-        private SharedCharacterNetworkController player;
-        private float lastCue = float.NegativeInfinity;
-
-        private sealed class Boulder
+        private struct ViewState : INetworkSerializable, IEquatable<ViewState>
         {
-            public Transform Actor;
-            public Collider2D Collider;
-            public Vector3 Rest;
-            public bool StartsOnGround;
-            public bool Started;
-            public bool Passed;
-            public bool Falling;
-            public bool GuideDodged;
+            public int Tick, Direction, Dialogue, Pickups;
+            public Vector2 Goblin;
+            public float Pit, Bend, Tilt, Archery, FirstRock, SecondRock;
+
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref Tick);
+                serializer.SerializeValue(ref Direction);
+                serializer.SerializeValue(ref Dialogue);
+                serializer.SerializeValue(ref Pickups);
+                serializer.SerializeValue(ref Goblin);
+                serializer.SerializeValue(ref Pit);
+                serializer.SerializeValue(ref Bend);
+                serializer.SerializeValue(ref Tilt);
+                serializer.SerializeValue(ref Archery);
+                serializer.SerializeValue(ref FirstRock);
+                serializer.SerializeValue(ref SecondRock);
+            }
+
+            public bool Equals(ViewState other) => Tick == other.Tick && Direction == other.Direction
+                && Dialogue == other.Dialogue && Pickups == other.Pickups && Goblin.Equals(other.Goblin)
+                && Pit == other.Pit && Bend == other.Bend && Tilt == other.Tilt && Archery == other.Archery
+                && FirstRock == other.FirstRock && SecondRock == other.SecondRock;
         }
+
+        private readonly NetworkVariable<ViewState> state = new();
+        private SharedCharacterNetworkController character;
+        private JumpPermissionManager permissions;
+        private SpriteRenderer chick;
+        private C1CliffRun run;
+        private Vector3[] pitOrigins, bendOrigins;
+        private double accumulator;
+        private int pendingSlot = -1, renderedDialogue = -2, renderedTick;
+        private float renderTime;
+        private bool cameraNeedsSnap = true;
+
+        bool IStageJumpInput.CanAcceptJump => run?.CanJump == true;
 
         private void Awake()
         {
-            player = FindFirstObjectByType<SharedCharacterNetworkController>();
-            if (player) player.StageStateChanged += OnStageStateChanged;
-            if (!course) return;
-
-            foreach (Transform item in course.GetComponentsInChildren<Transform>(true))
-            {
-                var placement = (item, item.position);
-                switch (item.name)
-                {
-                    case "Rising Spike Hazard": spikes.Add(placement); break;
-                    case "Stone Spike Tip": spikeTips.Add(placement); break;
-                    case "Low Moving Ceiling": ceilings.Add(placement); break;
-                    case "C1 Moving Wall": walls.Add(placement); break;
-                    case "C1 Moving Floor": lifts.Add(placement); break;
-                    case "C1 Moving Platform": bridges.Add(placement); break;
-                    case "Tutorial Rolling Boulder":
-                    case "Rolling Boulder Hazard":
-                        var boulder = new Boulder
-                        {
-                            Actor = item,
-                            Collider = item.GetComponent<Collider2D>(),
-                            Rest = item.position,
-                            StartsOnGround = item.name == "Tutorial Rolling Boulder"
-                        };
-                        boulders.Add(boulder);
-                        ResetBoulder(boulder);
-                        break;
-                }
-            }
-
-            boulders.Sort((first, second) => first.Rest.x.CompareTo(second.Rest.x));
+            character = GetComponent<SharedCharacterNetworkController>();
+            permissions = GetComponent<JumpPermissionManager>();
+            if (transform.Find("Chick Art") is Transform art) chick = art.GetComponent<SpriteRenderer>();
+            if (guide) guide.UseExternalPresentation(character);
+            pitOrigins = ReadOrigins(pitTiles);
+            bendOrigins = ReadOrigins(bendTiles);
         }
 
-        private void Update()
+        public override void OnNetworkSpawn() => character.StageStateChanged += OnStageStateChanged;
+
+        public override void OnNetworkDespawn()
         {
-            if (!player || player.Phase != SharedGamePhase.Playing) return;
-            float x = player.transform.position.x;
-
-            CueAt(x, -.2f, "따라와! 스페이스바로 뛰면 내 말도 넘어가.", false);
-            CueAt(x, 18.2f, "바닥 잘 봐. 가시가 올라온다!");
-            CueAt(x, 24.2f, "또 가시네. 방금처럼 뛰어!");
-            CueAt(x, 64f, "벽이 올라갈 때 지나가. 난 먼저 간다!");
-            CueAt(x, 84.6f, "가시부터 피하고, 오른쪽에서 오는 돌도 봐!");
-            CueAt(x, 111.4f, "저 노란 깃발 보이지? 계단을 뛰어 올라 신전 문까지 와!", false);
-
-            foreach (var (actor, rest) in spikes)
-                actor.position = rest + Vector3.up * (.42f * SpikeProgress(rest.x, x));
-            foreach (var (actor, rest) in spikeTips)
-                actor.position = rest + Vector3.up * (.62f * SpikeProgress(rest.x, x));
-            foreach (var (actor, rest) in ceilings)
-            {
-                float proximity = 1f - Mathf.InverseLerp(.7f, 2.6f, Mathf.Abs(x - rest.x));
-                actor.position = rest + Vector3.down * (.38f * Mathf.SmoothStep(0f, 1f, proximity));
-            }
-            for (int i = 0; i < walls.Count; i++)
-            {
-                var (actor, rest) = walls[i];
-                float open = Mathf.PingPong(Time.time * 1.25f + i * .7f, 1f);
-                actor.position = rest + Vector3.up * (Mathf.SmoothStep(0f, 1f, open) * 2.35f);
-            }
-            foreach (var (actor, rest) in lifts)
-                actor.position = rest + Vector3.up * (Mathf.PingPong(Time.time * 1.5f, .8f) - .4f);
-            foreach (var (actor, rest) in bridges)
-                actor.position = rest + Vector3.right * (Mathf.PingPong(Time.time * 3f, 8f) - 4f);
-            foreach (Boulder rock in boulders)
-                UpdateBoulder(rock, x);
+            character.StageStateChanged -= OnStageStateChanged;
+            run = null;
         }
 
-        private static float SpikeProgress(float spikeX, float playerX)
-            => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(spikeX - 1.7f, spikeX - .55f, playerX));
-
-        private void UpdateBoulder(Boulder rock, float playerX)
+        void IStageJumpInput.QueueJumpInput(int slot, bool pressed)
         {
-            if (rock.Passed) return;
-            Transform actor = rock.Actor;
-            if (!rock.Started)
-            {
-                float warningDistance = rock.StartsOnGround ? 6.5f : 9.5f;
-                if (playerX < rock.Rest.x - warningDistance) return;
-
-                rock.Started = true;
-                rock.Falling = !rock.StartsOnGround;
-                actor.position = rock.Falling ? rock.Rest + Vector3.up * 5.5f : rock.Rest;
-                actor.gameObject.SetActive(true);
-                if (rock.Collider) rock.Collider.enabled = true;
-                if (guide)
-                    guide.ShowDialogue("고블린", rock.StartsOnGround
-                        ? "돌이 굴러온다! 지금부터 잘 봐. 가까워지면 뛰어!"
-                        : "위에서 돌이 떨어진다! 굴러오면 뛰어!", 3.6f);
-            }
-
-            if (rock.Falling)
-            {
-                actor.position = Vector3.MoveTowards(actor.position, rock.Rest, 6.5f * Time.deltaTime);
-                if ((actor.position - rock.Rest).sqrMagnitude < .0001f) rock.Falling = false;
-                return;
-            }
-
-            const float rollingSpeed = 2.3f;
-            actor.position += Vector3.left * (rollingSpeed * Time.deltaTime);
-            actor.Rotate(0f, 0f, 185f * Time.deltaTime);
-            if (!rock.GuideDodged && actor.position.x - playerX <= 4.6f)
-            {
-                rock.GuideDodged = true;
-                if (guide) guide.DodgeHazard();
-            }
-
-            if (actor.position.x > rock.Rest.x - 13f) return;
-            rock.Passed = true;
-            actor.gameObject.SetActive(false);
-        }
-
-        private void CueAt(float x, float threshold, string line, bool dodge = true)
-        {
-            if (x < threshold || lastCue >= threshold) return;
-            lastCue = threshold;
-            if (!guide) return;
-            if (dodge) guide.DodgeHazard();
-            guide.ShowDialogue("고블린", line, 3.6f);
-        }
-
-        private void LateUpdate()
-        {
-            if (!stageCamera || !vista || !vista.sprite) return;
-            float viewHeight = stageCamera.orthographicSize * 2f;
-            float viewWidth = viewHeight * stageCamera.aspect;
-            float width = Mathf.Max(viewWidth * 1.7f, viewHeight * 2.35f);
-            Vector2 spriteSize = vista.sprite.bounds.size;
-            Vector3 center = stageCamera.transform.position;
-            float progress = Mathf.InverseLerp(3.1f, 120f, center.x);
-            vista.transform.position = new Vector3(center.x + Mathf.Lerp(.46f, -.46f, progress) * (width - viewWidth), center.y + 1.05f, 5f);
-            vista.transform.localScale = new Vector3(width / spriteSize.x, (viewHeight + 2.35f) / spriteSize.y, 1f);
+            if (pressed && pendingSlot < 0) pendingSlot = slot;
         }
 
         private void OnStageStateChanged()
         {
-            if (player.Phase != SharedGamePhase.Retrying) return;
-            lastCue = float.NegativeInfinity;
-            foreach (var (actor, rest) in spikes) actor.position = rest;
-            foreach (var (actor, rest) in spikeTips) actor.position = rest;
-            foreach (var (actor, rest) in ceilings) actor.position = rest;
-            foreach (var (actor, rest) in walls) actor.position = rest;
-            foreach (var (actor, rest) in lifts) actor.position = rest;
-            foreach (var (actor, rest) in bridges) actor.position = rest;
-            foreach (Boulder rock in boulders) ResetBoulder(rock);
-            if (course)
+            if (character.Phase != SharedGamePhase.Playing)
             {
-                foreach (C1JumpRefillPickup pickup in course.GetComponentsInChildren<C1JumpRefillPickup>(true))
-                    pickup.ResetForAttempt();
+                pendingSlot = -1;
+                accumulator = 0;
+            }
+            if (character.Phase == SharedGamePhase.Loading)
+            {
+                cameraNeedsSnap = true;
+                if (IsServer)
+                {
+                    run = null;
+                    state.Value = default;
+                }
             }
         }
 
-        private static void ResetBoulder(Boulder rock)
+        private void FixedUpdate()
         {
-            rock.Started = false;
-            rock.Passed = false;
-            rock.Falling = false;
-            rock.GuideDodged = false;
-            rock.Actor.SetPositionAndRotation(rock.Rest, Quaternion.identity);
-            if (rock.Collider) rock.Collider.enabled = false;
-            rock.Actor.gameObject.SetActive(rock.StartsOnGround);
+            if (!IsSpawned || !IsServer || !character.IsStageGameplayRunning) return;
+            if (run == null)
+            {
+                if (permissions.PlayerCount is < 2 or > 4) return;
+                run = new C1CliffRun(permissions.PlayerCount);
+            }
+            accumulator += Time.fixedDeltaTime;
+            while (accumulator >= C1CliffRun.TickSeconds && !run.Failed && !run.Cleared)
+            {
+                accumulator -= C1CliffRun.TickSeconds;
+                if (pendingSlot >= 0)
+                {
+                    run.PressJump(pendingSlot);
+                    pendingSlot = -1;
+                }
+                run.Step();
+            }
+
+            transform.position = C1CliffRun.AvatarPosition(run.Player.X, run.Player.Y);
+            permissions.PublishStageBalances(run.GetRights(0), run.GetRights(1), run.GetRights(2), run.GetRights(3));
+            state.Value = new ViewState
+            {
+                Tick = run.Tick, Direction = run.Player.Direction,
+                Dialogue = run.DialogueId, Pickups = run.Collected,
+                Goblin = new Vector2(run.Goblin.X, run.Goblin.Y),
+                Pit = run.PitAt, Bend = run.BendAt, Tilt = run.TiltAt, Archery = run.ArrowAt,
+                FirstRock = run.GetRockStart(0), SecondRock = run.GetRockStart(1)
+            };
+            if (run.Failed) character.TryFailStage();
+            else if (run.Cleared) character.TryClearStage();
         }
 
-        private void OnDestroy()
+        private void LateUpdate()
         {
-            if (player) player.StageStateChanged -= OnStageStateChanged;
+            ViewState snapshot = state.Value;
+            bool ready = snapshot.Tick > 0;
+            if (renderedTick != snapshot.Tick)
+            {
+                renderedTick = snapshot.Tick;
+                renderTime = snapshot.Tick * C1CliffRun.TickSeconds;
+            }
+            else if (ready && character.Phase == SharedGamePhase.Playing)
+                renderTime = Mathf.Min(renderTime + Time.deltaTime, snapshot.Tick * C1CliffRun.TickSeconds + .043f);
+
+            float elapsed = ready ? renderTime : 0;
+            int direction = ready ? snapshot.Direction : -1;
+            if (chick) chick.flipX = direction < 0;
+            if (goblin)
+            {
+                Vector3 target = ready
+                    ? C1CliffRun.World(snapshot.Goblin.x, snapshot.Goblin.y)
+                    : C1CliffRun.World(C1CliffRun.MeetX - 59, C1CliffRun.YardY);
+                target.y -= .04f;
+                goblin.position = !ready || Vector3.Distance(goblin.position, target) > 3f
+                    ? target : Vector3.Lerp(goblin.position, target, 1f - Mathf.Exp(-26f * Time.deltaTime));
+            }
+
+            int dialogue = ready ? snapshot.Dialogue : -1;
+            if (guide && renderedDialogue != dialogue)
+            {
+                renderedDialogue = dialogue;
+                guide.SetExternalLine("고블린", C1CliffRun.GetLine(dialogue));
+            }
+            UpdateCourseVisuals(snapshot, elapsed, ready);
+            UpdateCamera(direction);
+        }
+
+        private void UpdateCourseVisuals(ViewState view, float elapsed, bool ready)
+        {
+            AnimateTiles(pitTiles, pitOrigins, elapsed, ready ? view.Pit : -1);
+            AnimateTiles(bendTiles, bendOrigins, elapsed, ready ? view.Bend : -1);
+            if (slab) slab.localRotation = Quaternion.Euler(0, 0, -C1CliffRun.SlabAngle(elapsed, ready ? view.Tilt : -1) * Mathf.Rad2Deg);
+            if (gear)
+            {
+                gear.position = C1CliffRun.World(C1CliffRun.GetGearX(elapsed), C1CliffRun.GearY);
+                gear.rotation = Quaternion.Euler(0, 0, -160f * elapsed);
+            }
+            for (int i = 0; i < C1CliffRun.Rocks.Length; i++)
+            {
+                float began = !ready ? -1 : i == 0 ? view.FirstRock : view.SecondRock;
+                C1CliffRun.RockPose pose = C1CliffRun.GetRockPose(i, elapsed, began);
+                bool warning = pose.Phase == C1CliffRun.RockPhase.Warning;
+                float shake = warning ? Mathf.Sin(elapsed * 61f) * 3f : 0;
+                rocks[i].gameObject.SetActive(pose.Center.y < C1CliffRun.Rocks[i].Y + 270);
+                rocks[i].SetPositionAndRotation(C1CliffRun.World(pose.Center.x + shake, pose.Center.y),
+                    Quaternion.Euler(0, 0, -pose.Angle * Mathf.Rad2Deg));
+                rockDust[i].SetActive(warning);
+            }
+            for (int i = 0; i < arrows.Length; i++)
+            {
+                float armed = ready ? view.Archery : -1;
+                bool flying = C1CliffRun.TryGetArrow(i, elapsed, armed, out Vector2 point);
+                arrows[i].gameObject.SetActive(flying);
+                if (flying) arrows[i].position = C1CliffRun.World(point.x, point.y);
+                float remaining = armed + C1CliffRun.ArrowDelay(i) - elapsed;
+                arrowLights[i].enabled = armed >= 0 && remaining is > -.12f and < .44f;
+                if (arrowLights[i].enabled)
+                    arrowLights[i].color = Color.Lerp(new Color(1f, .66f, .33f, .3f), Color.white, 1f - Mathf.Clamp01(remaining / .44f));
+            }
+            for (int i = 0; i < refills.Length; i++)
+            {
+                refills[i].enabled = (view.Pickups & (1 << i)) == 0;
+                C1CliffRun.Refill refill = C1CliffRun.Refills[i];
+                int count = permissions.PlayerCount;
+                JumpPlayerColor color = count >= 2 ? JumpPermissionManager.ResolveRecoveryColor(refill.Color, count) : refill.Color;
+                refills[i].color = JumpPermissionManager.GetPlayerColor(color);
+                refills[i].transform.position = C1CliffRun.World(refill.X, refill.Y - 35 + Mathf.Sin(elapsed * 4 + i) * 4);
+            }
+        }
+
+        private static Vector3[] ReadOrigins(Transform[] tiles)
+        {
+            if (tiles == null) return Array.Empty<Vector3>();
+            var origins = new Vector3[tiles.Length];
+            for (int i = 0; i < tiles.Length; i++) origins[i] = tiles[i].position;
+            return origins;
+        }
+
+        private static void AnimateTiles(Transform[] tiles, Vector3[] origins, float time, float started)
+        {
+            for (int i = 0; i < origins.Length; i++)
+            {
+                float age = started < 0 ? 0 : Mathf.Max(0, time - started - i * .045f);
+                bool visible = age < 1.06f;
+                tiles[i].gameObject.SetActive(visible);
+                if (!visible) continue;
+                tiles[i].SetPositionAndRotation(origins[i] + Vector3.down * (age * age * (6.2f + i)),
+                    Quaternion.Euler(0, 0, age * (i - 1.35f) * 42f));
+            }
+        }
+
+        private void UpdateCamera(int direction)
+        {
+            if (!stageCamera) return;
+            Transform cameraTransform = stageCamera.transform;
+            Vector3 target = new(transform.position.x + direction * 5.3f, transform.position.y + 1.8f, cameraTransform.position.z);
+            cameraTransform.position = cameraNeedsSnap || Vector3.Distance(cameraTransform.position, target) > 18f
+                ? target : Vector3.Lerp(cameraTransform.position, target, 1f - Mathf.Exp(-8f * Time.deltaTime));
+            cameraNeedsSnap = false;
+            if (!vista || !vista.sprite) return;
+            float height = stageCamera.orthographicSize * 2;
+            float width = height * stageCamera.aspect;
+            Vector3 cameraPosition = cameraTransform.position;
+            float parallax = Mathf.InverseLerp(0, C1CliffRun.World(C1CliffRun.StartX, C1CliffRun.YardY).x, cameraPosition.x);
+            vista.transform.position = new Vector3(cameraPosition.x + Mathf.Lerp(2.4f, -2.4f, parallax), cameraPosition.y + .7f, 5);
+            Vector2 size = vista.sprite.bounds.size;
+            vista.transform.localScale = new Vector3(width * 1.65f / size.x, (height + 2.5f) / size.y, 1);
         }
     }
 }
