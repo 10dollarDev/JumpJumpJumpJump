@@ -6,34 +6,17 @@ namespace JumpJumpJumpJump.ChapterB
     public sealed class LabGravityHud : MonoBehaviour
     {
         [SerializeField] private LabGravityStage stage;
-        [SerializeField] private LabCharacterNetworkController character;
-        [SerializeField] private TMP_Text gravity, gates, nextPlayer, status;
+        [SerializeField] private GameObject laserReadout;
+        [SerializeField] private TMP_Text laserTiming;
 
         private void Update()
         {
-            string direction = stage.GravityUp ? "UP" : "DOWN";
-            SetText(gravity, $"GRAVITY  {direction}    {stage.Elapsed:F2}s");
-            SetText(gates, stage.ShowLaserTiming
-                ? $"<color=#FFD28B>{stage.GetLaserStatus(0)}</color>    <color=#FFD28B>{stage.GetLaserStatus(1)}</color>"
-                : !stage.GreenOpen ? "GREEN CLOSED"
-                : stage.DropClosed ? "DROP FLOOR CLOSED" : "GREEN OPEN");
-            SetText(nextPlayer, stage.Mode == LabGravityMode.Relay && stage.LastSlot >= 0
-                ? LastSlotLabel(stage.LastSlot) : string.Empty);
-            SetText(status, character.Status);
-        }
-
-        // 공중에서 가장 최근에 중력을 반전한 참가자의 색을 표시합니다.
-        private static string LastSlotLabel(int slot) => slot switch
-        {
-            0 => "LAST FLIP  RED",
-            1 => "LAST FLIP  BLUE",
-            2 => "LAST FLIP  YELLOW",
-            _ => "LAST FLIP  GREEN"
-        };
-
-        private static void SetText(TMP_Text label, string value)
-        {
-            if (label && label.text != value) label.text = value;
+            // 레이저 층을 지날 때만 화면 아래에 두 발사기의 타이밍을 표시합니다.
+            bool show = stage.ShowLaserTiming;
+            if (laserReadout.activeSelf != show) laserReadout.SetActive(show);
+            if (!show) return;
+            string value = $"{stage.GetLaserStatus(0)}    {stage.GetLaserStatus(1)}";
+            if (laserTiming.text != value) laserTiming.text = value;
         }
     }
 }

@@ -5,33 +5,25 @@ using UnityEngine.UI;
 
 namespace JumpJumpJumpJump.Networking
 {
-    // 게임 Canvas의 나가기, 스테이지 선택, 재시도 버튼을 연결합니다.
+    // 게임 Canvas의 나가기와 스테이지 선택 버튼을 연결합니다.
     public sealed class GameSessionMenuController : MonoBehaviour
     {
         [SerializeField] private Button leaveGameButton;
         [SerializeField] private Button stageSelectButton;
-        [SerializeField] private Button retryStageButton;
-        [SerializeField] private SharedCharacterNetworkController stageController;
+        // 기존 씬에 저장된 프리팹 참조를 유지합니다. 새 씬에는 따로 연결할 필요가 없습니다.
+        [SerializeField, HideInInspector] private Button retryStageButton;
+        [SerializeField, HideInInspector] private SharedCharacterNetworkController stageController;
         [SerializeField, Tooltip("공유 캐릭터 진행 Text와 별도로 사용할 선택적인 종료 안내 Text")]
         private TMP_Text statusText;
         private RoomReturnController session;
+        internal SharedCharacterNetworkController RestartTarget => stageController;
 
         // Inspector의 버튼 참조를 사용하되 클릭 함수는 코드로 연결합니다.
         private void OnEnable()
         {
+            if (retryStageButton) retryStageButton.gameObject.SetActive(false);
             BindButton(leaveGameButton, OnLeaveGameClicked);
             BindButton(stageSelectButton, OnStageSelectClicked);
-            BindButton(retryStageButton, OnRetryStageClicked);
-            // 메뉴 프리팹을 배치하면 같은 씬의 공유 캐릭터를 찾아 재시도 버튼에 연결합니다.
-            if (retryStageButton && !stageController)
-            {
-                foreach (GameObject root in gameObject.scene.GetRootGameObjects())
-                {
-                    stageController = root.GetComponentInChildren<SharedCharacterNetworkController>(true);
-                    if (stageController) break;
-                }
-            }
-            if (stageController) stageController.StageStateChanged += Refresh;
             ResolveSession();
             Refresh();
         }
@@ -41,8 +33,6 @@ namespace JumpJumpJumpJump.Networking
         {
             if (leaveGameButton) leaveGameButton.onClick.RemoveListener(OnLeaveGameClicked);
             if (stageSelectButton) stageSelectButton.onClick.RemoveListener(OnStageSelectClicked);
-            if (retryStageButton) retryStageButton.onClick.RemoveListener(OnRetryStageClicked);
-            if (stageController) stageController.StageStateChanged -= Refresh;
             if (session) session.Changed -= Refresh;
             session = null;
         }
@@ -80,14 +70,8 @@ namespace JumpJumpJumpJump.Networking
         // 참가자 또는 호스트의 자발적 나가기를 공통 복귀 함수로 전달합니다.
         public async void OnLeaveGameClicked()
         {
-            if (!session || !session.CanLeaveGame) return;
+            if (!session || !session.CanLeaveGame || session.Connection.IsMenuPaused) return;
             await session.ReturnToTitleAsync();
-        }
-
-        // 직접 연결한 Retry 버튼이 호스트에 팀 전체의 재시도를 요청합니다.
-        public void OnRetryStageClicked()
-        {
-            if (stageController) stageController.RequestRetry();
         }
 
         // 호스트가 방을 유지한 채 모든 참가자를 스테이지 선택 화면으로 이동시킵니다.
@@ -101,14 +85,13 @@ namespace JumpJumpJumpJump.Networking
         // 복귀 중 중복 클릭을 막고 네트워크가 없는 단독 씬 실행도 안내합니다.
         private void Refresh()
         {
-            if (leaveGameButton) leaveGameButton.interactable = session && session.CanLeaveGame;
+            if (leaveGameButton) leaveGameButton.interactable = session && session.CanLeaveGame && !session.Connection.IsMenuPaused;
             if (stageSelectButton)
             {
                 var connection = session ? session.Connection : null;
                 stageSelectButton.gameObject.SetActive(connection && connection.IsLocalHost);
                 stageSelectButton.interactable = connection && connection.CanReturnToStageSelection;
             }
-            if (retryStageButton) retryStageButton.interactable = stageController && stageController.CanRetryStage;
             if (statusText) statusText.text = session ? session.Status : "Start from the title scene to connect.";
         }
     }

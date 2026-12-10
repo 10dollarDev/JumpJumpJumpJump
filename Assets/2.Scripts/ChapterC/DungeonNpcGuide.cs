@@ -54,7 +54,7 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
 
-            if (Time.unscaledTime >= lineUntil) ClearDialogue();
+            if (Time.time >= lineUntil) ClearDialogue();
         }
 
         private void LateUpdate()
@@ -115,7 +115,7 @@ namespace JumpJumpJumpJump.ChapterC
 
             speaker = string.IsNullOrWhiteSpace(speakerName) ? "NPC" : speakerName;
             line = message;
-            lineUntil = Time.unscaledTime + (duration > 0f ? duration : defaultDuration);
+            lineUntil = Time.time + (duration > 0f ? duration : defaultDuration);
             return true;
         }
 

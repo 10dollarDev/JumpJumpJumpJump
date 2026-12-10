@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using Steamworks;
 using UnityEngine;
 
@@ -8,6 +10,10 @@ namespace JumpJumpJumpJump.Networking
     {
         private static SteamClientRuntime instance;
         private bool initialized;
+        private Callback<GameLobbyJoinRequested_t> inviteRequested;
+        private CSteamID pendingInvitation;
+
+        internal static bool IsInitialized => instance && instance.initialized;
 
         // Domain Reload가 꺼진 에디터에서도 이전 Play Mode 인스턴스를 다시 사용하지 않습니다.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -26,13 +32,17 @@ namespace JumpJumpJumpJump.Networking
 
             if (!instance.initialized)
             {
-                instance.initialized = SteamAPI.Init();
+                try { instance.initialized = SteamAPI.Init(); }
+                catch (DllNotFoundException) { }
+                catch (EntryPointNotFoundException) { }
                 if (!instance.initialized)
                 {
                     error = "Could not start Steam. Open the Steam client, sign in, and check the test App ID.";
                     return false;
                 }
                 SteamNetworkingUtils.InitRelayNetworkAccess();
+                instance.inviteRequested = Callback<GameLobbyJoinRequested_t>.Create(instance.OnSteamInvite);
+                instance.pendingInvitation = ReadLaunchInvitation();
             }
 
             if (!SteamUser.BLoggedOn())
@@ -46,6 +56,40 @@ namespace JumpJumpJumpJump.Networking
             return true;
         }
 
+        private void OnSteamInvite(GameLobbyJoinRequested_t request)
+        {
+            if (SteamRoomLobby.IsLobbyId(request.m_steamIDLobby)) pendingInvitation = request.m_steamIDLobby;
+        }
+
+        internal static bool TryTakeInvitation(out CSteamID lobby)
+        {
+            lobby = instance ? instance.pendingInvitation : default;
+            if (!SteamRoomLobby.IsLobbyId(lobby)) return false;
+            instance.pendingInvitation = default;
+            return true;
+        }
+
+        private static CSteamID ReadLaunchInvitation()
+        {
+            // Steam에서 초대를 수락하며 게임을 실행하는 경우도 같은 참가 흐름으로 처리합니다.
+            SteamApps.GetLaunchCommandLine(out string launch, 4096);
+            CSteamID lobby = ParseLaunchInvitation(launch?.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            return SteamRoomLobby.IsLobbyId(lobby) ? lobby : ParseLaunchInvitation(Environment.GetCommandLineArgs());
+        }
+
+        internal static CSteamID ParseLaunchInvitation(string[] arguments)
+        {
+            if (arguments == null) return default;
+            for (int i = 0; i + 1 < arguments.Length; i++)
+            {
+                if (arguments[i] != "+connect_lobby" || !ulong.TryParse(arguments[i + 1].Trim('"'),
+                    NumberStyles.None, CultureInfo.InvariantCulture, out ulong id)) continue;
+                var lobby = new CSteamID(id);
+                if (SteamRoomLobby.IsLobbyId(lobby)) return lobby;
+            }
+            return default;
+        }
+
         // Steam 소켓의 접속과 종료 알림이 NGO 폴링 전에 계속 전달됩니다.
         private void Update()
         {
@@ -55,6 +99,7 @@ namespace JumpJumpJumpJump.Networking
         private void OnDestroy()
         {
             if (instance == this) instance = null;
+            inviteRequested?.Dispose();
             if (initialized) SteamAPI.Shutdown();
         }
     }

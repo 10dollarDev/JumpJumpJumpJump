@@ -59,13 +59,18 @@ namespace JumpJumpJumpJump.Networking
         private uint localSequence;
         private bool started;
         private bool gameplayEnabled;
+        private bool movementAllowed;
         private bool localPressed;
+        private bool menuPauseObserved;
         private bool stageSectionPaused;
 
         public SharedGamePhase Phase => phase.Value;
         public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
         public string Status => GetStatus();
-        public bool CanRetryStage => IsSpawned && connection && connection.IsGameReady && connection.Players.Count >= 2
+        internal bool IsMenuPaused => connection && connection.IsMenuPaused;
+        internal double StageClock => connection ? connection.GetStageTime(NetworkManager.ServerTime.Time) : NetworkManager.ServerTime.Time;
+        public bool CanRetryStage => IsSpawned && IsServer && connection && !connection.IsMenuPaused
+            && connection.IsGameReady && connection.Players.Count >= 2
             && (phase.Value == SharedGamePhase.Playing || phase.Value == SharedGamePhase.Cleared);
         public event Action StageStateChanged;
         public event Action LocalJumpPressed;
@@ -129,11 +134,11 @@ namespace JumpJumpJumpJump.Networking
                 nextHeartbeat = now + 0.5;
                 ReportHeartbeatRpc(IsHostResponsive(now));
             }
-            if (IsServer && started && connection && connection.IsGameReady && roster.Count >= 2)
+            if (IsServer && started && connection && connection.IsGameReady && !connection.IsMenuPaused && roster.Count >= 2)
             {
-                if (phase.Value == SharedGamePhase.Retrying && now >= retryAt)
+                if (phase.Value == SharedGamePhase.Retrying && Time.timeAsDouble >= retryAt)
                     RestartStage();
-                else if (phase.Value == SharedGamePhase.Cleared && now >= continueAt
+                else if (phase.Value == SharedGamePhase.Cleared && Time.timeAsDouble >= continueAt
                     && connection.CanReturnToStageSelection && AllPlayersResponsive(now))
                 {
                     continueAt = double.PositiveInfinity;
@@ -181,7 +186,7 @@ namespace JumpJumpJumpJump.Networking
             if (!CanResolveStage()) return false;
             SetPhase(SharedGamePhase.Cleared);
             RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
-            continueAt = Time.realtimeSinceStartupAsDouble + clearTransitionDelaySeconds;
+            continueAt = Time.timeAsDouble + clearTransitionDelaySeconds;
             return true;
         }
 
@@ -209,18 +214,10 @@ namespace JumpJumpJumpJump.Networking
             else jump.ReleaseJumpForPlayer(slot);
         }
 
-        // 각 PC에서 누른 재시도 버튼도 호스트의 단일 재시도 흐름으로 전달합니다.
+        // R로 요청하는 수동 재시작은 호스트에서만 실행합니다.
         public void RequestRetry()
         {
-            if (CanRetryStage) RequestRetryRpc(inputWindow.Value);
-        }
-
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        private void RequestRetryRpc(uint window, RpcParams rpcParams = default)
-        {
-            if (!IsServer || !CanRetryStage || window != inputWindow.Value
-                || !roster.Contains(rpcParams.Receive.SenderClientId)) return;
-            BeginRetry();
+            if (CanRetryStage) BeginRetry();
         }
 
         // 호스트에서 공유 캐릭터가 위험물이나 골에 닿았을 때만 진행 상태를 확정합니다.
@@ -240,7 +237,7 @@ namespace JumpJumpJumpJump.Networking
 
         private void BeginRetry()
         {
-            retryAt = Time.realtimeSinceStartupAsDouble + retryDelaySeconds;
+            retryAt = Time.timeAsDouble + retryDelaySeconds;
             SetPhase(SharedGamePhase.Retrying);
         }
 
@@ -264,6 +261,14 @@ namespace JumpJumpJumpJump.Networking
         private void OnRoomChanged()
         {
             if (!IsSpawned) return;
+            bool paused = connection && connection.IsMenuPaused;
+            if (paused != menuPauseObserved)
+            {
+                menuPauseObserved = paused;
+                // 메뉴를 여닫는 동안 지연된 점프 입력이 재개 직후 실행되지 않도록 합니다.
+                AdvanceInputWindow();
+                inputGate.ClearPressed();
+            }
             if (IsServer)
             {
                 if (!connection || !connection.IsInRoom) SetPhase(SharedGamePhase.Disconnected);
@@ -364,13 +369,19 @@ namespace JumpJumpJumpJump.Networking
         // 서버의 시작 신호와 로컬 연결·인원 정보가 모두 준비된 경우에만 플레이합니다.
         private void ApplyGameplayState()
         {
-            bool enabled = IsSpawned && !stageSectionPaused && connection && connection.IsInRoom && connection.IsGameReady
+            bool ready = IsSpawned && !stageSectionPaused && connection && connection.IsInRoom && connection.IsGameReady
                 && phase.Value == SharedGamePhase.Playing && IsHostResponsive(Time.realtimeSinceStartupAsDouble)
                 && permissions.PlayerCount == connection.Players.Count;
+            // 메뉴 정지는 시간만 멈춰 재개할 때 물리의 위치와 속도를 보존합니다.
+            if (ready != movementAllowed)
+            {
+                movementAllowed = ready;
+                movement.SetGameplayEnabled(ready && stageJumpInput == null);
+            }
+            bool enabled = ready && !connection.IsMenuPaused;
             if (enabled == gameplayEnabled) return;
             gameplayEnabled = enabled;
             if (!enabled) localPressed = false;
-            movement.SetGameplayEnabled(enabled && stageJumpInput == null);
             jump.SetGameplayEnabled(enabled && stageJumpInput == null);
             permissions.SetGameplayEnabled(enabled);
         }
@@ -453,6 +464,8 @@ namespace JumpJumpJumpJump.Networking
             if (jump) jump.SetGameplayEnabled(false);
             if (permissions) permissions.SetGameplayEnabled(false);
             gameplayEnabled = false;
+            movementAllowed = false;
+            menuPauseObserved = false;
             localPressed = false;
         }
     }

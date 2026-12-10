@@ -240,7 +240,7 @@ namespace JumpJumpJumpJump.Conveyor
                 visualWave = view.Wave;
                 visualFrame = view.Frame;
             }
-            else visualFrame = Mathf.MoveTowards(visualFrame, view.Frame, Time.unscaledDeltaTime * 180f);
+            else visualFrame = Mathf.MoveTowards(visualFrame, view.Frame, Time.deltaTime * 180f);
 
             ConveyorWave wave = view.Ready ? ConveyorLayout.Waves[view.Wave] : null;
             bool showShelf = false;
@@ -298,10 +298,10 @@ namespace JumpJumpJumpJump.Conveyor
             }
             waveLabel.SetText("Wave {0} / {1}   ·   {2:1} s", view.Wave + 1, ConveyorStage.WaveCount,
                 (float)(view.RemainingTicks * ConveyorStage.TickSeconds));
-            if (view.Faults > shownFaults) faultNoticeUntil = Time.unscaledTime + .75f;
+            if (view.Faults > shownFaults) faultNoticeUntil = Time.time + .75f;
             else if (!view.Ready || view.Faults < shownFaults) faultNoticeUntil = 0;
             shownFaults = view.Faults;
-            hintLabel.text = Time.unscaledTime < faultNoticeUntil ? "Restricted parcel · pushed toward EXIT"
+            hintLabel.text = Time.time < faultNoticeUntil ? "Restricted parcel · pushed toward EXIT"
                 : view.Badge ? "Team recovery incoming"
                 : view.Wave == 4 && view.Frame >= 285 && view.Frame <= 430 ? "Bounce on the blue parcel, then jump over the red parcel"
                 : view.Wave == 2 ? "Color recovery or clear the red parcel" : string.Empty;

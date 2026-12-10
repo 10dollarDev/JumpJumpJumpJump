@@ -87,6 +87,7 @@ namespace JumpJumpJumpJump.ChapterC
 
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
+            GameAudioChannel.AttachSfx(audioSource);
             hudFont = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 18);
         }
 
@@ -119,7 +120,7 @@ namespace JumpJumpJumpJump.ChapterC
             previousPhase = phase;
             if (!IsServer) return;
 
-            double now = NetworkManager.ServerTime.Time;
+            double now = character.StageClock;
             BossState current = state.Value;
             if (phase is SharedGamePhase.Retrying or SharedGamePhase.Loading)
             {
@@ -164,7 +165,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void FixedUpdate()
         {
             if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing) return;
-            double now = NetworkManager.ServerTime.Time;
+            double now = character.StageClock;
             BossState current = state.Value;
             float time = TimeInAttack(current, now);
             Bounds player = playerCollider.bounds;
@@ -273,7 +274,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void LateUpdate()
         {
             BossState current = IsSpawned ? state.Value : default;
-            float time = IsSpawned ? TimeInAttack(current, NetworkManager.ServerTime.Time) : 0f;
+            float time = IsSpawned ? TimeInAttack(current, character.StageClock) : 0f;
             bool slam = current.Attack == Attack.Slam;
             bool hit = current.Attack is Attack.Stagger or Attack.Defeated;
             Vector2 left = slam && current.Left ? FistPosition(current, time) : LeftHome;

@@ -183,6 +183,8 @@ namespace JumpJumpJumpJump.ChapterC
             impactAudio = gameObject.AddComponent<AudioSource>();
             stepsAudio.playOnAwake = false;
             impactAudio.playOnAwake = false;
+            GameAudioChannel.AttachSfx(stepsAudio);
+            GameAudioChannel.AttachSfx(impactAudio);
         }
 
         public override void OnNetworkSpawn()
@@ -205,7 +207,7 @@ namespace JumpJumpJumpJump.ChapterC
             if (phase == SharedGamePhase.Loading) usedLoft = false;
             if (!IsServer) return;
 
-            double now = NetworkManager.ServerTime.Time;
+            double now = character.StageClock;
             CourseState state = course.Value;
             if (phase == SharedGamePhase.Retrying)
             {
@@ -265,7 +267,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void FixedUpdate()
         {
             if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing) return;
-            double now = NetworkManager.ServerTime.Time;
+            double now = character.StageClock;
             CourseState state = course.Value;
             float time = Elapsed(state, now);
             Vector2 position = body.position;
@@ -442,7 +444,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void LateUpdate()
         {
             CourseState state = IsSpawned ? course.Value : default;
-            double now = IsSpawned ? NetworkManager.ServerTime.Time : 0d;
+            double now = IsSpawned ? character.StageClock : 0d;
             float time = IsSpawned ? Elapsed(state, now) : 0f;
             WolfPose a = state.Beat == Beat.Ready && transform.position.y >= UpperY
                 ? new WolfPose(92f * Unit, UpperY, true, false) : PoseA(state, time);
@@ -627,7 +629,7 @@ namespace JumpJumpJumpJump.ChapterC
                 Beat.MiddleChase or Beat.Tunnel when x >= 809f * Unit => "2층 · 올라가면 윗길, 계속 달리면 아랫길이에요.",
                 Beat.MiddleChase or Beat.Tunnel when x >= 595f * Unit => "2층 · 늑대와 바닥 가시를 넘으세요.",
                 Beat.LowerChase => "3층 · 뒤에서 늑대가 다시 쫓아와요.",
-                Beat.Bridge when state.CollapseAt > NetworkManager.ServerTime.Time => "3층 · 발판이 흔들려요. 바로 다시 뛰세요!",
+                Beat.Bridge when state.CollapseAt > character.StageClock => "3층 · 발판이 흔들려요. 바로 다시 뛰세요!",
                 Beat.Bridge when x < 955f * Unit => "3층 · 가운데 발판을 밟고 건너세요.",
                 Beat.GalleryChase or Beat.GalleryTunnel when x > 692f * Unit => "4층 · 천장 가시 밑에서는 뛰지 마세요.",
                 Beat.GalleryChase or Beat.GalleryTunnel when x > 470f * Unit => "4층 · 가시를 벗어나면 상자를 뛰어넘으세요.",
@@ -663,12 +665,12 @@ namespace JumpJumpJumpJump.ChapterC
             if (beat != lastPresentationBeat && stoneImpact && beat is Beat.DropGate or Beat.Impact)
                 impactAudio.PlayOneShot(stoneImpact, beat == Beat.Impact ? .7f : .42f);
             lastPresentationBeat = beat;
-            if (!pawstep || character.Phase != SharedGamePhase.Playing || Time.unscaledTime < nextFootstep) return;
+            if (!pawstep || character.IsMenuPaused || character.Phase != SharedGamePhase.Playing || Time.time < nextFootstep) return;
             float x = transform.position.x;
             WolfPose nearest = a.Visible && a.Dangerous && (!b.Dangerous || Mathf.Abs(x - a.Feet.x) < Mathf.Abs(x - b.Feet.x)) ? a : b;
             if (!nearest.Visible || !nearest.Dangerous) return;
             float distance = Vector2.Distance(transform.position, nearest.Feet);
-            nextFootstep = Time.unscaledTime + Mathf.Lerp(.19f, .31f, distance / 12f);
+            nextFootstep = Time.time + Mathf.Lerp(.19f, .31f, distance / 12f);
             if (distance > 14f) return;
             stepsAudio.panStereo = Mathf.Clamp((nearest.Feet.x - x) / 6f, -.8f, .8f);
             stepsAudio.pitch = nearest.Right ? .94f : 1.08f;
