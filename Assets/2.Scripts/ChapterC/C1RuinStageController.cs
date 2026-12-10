@@ -13,11 +13,8 @@ namespace JumpJumpJumpJump.ChapterC
     {
         [SerializeField] private DungeonNpcGuide guide;
         [SerializeField] private Camera stageCamera;
-        [SerializeField] private SpriteRenderer vista;
+        [SerializeField] private SpriteRenderer vista, undergroundVista;
         [SerializeField] private Transform goblin, course;
-        [SerializeField] private Transform[] obstacles = Array.Empty<Transform>();
-        [SerializeField] private Transform[] highArrows = Array.Empty<Transform>();
-        [SerializeField] private Transform[] refills = Array.Empty<Transform>();
         [SerializeField] private Sprite[] chickRun = Array.Empty<Sprite>();
         [SerializeField] private Sprite chickJump;
 
@@ -25,7 +22,7 @@ namespace JumpJumpJumpJump.ChapterC
         {
             public int Tick, DropTick, Line, Presses, Red, Blue, Yellow, Green;
             public float Height;
-            public byte Passed, Recovered, Failure;
+            public byte Activated, Recovered, Failure;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
@@ -38,14 +35,14 @@ namespace JumpJumpJumpJump.ChapterC
                 serializer.SerializeValue(ref Yellow);
                 serializer.SerializeValue(ref Green);
                 serializer.SerializeValue(ref Height);
-                serializer.SerializeValue(ref Passed);
+                serializer.SerializeValue(ref Activated);
                 serializer.SerializeValue(ref Recovered);
                 serializer.SerializeValue(ref Failure);
             }
 
             public bool Equals(View other) => Tick == other.Tick && DropTick == other.DropTick && Line == other.Line
                 && Presses == other.Presses && Red == other.Red && Blue == other.Blue && Yellow == other.Yellow
-                && Green == other.Green && Height == other.Height && Passed == other.Passed
+                && Green == other.Green && Height == other.Height && Activated == other.Activated
                 && Recovered == other.Recovered && Failure == other.Failure;
         }
 
@@ -59,8 +56,8 @@ namespace JumpJumpJumpJump.ChapterC
         private C1CrackedMoonRun run;
         private C1RuinPresentation presentation;
         private double accumulator;
-        private int renderedTick, shownLine = -1, previousPassed;
-        private float clock, height, failAge;
+        private int renderedTick, shownLine = -1;
+        private float clock, height;
         private Mistake previousFailure;
 
         bool IStageJumpInput.CanAcceptJump => run?.CanJump == true;
@@ -77,7 +74,8 @@ namespace JumpJumpJumpJump.ChapterC
                 if (chick) chickIdle = chick.sprite;
             }
             if (guide) guide.UseExternalPresentation(character);
-            presentation = new C1RuinPresentation(stageCamera, vista, goblin, course, obstacles, highArrows, refills);
+            presentation = new C1RuinPresentation(stageCamera, vista, undergroundVista, goblin, course);
+            presentation.Draw(0, -1, 0, 0, 0, false);
         }
 
         public override void OnNetworkSpawn() => character.StageStateChanged += OnStageStateChanged;
@@ -100,8 +98,8 @@ namespace JumpJumpJumpJump.ChapterC
                 run?.ReleaseHold();
             }
             if (character.Phase != SharedGamePhase.Loading) return;
-            clock = height = failAge = 0;
-            renderedTick = previousPassed = 0;
+            clock = height = 0;
+            renderedTick = 0;
             previousFailure = Mistake.None;
             shownLine = -1;
             if (guide) guide.SetExternalLine(null, null);
@@ -130,14 +128,9 @@ namespace JumpJumpJumpJump.ChapterC
                 run.Step();
             }
 
-            transform.position = startPosition + Vector3.up * (run.Height * Units - DropOffset(run.Time, run.DropTick));
-            permissions.PublishStageBalances(run.Stock(0), run.Stock(1), run.Stock(2), run.Stock(3));
-            state.Value = new View
-            {
-                Tick = run.Tick, DropTick = run.DropTick, Line = run.LineId, Height = run.Height,
-                Passed = (byte)run.Passed, Recovered = (byte)run.Recovered, Failure = (byte)run.Failure,
-                Presses = run.Presses, Red = run.Used(0), Blue = run.Used(1), Yellow = run.Used(2), Green = run.Used(3)
-            };
+            transform.position = startPosition + Vector3.up * (run.Height * Units - DropOffset(run.Tick, run.DropTick));
+            permissions.PublishStageBalances(run.Remaining(0), run.Remaining(1), run.Remaining(2), run.Remaining(3));
+            state.Value = CaptureView();
             if (run.Failure != Mistake.None) character.TryFailStage();
             else if (run.Cleared) character.TryClearStage();
         }
@@ -145,9 +138,19 @@ namespace JumpJumpJumpJump.ChapterC
         private void LateUpdate()
         {
             if (!IsSpawned) return;
-            View view = state.Value;
+            Present(state.Value, character.Phase == SharedGamePhase.Playing);
+        }
+
+        private View CaptureView() => new()
+        {
+            Tick = run.Tick, DropTick = run.DropTick, Line = (int)run.LineId, Height = run.Height,
+            Activated = run.Activated, Recovered = run.Recovered, Failure = (byte)run.Failure,
+            Presses = run.Presses, Red = run.Used(0), Blue = run.Used(1), Yellow = run.Used(2), Green = run.Used(3)
+        };
+
+        private void Present(View view, bool playing)
+        {
             float target = view.Tick / 120f;
-            bool playing = character.Phase == SharedGamePhase.Playing;
             if (view.Tick < renderedTick || view.Tick == 0 || !playing)
             {
                 clock = target;
@@ -160,28 +163,22 @@ namespace JumpJumpJumpJump.ChapterC
             }
             renderedTick = view.Tick;
             Mistake mistake = (Mistake)view.Failure;
-            if (mistake == Mistake.None || mistake != previousFailure) failAge = 0;
-            else failAge += Time.unscaledDeltaTime;
-            if (mistake == Mistake.Noise && previousFailure != mistake) presentation.PlayFeedback(false);
-            if (view.Passed == Beats.Length && previousPassed < Beats.Length) presentation.PlayFeedback(true);
-            previousFailure = mistake;
-            previousPassed = view.Passed;
-
-            int line = view.Tick > 0 ? view.Line : -1;
-            if (guide && shownLine != line)
+            int line = view.Tick > 0 ? view.Line : (int)Cue.None;
+            if (guide && (shownLine != line || mistake != previousFailure))
             {
                 shownLine = line;
-                guide.SetExternalLine("고블린", Line(line));
+                string dialogue = mistake is Mistake.Noise or Mistake.Interrupted ? FailureLine(mistake) : Line((Cue)line);
+                guide.SetExternalLine("고블린", dialogue);
             }
-            float descent = DropOffset(clock, view.Tick > 0 ? view.DropTick : -1);
-            presentation.Draw(clock, descent, view.Passed, view.Recovered, mistake, failAge, playing);
+            previousFailure = mistake;
+            int dropTick = view.Tick > 0 ? view.DropTick : -1;
+            float descent = DropOffset(clock * 120, dropTick);
+            presentation.Draw(clock * 120, dropTick, height, view.Activated, view.Recovered, playing);
             if (!chick) return;
-            float fall = mistake is Mistake.Fall or Mistake.WrongMoon or Mistake.WrongStar
-                ? Mathf.Min(4.4f, failAge * failAge * 14) : 0;
-            chick.transform.position = startPosition + chickOffset + Vector3.up * (height * Units - descent - fall);
+            chick.transform.position = startPosition + chickOffset + Vector3.up * (height * Units - descent);
             chick.flipX = false;
             int stride = Mathf.FloorToInt(clock * 10);
-            chick.sprite = (height > 3 || fall > .1f || (descent > .01f && descent < Depth - .01f)) && chickJump ? chickJump
+            chick.sprite = (Mathf.Abs(height) > 3 || (descent > .01f && descent < Depth - .01f)) && chickJump ? chickJump
                 : playing && chickRun.Length > 0 ? chickRun[stride % chickRun.Length] : chickIdle;
         }
 
@@ -197,7 +194,7 @@ namespace JumpJumpJumpJump.ChapterC
             GUI.DrawTexture(panel, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(.21f,.15f,.23f,.87f), 0, 12);
             string split = permissions.PlayerCount switch { 2 => $"{view.Red} / {view.Blue}", 3 => $"{view.Red} / {view.Blue} / {view.Yellow}",
                 4 => $"{view.Red} / {view.Blue} / {view.Yellow} / {view.Green}", _ => "–" };
-            GUI.Label(panel, $"{seconds / 60}:{seconds % 60:00}   ·   팀 입력 {view.Presses}회   ·   {split}   ·   통과 {view.Passed}/{Beats.Length}", style);
+            GUI.Label(panel, $"{seconds / 60}:{seconds % 60:00}   ·   팀 입력 {view.Presses}회   ·   {split}", style);
             if (view.Failure == 0 && character.Phase != SharedGamePhase.Cleared) return;
             panel.y = Screen.height * .28f;
             GUI.DrawTexture(panel, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(.28f,.17f,.24f,.95f), 0, 12);

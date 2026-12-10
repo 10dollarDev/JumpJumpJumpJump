@@ -4,234 +4,314 @@ namespace JumpJumpJumpJump.ChapterC
 {
     internal sealed class C1CrackedMoonRun
     {
-        internal const float StepSeconds = 1f / 120f;
-        internal const float Duration = 61f, VillageStart = 7f, VillageEnd = 13f;
-        internal const float CrackedMoon = 43f, Landing = 44.46f, Star = 45.4f;
-        internal const float Units = .025f, Speed = 104f * Units, Depth = 510f * Units;
+        internal const float StepSeconds = 1f / 120f, PixelsPerTick = 1.5f;
+        internal const float Units = .025f, Speed = 180f * Units, Depth = 510f * Units;
+        internal const int DescentTicks = 138;
+        internal const float VillageStart = 1150, VillageEnd = 1725, Gate = 3130, Moon = 3560;
+        internal const float SpikeStart = 440, SpikeEnd = 617, SpikeRise = 365, Exit = 1505;
+        private const float CliffRefill = 2605, EntryRefill = 24, SpikesRefill = 675;
 
-        internal enum Obstacle : byte { Rock, Gap, Arm, Plate, Arrow, Mimic, Bell }
-        internal enum Mistake : byte { None, Noise, Rock, Fall, Arm, Gate, LowArrow, HighArrow, Mimic, WrongMoon, WrongStar, MissedRoute, Bell }
-
-        internal readonly struct Beat
+        internal enum Mistake : byte { None, Noise, Interrupted, Rock, Fall, Gate, WrongWell, MissedWell, Arrow, Spikes, Volley, FallingRock, Club }
+        internal enum Cue : byte
         {
-            internal readonly float Time, Height, Before, After;
-            internal readonly Obstacle Kind;
-            internal Beat(float time, Obstacle kind, float height = 0, float before = .235f, float after = .19f)
-                => (Time, Kind, Height, Before, After) = (time, kind, height, before, after);
+            None, Meet, Rock, RockPassed, FirstBridge, Village, SecondBridge, Clue, Cliff,
+            Plates, Gate, Wells, Descending, TunnelRock, TunnelRockPassed, NeedAirJump, SpikesPassed,
+            HighJump, MoreArrows, Again, Clear
         }
 
-        internal static readonly Beat[] Beats =
+        internal static readonly (float Plate, float Left, float Right)[] Bridges =
         {
-            new(4.2f, Obstacle.Rock, 32), new(15.2f, Obstacle.Gap), new(17.45f, Obstacle.Arm, 34),
-            new(19.75f, Obstacle.Gap, before: .31f, after: .29f), new(23.1f, Obstacle.Plate, 122),
-            new(26.1f, Obstacle.Arrow, 34), new(28.95f, Obstacle.Arrow, 35), new(31.2f, Obstacle.Plate, 48),
-            new(35, Obstacle.Mimic, 38), new(37.55f, Obstacle.Gap), new(40, Obstacle.Gap),
-            new(46.5f, Obstacle.Rock, 36), new(50.6f, Obstacle.Arm, 38), new(53, Obstacle.Gap),
-            new(55.45f, Obstacle.Arrow, 36), new(58.5f, Obstacle.Bell, 78)
+            (860, 927, 1095), (1920, 1987, 2155)
+        };
+        internal static readonly (float Left, float Right) Cliff = (2470, 2558);
+        internal static readonly float[] Pads = { 2810, 3000 };
+        internal static readonly float[] Wells = { 3370, Moon, 3750 };
+        internal static readonly (float Cross, float Y)[] Volley =
+        {
+            (863, 20), (872, 54), (881, 90), (971, 21), (980, 55), (989, 89)
         };
 
-        internal static readonly float[] Refills = { 21.1f, 32.8f, 48.4f };
-        internal static readonly float[] HighArrows = { 27.65f, 54.15f };
-
-        private static readonly (float At, string Line, string Next)[] Dialogue =
-        {
-            (0, null, null), (1.35f, "어, 너도 이쪽이야?", "왜? 여기선 흔한 일이야."),
-            (VillageStart, "우리 마을에서는 소리를 내면 안 돼.", null), (VillageEnd, "이제 됐어.", null),
-            (14.2f, "이 다리, 우리 할아버지가 놨대.", "고친 사람은 없고."),
-            (16.5f, "가운데엔 돌팔도 달았지.", "왜 달았냐고? 나도 몰라."),
-            (18.6f, "저기 봐. 깨진 달 밑엔 길이 있어.", null),
-            (21.1f, "아래 판은 내가 밟을게.", "그래, 둘이 밟아야 열려."),
-            (25, "문은 열렸는데…", "벽에 구멍이 세 개야."), (27.15f, "가운데 구멍만 높네.", null),
-            (28.18f, "하나 더 남았어.", "이제 저쪽 벽은 조용하네."),
-            (29.8f, "이번 건 낮은 판이야. 살짝만.", "됐어, 문이 가벼워졌어."),
-            (33.2f, "저 상자, 어제도 저 자리에 있었는데…", "…방금 움직였지?"),
-            (36.2f, "상자 밑이 비어 있었어.", "발판까지 따라 떨어진다."),
-            (38.65f, "내가 다리에서 뭐랬지?", "문양을 잘 봐."),
-            (Landing, "여기 맞네. 먼저 내려와 본 적 있어?", "…돌도 따라왔네."),
-            (49.4f, "위에서 본 장치가 또 있네.", "여긴 석교가 하나 끊겼어."), (52, "저 구멍은 눈높이야.", null),
-            (54.55f, "아래에도 있어.", "문 앞 종은 봤어?"),
-            (56.25f, "아까 소리 내지 말랬지? 여긴 울려야 열려.", "이번엔 들려서 다행이네.")
-        };
+        private readonly int[] used = new int[4];
+        private readonly int[] capacity = new int[4];
+        private readonly int[] remaining = new int[4];
+        private float velocity, jumpAge;
+        private int holding = -1, section;
+        private bool grounded = true, falling, firstPadJump, volleyAnnounced;
+        private bool spikeJump, volleyJump, usedAirJump;
 
         internal int Tick { get; private set; }
-        internal float Time => Tick / 120f;
-        internal int PlayerCount { get; }
-        internal float Height { get; private set; }
         internal int DropTick { get; private set; } = -1;
-        internal int Passed { get; private set; }
-        internal int Recovered { get; private set; }
-        internal Mistake Failure { get; private set; }
-        internal bool Cleared => Tick >= Duration * 120 && Failure == Mistake.None && Passed == Beats.Length && DropTick >= 0;
-        internal bool CanJump => Failure == Mistake.None && !Cleared && Height <= 0 && !InVillage && !Falling;
-        internal int LineId => Cleared ? -3 : Falling ? -2 : cue * 2 + (advanced ? 1 : 0);
         internal int Presses { get; private set; }
-
-        private readonly int[] stock = new int[4];
-        private readonly int[] used = new int[4];
-        private float velocity, jumpAge;
-        private int heldSlot = -1, cue;
-        private bool advanced;
-        private bool InVillage => Time >= VillageStart && Time < VillageEnd;
-        private bool Falling => DropTick >= 0 && Time < Landing;
+        internal byte Activated { get; private set; }
+        internal byte Recovered { get; private set; }
+        internal Cue LineId { get; private set; } = Cue.Meet;
+        internal Mistake Failure { get; private set; }
+        internal float Height { get; private set; }
+        internal bool Cleared { get; private set; }
+        internal bool CanJump => Failure == Mistake.None && !Cleared && !Descending
+            && (grounded || CanAirJump) && Array.Exists(remaining, static count => count > 0);
+        internal int PlayerCount { get; }
+        internal float Distance => DistanceAt(Tick, DropTick);
+        internal bool Underground => DropTick >= 0 && Tick - DropTick >= DescentTicks;
+        private bool Descending => DropTick >= 0 && !Underground;
+        private float TunnelDistance => Distance - DropTick * PixelsPerTick;
+        private bool CanAirJump => Underground && !usedAirJump
+            && ((spikeJump && TunnelDistance < SpikeEnd) || (volleyJump && TunnelDistance < 1012));
 
         internal C1CrackedMoonRun(int players)
         {
             if (players is < 2 or > 4) throw new ArgumentOutOfRangeException(nameof(players));
             PlayerCount = players;
-            Refill();
+            for (int slot = 0; slot < players; slot++)
+                remaining[slot] = capacity[slot] = JumpPermissionManager.GetStartingCapacity(players, slot);
         }
 
-        internal int Stock(int slot) => stock[slot];
         internal int Used(int slot) => used[slot];
-        internal static bool Underground(float time) => time >= Landing;
-        internal static float TrackY(float time) => Underground(time) ? -Depth : 0;
+        internal int Remaining(int slot) => remaining[slot];
+        internal static float DistanceAt(float tick, int dropTick)
+            => (tick - (dropTick < 0 ? 0 : Math.Clamp(tick - dropTick, 0, DescentTicks))) * PixelsPerTick;
+        internal static float DropOffset(float tick, int dropTick)
+            => dropTick < 0 ? 0 : Depth * Math.Clamp((tick - dropTick) / 102f, 0, 1);
+        internal static bool GoblinBridgeOpen(float x, float plate) => x - plate is >= -223 and <= -90;
+        internal static bool IsSet(byte flags, int bit) => (flags & (1 << bit)) != 0;
+        internal static float SurfaceRockX(float x) => 1000 - Math.Max(x, 110);
+        internal static float SurfaceRockBottom(float x) => 138 * Math.Clamp((SurfaceRockX(x) - 650) / 240, 0, 1);
+        internal static float TunnelRockX(float d) => 290 - d;
+        internal static float TunnelRockBottom(float d) => 74 * Math.Clamp((TunnelRockX(d) - 232) / 58, 0, 1);
+        internal static float DiagonalArrowX(float d) => 300 - (d - 300) * 2.65f;
+        internal static float DiagonalArrowY(float d) => 75 - (d - 300) * .26f;
+        internal static float VolleyX(float d, float cross) => cross - (d - cross) * 2.8f;
+        internal static float VolleyY(float d, float cross, float y) => y - (d - cross) * .105f;
+        internal static float FallingRockX(float d) => 2364 - Math.Max(d, 1128);
+        internal static float FallingRockBottom(float d) => 144 * (1 - MathF.Pow(Math.Clamp((d - 1045) / 83, 0, 1), 2));
+        internal static float ClubAngle(float d) => (1360 - Math.Clamp(d, 1280, 1440)) * .014f;
+        internal static float ClubX(float d) => 1360 + MathF.Sin(ClubAngle(d)) * 91;
+        internal static float ClubY(float d) => 166 - MathF.Cos(ClubAngle(d)) * 91;
 
-        internal static float DropOffset(float time, int dropTick)
-        {
-            if (dropTick < 0) return 0;
-            float start = dropTick / 120f;
-            float progress = Math.Clamp((time - start) / (Landing - start), 0, 1);
-            return Depth * progress * progress * (2 - progress);
-        }
-
-        internal static string Line(int id) => id switch
-        {
-            -3 => "도착했어.", -2 => "…", < 0 => null,
-            _ => id % 2 == 0 ? Dialogue[id / 2].Line : Dialogue[id / 2].Next
-        };
-
-        internal static string FailureLine(Mistake mistake) => mistake switch
-        {
-            Mistake.Noise => "쉿! 발소리가 들켰어.", Mistake.Rock => "돌에 부딪혔어.",
-            Mistake.Fall => "발밑이 무너졌어.", Mistake.Arm => "돌팔에 걸렸어.",
-            Mistake.Gate => "판 위로 내려와야 문이 열려.", Mistake.LowArrow => "낮은 화살은 뛰어넘어야 해.",
-            Mistake.HighArrow => "높은 화살은 머리 위로 보내야 해.", Mistake.Mimic => "상자가 두 번 들썩였지?",
-            Mistake.WrongMoon => "금이 없는 달 아래는 막혀 있어.", Mistake.WrongStar => "내가 별이라고 했던가?",
-            Mistake.MissedRoute => "깨진 달 아래로 내려가는 길이었어.", Mistake.Bell => "종이 울려야 열려.", _ => null
-        };
+        internal void ReleaseHold() => holding = -1;
 
         internal void Input(int slot, bool pressed)
         {
             if (!pressed)
             {
-                if (heldSlot == slot) heldSlot = -1;
+                if (holding == slot) ReleaseHold();
                 return;
             }
-            if (Failure != Mistake.None || Cleared || slot < 0 || slot >= PlayerCount) return;
+            if (slot < 0 || slot >= PlayerCount || Failure != Mistake.None || Cleared || Descending) return;
             Presses++;
             used[slot]++;
-            if (InVillage)
+            if (section == 3)
             {
                 Failure = Mistake.Noise;
                 return;
             }
-            if (Dialogue[cue].Next != null) advanced = true;
-            if (!CanJump || stock[slot] == 0) return;
-            stock[slot]--;
-            heldSlot = slot;
-            velocity = 445;
-            Height = .001f;
-            jumpAge = 0;
-        }
+            if (section == 6 && firstPadJump && !IsSet(Activated, 2))
+            {
+                Failure = Mistake.Interrupted;
+                return;
+            }
+            if (!grounded)
+            {
+                if (!CanAirJump || remaining[slot] == 0) return;
+                remaining[slot]--;
+                usedAirJump = true;
+                velocity = volleyJump ? 315 : 422;
+                LineId = volleyJump ? Cue.Again : Cue.SpikesPassed;
+                return;
+            }
 
-        internal void ReleaseHold() => heldSlot = -1;
+            if (remaining[slot] == 0) return;
+            remaining[slot]--;
+            grounded = false;
+            velocity = 422;
+            holding = slot;
+            jumpAge = 0;
+            if (Underground)
+            {
+                float d = TunnelDistance;
+                spikeJump = d >= SpikeRise && d < SpikeStart;
+                volleyJump = d is >= 756 and < 920;
+                usedAirJump = false;
+                if (volleyJump) LineId = Cue.MoreArrows;
+                else if (spikeJump) LineId = Cue.NeedAirJump;
+                else if (d < 200) LineId = Cue.TunnelRockPassed;
+            }
+            else if (section == 1 && LineId == Cue.Rock) LineId = Cue.RockPassed;
+            else if (section == 5) LineId = Cue.Cliff;
+            else if (section == 6 && !firstPadJump)
+            {
+                firstPadJump = true;
+                LineId = Cue.Gate;
+            }
+        }
 
         internal void Step()
         {
             if (Failure != Mistake.None || Cleared) return;
+            bool wasDescending = Descending;
             Tick++;
-            float time = Time;
-            if (cue + 1 < Dialogue.Length && time >= Dialogue[cue + 1].At)
+            if (wasDescending)
             {
-                cue++;
-                advanced = false;
+                if (Underground) LineId = Cue.TunnelRock;
+                return;
             }
-            if (Recovered < Refills.Length && time >= Refills[Recovered])
+            if (Underground)
             {
-                Refill();
-                Recovered++;
+                if (Recovered == 1 && TunnelDistance >= EntryRefill) Recover();
+                else if (Recovered == 2 && TunnelDistance >= SpikesRefill) Recover();
+                Move(false);
+                CheckTunnel(TunnelDistance);
+                return;
             }
-            float previousHeight = Height;
-            MoveJump();
 
-            if (DropTick < 0 && Height <= 1)
+            float x = Distance;
+            if (Recovered == 0 && x >= CliffRefill) Recover();
+            UpdateSection(x);
+            if (x is > 205 and < 550 && RockHit(SurfaceRockX(x), SurfaceRockBottom(x), x))
             {
-                if (OverPit(time, CrackedMoon))
+                Failure = Mistake.Rock;
+                return;
+            }
+            if (x >= Gate - 16 && (Activated & 12) != 12)
+            {
+                Failure = Mistake.Gate;
+                return;
+            }
+            bool gap = x >= Cliff.Left && x < Cliff.Right;
+            for (int i = 0; i < Bridges.Length; i++)
+            {
+                var bridge = Bridges[i];
+                gap |= x >= bridge.Left && x < bridge.Right && !IsSet(Activated, i) && !GoblinBridgeOpen(x, bridge.Plate);
+            }
+            Move(gap);
+            if (x >= 3830 && Failure == Mistake.None) Failure = Mistake.MissedWell;
+        }
+
+        private void Recover()
+        {
+            Array.Copy(capacity, remaining, capacity.Length);
+            Recovered++;
+        }
+
+        private void UpdateSection(float x)
+        {
+            if (x < 138 || section >= 7) return;
+            int next = x < 575 ? 1 : x < VillageStart ? 2 : x < VillageEnd ? 3
+                : x < 2180 ? 4 : x < 2620 ? 5 : x < Gate + 45 ? 6 : 7;
+            if (next == section) return;
+            section = next;
+            LineId = next switch
+            {
+                1 => Cue.Rock, 2 => Cue.FirstBridge, 3 => Cue.Village, 4 => Cue.SecondBridge,
+                5 => Cue.Clue, 6 => Cue.Plates, _ => Cue.Wells
+            };
+        }
+
+        private void Move(bool gap)
+        {
+            if (gap && grounded)
+            {
+                grounded = false;
+                falling = true;
+            }
+            if (grounded) return;
+            float gravity = 1140;
+            if (Underground && volleyJump)
+            {
+                if (usedAirJump) gravity = 1900;
+                else if (holding >= 0 && jumpAge < .31f && velocity > 0) gravity *= .5f;
+                jumpAge += StepSeconds;
+            }
+            velocity -= gravity * StepSeconds;
+            Height += velocity * StepSeconds;
+            if (Height > 0 || velocity >= 0) return;
+            if (gap) falling = true;
+            if (!falling) Land();
+            else if (Height < -95) Failure = Mistake.Fall;
+        }
+
+        private void Land()
+        {
+            Height = velocity = 0;
+            grounded = true;
+            ReleaseHold();
+            if (Underground) return;
+            float x = Distance;
+            for (int i = 0; i < Bridges.Length; i++)
+                if (MathF.Abs(x - Bridges[i].Plate) <= 39) Activated |= (byte)(1 << i);
+            for (int i = 0; i < Pads.Length; i++)
+                if (MathF.Abs(x - Pads[i]) <= 33) Activated |= (byte)(1 << (i + 2));
+            foreach (float well in Wells)
+            {
+                if (MathF.Abs(x - well) > 43) continue;
+                if (well != Moon) Failure = Mistake.WrongWell;
+                else
                 {
                     DropTick = Tick;
-                    ReleaseHold();
+                    LineId = Cue.Descending;
                 }
-                else if (OverPit(time, Star)) Failure = Mistake.WrongStar;
+                break;
             }
-            if (DropTick < 0 && time >= Star + .25f && Failure == Mistake.None) Failure = Mistake.MissedRoute;
+        }
+
+        private bool InBody(float y, float below, float above) => y > Height - below && y < Height + above;
+        private bool RockHit(float x, float bottom, float playerX)
+            => MathF.Abs(x - playerX) < 31 && InBody(bottom, 43, 43);
+
+        private void CheckTunnel(float d)
+        {
+            if (d < 240 && RockHit(TunnelRockX(d), TunnelRockBottom(d), d))
+                Failure = Mistake.Rock;
+            else if (d is >= 215 and < 375 && MathF.Abs(DiagonalArrowX(d) - d) < 21 && InBody(DiagonalArrowY(d), 4, 43))
+                Failure = Mistake.Arrow;
+            else if (d + 9 >= SpikeStart && d - 9 <= SpikeEnd && Height < 27)
+                Failure = Mistake.Spikes;
             if (Failure != Mistake.None) return;
 
-            if (Height is > 55 and < 126)
+            if (d >= 717 && !volleyAnnounced)
             {
-                foreach (float at in HighArrows)
-                {
-                    if (Math.Abs(time - at) >= .085f) continue;
-                    Failure = Mistake.HighArrow;
-                    return;
-                }
+                volleyAnnounced = true;
+                LineId = Cue.HighJump;
             }
-            if (Passed < Beats.Length) Resolve(Beats[Passed], time, previousHeight);
-        }
-
-        private void MoveJump()
-        {
-            if (Height <= 0) return;
-            float gravity = heldSlot >= 0 && jumpAge < .27f ? 350 : 1040;
-            Height += velocity * StepSeconds - gravity * StepSeconds * StepSeconds / 2;
-            velocity -= gravity * StepSeconds;
-            jumpAge += StepSeconds;
-            if (Height > 0) return;
-            Height = velocity = 0;
-            ReleaseHold();
-        }
-
-        private void Resolve(Beat beat, float time, float previousHeight)
-        {
-            float late = time - beat.Time;
-            switch (beat.Kind)
+            foreach (var arrow in Volley)
             {
-                case Obstacle.Gap:
-                    if (late >= beat.After) Passed++;
-                    else if (late >= -beat.Before && Height <= 1) Failure = beat.Time == 40 ? Mistake.WrongMoon : Mistake.Fall;
-                    break;
-                case Obstacle.Plate:
-                    if (Math.Abs(late) <= .24f && previousHeight >= beat.Height && Height <= beat.Height)
-                    {
-                        Height = beat.Height;
-                        velocity = 0;
-                        ReleaseHold();
-                        Passed++;
-                    }
-                    else if (late >= 1.46f) Failure = Mistake.Gate;
-                    break;
-                case Obstacle.Bell:
-                    if (Math.Abs(late) <= .2f && Height >= beat.Height) Passed++;
-                    else if (late >= 1.42f) Failure = Mistake.Bell;
-                    break;
-                default:
-                    if (late >= .10f) Passed++;
-                    else if (late >= -.085f && Height < beat.Height)
-                    {
-                        Failure = beat.Kind switch
-                        {
-                            Obstacle.Rock => Mistake.Rock, Obstacle.Arm => Mistake.Arm,
-                            Obstacle.Arrow => Mistake.LowArrow, _ => Mistake.Mimic
-                        };
-                    }
-                    break;
+                if (MathF.Abs(d - arrow.Cross) >= 78 || MathF.Abs(VolleyX(d, arrow.Cross) - d) >= 18
+                    || !InBody(VolleyY(d, arrow.Cross, arrow.Y), 5, 43)) continue;
+                Failure = Mistake.Volley;
+                return;
+            }
+            if (d is >= 1045 and <= 1260 && RockHit(FallingRockX(d), FallingRockBottom(d), d))
+                Failure = Mistake.FallingRock;
+            else if (d is >= 1280 and <= 1440 && MathF.Abs(ClubX(d) - d) < 29 && InBody(ClubY(d), 15, 58))
+                Failure = Mistake.Club;
+            else if (d >= Exit && grounded)
+            {
+                Cleared = true;
+                LineId = Cue.Clear;
             }
         }
 
-        private static bool OverPit(float time, float at) => time >= at - .235f && time <= at + .19f;
-
-        private void Refill()
+        internal static string Line(Cue cue) => cue switch
         {
-            for (int slot = 0; slot < stock.Length; slot++) stock[slot] = JumpPermissionManager.GetStartingCapacity(PlayerCount, slot);
-        }
+            Cue.Meet => "길을 따라가 보자.", Cue.Rock or Cue.TunnelRock => "어라라?",
+            Cue.RockPassed => "휴. 난 피했어.", Cue.FirstBridge => "잠깐, 나 먼저.",
+            Cue.Village => "다들 잘 시간이니까 소리를 내면 안 돼.", Cue.SecondBridge => "이제 마을 밖이야.",
+            Cue.Clue => "분명 달이 그려진 구덩이가 길이었던 것 같은데…", Cue.Cliff => "흠…",
+            Cue.Plates => "이 발판들을 다 밟아야 해!", Cue.Gate => "그래야 문이 열려!", Cue.Wells => "어디였더라…",
+            Cue.Descending => "거기 맞는 것 같아!", Cue.TunnelRockPassed => "휴. 여기에도 있네.",
+            Cue.NeedAirJump => "한 번으론 못 넘겠어.", Cue.SpikesPassed => "거의 다 왔어.",
+            Cue.HighJump => "높이 뛰어야겠어.", Cue.MoreArrows => "아직 한 줄 더 와!", Cue.Again => "한 번 더!",
+            Cue.Clear => "같이 나왔네.", _ => null
+        };
+
+        internal static string FailureLine(Mistake mistake) => mistake switch
+        {
+            Mistake.Noise => "쉿! 다들 깨잖아!", Mistake.Interrupted => "야! 말은 끝까지 들어!",
+            Mistake.Rock => "굴러오는 돌에 부딪혔어.", Mistake.Fall => "낭떠러지로 떨어졌어.",
+            Mistake.Gate => "문이 닫혀 있어. 발판 두 개를 밟아야 해.", Mistake.WrongWell => "이 구덩이는 길이 아니야.",
+            Mistake.MissedWell => "지하로 들어가는 길을 지나쳤어.", Mistake.Arrow => "점프하다가 화살에 맞았어.",
+            Mistake.Spikes => "솟아오른 가시에 닿았어.", Mistake.Volley => "연달아 날아온 화살에 맞았어.",
+            Mistake.FallingRock => "위에서 떨어져 구르는 돌에 부딪혔어.", Mistake.Club => "위에서 휘두른 몽둥이에 맞았어.", _ => null
+        };
     }
 }
