@@ -42,6 +42,13 @@ namespace JumpJumpJumpJump.Networking
         protected virtual string IdleStatus => "Create a room or enter a host address to join.";
         public string Status => status ?? IdleStatus;
         public virtual string JoinInputHint => "Host address";
+        public virtual bool UsesRoomCode => false;
+        public virtual bool CanInviteFriends => false;
+        public virtual bool TryOpenInviteDialog(out string error)
+        {
+            error = "Steam invites are unavailable in this room.";
+            return false;
+        }
         public string ConnectionInfo { get; private set; } = string.Empty;
         public bool IsGameReady { get; private set; }
         internal string ActiveStageId { get; private set; }
@@ -49,6 +56,13 @@ namespace JumpJumpJumpJump.Networking
         public bool AllStagesUnlockedForRoom { get; private set; }
         public bool CanUnlockAllStages => State == RoomState.Hosting && IsLocalHost && stageCatalog && !AllStagesUnlockedForRoom;
         private StageProgressStore progress;
+        private double pauseStartedAt;
+        private double completedPauseTime;
+        private float timeScaleBeforePause;
+        internal ulong? MenuPauseOwner { get; private set; }
+        internal bool IsMenuPaused => MenuPauseOwner.HasValue;
+        internal bool IsLocalPauseOwner => IsMenuPaused && Array.Exists(players,
+            player => player.IsLocal && player.ClientId == MenuPauseOwner.Value);
         // 씬 복귀와 새 접속 전에 통신 제공자의 실제 종료 완료 여부를 확인합니다.
         public virtual bool IsNetworkStopped => !IsBusy && !IsInRoom;
         public bool IsBusy => State == RoomState.Connecting || State == RoomState.Leaving
@@ -61,7 +75,7 @@ namespace JumpJumpJumpJump.Networking
             || State == RoomState.Playing || State == RoomState.ReturningToLobby;
         public bool IsLocalHost => Array.Exists(players, player => player.IsLocal && player.IsHost);
         public virtual bool CanOpenStageSelection => State == RoomState.Hosting && players.Length >= 2 && IsLocalHost;
-        public virtual bool CanReturnToStageSelection => State == RoomState.Playing && players.Length >= 2 && IsLocalHost;
+        public virtual bool CanReturnToStageSelection => State == RoomState.Playing && !IsMenuPaused && players.Length >= 2 && IsLocalHost;
         public virtual bool CanStartGame => State == RoomState.SelectingStage && players.Length >= 2 && IsLocalHost;
         public virtual bool CanReturnToLobby => IsLocalHost
             && (State == RoomState.SelectingStage || State == RoomState.StageSelectionFailed);
@@ -79,6 +93,37 @@ namespace JumpJumpJumpJump.Networking
         public abstract Task StartGameAsync(string stageId);
         public abstract Task ReturnToLobbyAsync();
         internal abstract void ContinueAfterStageClear();
+
+        internal virtual void RequestMenuPause(bool pause) { }
+
+        // NGO 통신은 실제 시간으로 유지하고, 스테이지 타이머만 정지 시간을 제외합니다.
+        internal double GetStageTime(double networkTime) => (IsMenuPaused ? pauseStartedAt : networkTime) - completedPauseTime;
+
+        protected double CompletedPauseTime => completedPauseTime;
+        protected double PauseStartedAt => pauseStartedAt;
+
+        protected void ApplyMenuPause(ulong? owner, double startedAt, double totalPausedTime)
+        {
+            UpdateMenuPause(owner, startedAt, totalPausedTime);
+            NotifyChanged();
+        }
+
+        protected void ClearMenuPause() => UpdateMenuPause(null, 0, 0);
+
+        private void UpdateMenuPause(ulong? owner, double startedAt, double totalPausedTime)
+        {
+            if (owner.HasValue && !IsMenuPaused)
+            {
+                timeScaleBeforePause = Time.timeScale;
+                Time.timeScale = 0f;
+            }
+            else if (!owner.HasValue && IsMenuPaused)
+                Time.timeScale = timeScaleBeforePause;
+
+            MenuPauseOwner = owner;
+            pauseStartedAt = startedAt;
+            completedPauseTime = totalPausedTime;
+        }
 
         // 호스트는 이 PC에서 읽은 진행도로 실제 시작을 승인합니다.
         public bool IsStageUnlocked(string stageId)
@@ -146,6 +191,7 @@ namespace JumpJumpJumpJump.Networking
             this.status = status;
             ConnectionInfo = connectionInfo;
             IsGameReady = state == RoomState.Playing && (gameReady ?? IsGameReady);
+            if (state != RoomState.Playing) ClearMenuPause();
             if (state != RoomState.LoadingGame && state != RoomState.Playing) ActiveStageId = null;
             if (state == RoomState.Idle || state == RoomState.Failed)
             {

@@ -54,7 +54,7 @@ public sealed class FarmFourFloorsCourse : NetworkBehaviour
     private double simulatedCourseTime;
     private bool turned;
 
-    private double ServerTime => NetworkManager.ServerTime.Time;
+    private double ServerTime => character.StageClock;
     private double CourseTime => (pausedAt.Value > 0 ? pausedAt.Value : ServerTime) - courseEpoch.Value;
 
     private void Awake()

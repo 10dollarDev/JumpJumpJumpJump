@@ -23,6 +23,9 @@ namespace JumpJumpJumpJump.Networking
     {
         private const int MaxPlayers = 4;
         private const string SteamRosterMessage = "Room.SteamRoster";
+        private const string PauseRequestMessage = "Room.MenuPauseRequest";
+        private const string PauseStateMessage = "Room.MenuPauseState";
+        private const ulong NoPauseOwner = ulong.MaxValue;
 #if JJJJ_DIRECT_TEST
         private const ushort DefaultPort = 7777;
         [SerializeField, Tooltip("개발 중 Steam 대신 로컬 또는 IP 직접 연결을 사용")]
@@ -41,6 +44,7 @@ namespace JumpJumpJumpJump.Networking
         private readonly Dictionary<ulong, ulong> playerSteamIds = new Dictionary<ulong, ulong>();
         private NetworkManager manager;
         private SteamNetworkingSocketsTransport steamTransport;
+        private SteamRoomLobby steamLobby;
         private Callback<PersonaStateChange_t> personaChanged;
         private ulong localSteamId;
         private NetworkSceneManager networkScenes;
@@ -52,9 +56,12 @@ namespace JumpJumpJumpJump.Networking
         // 이전 연결 흐름의 비동기 결과를 무효화하는 현재 세대 번호입니다.
         private int roomVersion;
 
-        public override string JoinInputHint => UsesDirectIp ? "Host IPv4:port" : "Host SteamID64";
+        public override string JoinInputHint => UsesDirectIp ? "Host IPv4:port" : "Room code";
+        public override bool UsesRoomCode => !UsesDirectIp;
+        public override bool CanInviteFriends => UsesRoomCode && State == RoomState.Hosting && IsLocalHost
+            && admittedClients.Count < MaxPlayers && steamLobby?.IsOpen == true;
         protected override string IdleStatus => UsesDirectIp ? base.IdleStatus
-            : "Create a room or enter the host's SteamID64 to join.";
+            : "Create a room or enter a room code to join.";
 
         private bool UsesDirectIp
         {
@@ -97,9 +104,22 @@ namespace JumpJumpJumpJump.Networking
             manager.OnServerStopped += OnStopped;
         }
 
+        private void Start()
+        {
+            // 타이틀에서도 Steam을 시작해야 방에 들어가기 전에 초대 콜백을 받을 수 있습니다.
+            if (UsesRoomCode) SteamClientRuntime.TryGetLocalSteamId(out _, out _);
+        }
+
         // 씬과 연결 알림이 처리된 뒤 호스트만 남았는지 확인하고 새 씬을 요청합니다.
         private void Update()
         {
+            if (UsesRoomCode && SteamClientRuntime.TryTakeInvitation(out CSteamID invitedLobby)
+                && steamLobby?.Matches(invitedLobby) != true)
+            {
+                if (!IsBusy && !IsInRoom && IsNetworkStopped) _ = ConnectAsync(null, invitedLobby);
+                else if (State == RoomState.Hosting || State == RoomState.Joined)
+                    SetState(State, "Leave the current room before accepting another Steam invite.", ConnectionInfo);
+            }
             if (!lobbyReturnPending) return;
             lobbyReturnPending = false;
             if (!CanLoadRoomScene || !CanAutoReturnToLobby || connectedPlayers.Count != 1
@@ -120,8 +140,21 @@ namespace JumpJumpJumpJump.Networking
             return ConnectAsync(connectionInfo ?? string.Empty);
         }
 
+        public override bool TryOpenInviteDialog(out string error)
+        {
+            if (!CanInviteFriends) return base.TryOpenInviteDialog(out error);
+            if (!SteamUtils.IsOverlayEnabled())
+            {
+                error = "Steam Overlay is unavailable. Enable it in Steam or share the room code.";
+                return false;
+            }
+            steamLobby.OpenInviteDialog();
+            error = null;
+            return true;
+        }
+
         // 호스트 또는 참가자를 시작하고 실제 연결 완료를 기다리며 실패를 정리합니다.
-        private async Task ConnectAsync(string target)
+        private async Task ConnectAsync(string target, CSteamID invitation = default)
         {
             if (IsBusy || IsInRoom || destroyed) return;
             if (!IsNetworkStopped)
@@ -130,7 +163,7 @@ namespace JumpJumpJumpJump.Networking
                 return;
             }
 
-            bool isHost = target == null;
+            bool isHost = target == null && !SteamRoomLobby.IsLobbyId(invitation);
             int version = ++roomVersion;
 #if JJJJ_DIRECT_TEST
             CancelPublicIpLookup();
@@ -142,13 +175,30 @@ namespace JumpJumpJumpJump.Networking
             SetPlayers(Array.Empty<RoomPlayer>());
             try
             {
-                if (!TryPrepareTransport(target, out string connectionInfo, out string hostStatus, out string error))
+                string connectionInfo = string.Empty;
+                string hostStatus = "Steam room created. Copy the room code or invite a friend.";
+#if JJJJ_DIRECT_TEST
+                if (UsesDirectIp)
                 {
-                    SetState(RoomState.Failed, error);
-                    return;
+                    if (!TryPrepareDirectTransport(target, out connectionInfo, out hostStatus, out string error))
+                        throw new SteamRoomLobby.RequestException(error);
                 }
+                else
+#endif
+                {
+                    if (!SteamClientRuntime.TryGetLocalSteamId(out ulong localId, out string error))
+                        throw new SteamRoomLobby.RequestException(error);
+                    steamLobby = new SteamRoomLobby();
+                    ulong hostId = 0;
+                    if (!isHost) (hostId, connectionInfo) = await steamLobby.JoinAsync(target, invitation, localId);
+                    if (destroyed || version != roomVersion) return;
+                    PrepareSteamTransport(localId, hostId);
+                }
+
                 bool started = isHost ? manager.StartHost() : manager.StartClient();
                 if (!started) throw new InvalidOperationException("네트워크를 시작하지 못했습니다.");
+                if (isHost) manager.CustomMessagingManager.RegisterNamedMessageHandler(PauseRequestMessage, ReceivePauseRequest);
+                else manager.CustomMessagingManager.RegisterNamedMessageHandler(PauseStateMessage, ReceivePauseState);
                 if (localSteamId != 0)
                 {
                     personaChanged = Callback<PersonaStateChange_t>.Create(OnPersonaChanged);
@@ -157,7 +207,14 @@ namespace JumpJumpJumpJump.Networking
                 networkScenes = manager.SceneManager;
                 networkScenes.OnSceneEvent += OnSceneEvent;
                 await WaitForConnectionAsync(isHost);
-                if (destroyed) return;
+                if (destroyed || version != roomVersion) return;
+                if (isHost && steamLobby != null)
+                {
+                    connectionInfo = await steamLobby.CreateAsync(localSteamId, MaxPlayers);
+                    if (destroyed || version != roomVersion) return;
+                    if (connectionError != null || !manager.IsListening || !steamLobby.SetJoinable(true))
+                        throw new SteamRoomLobby.RequestException("Unable to open the Steam room. Please try again.");
+                }
                 SetState(isHost ? RoomState.Hosting : RoomState.Joined,
                     isHost ? hostStatus : "Joined the room.", connectionInfo);
 #if JJJJ_DIRECT_TEST
@@ -171,53 +228,25 @@ namespace JumpJumpJumpJump.Networking
                 bool stopped = await StopNetworkAsync();
                 if (destroyed) return;
                 SetState(RoomState.Failed, !stopped ? "Disconnecting is taking longer than expected. Please try again shortly."
-                    : connectionError ?? (UsesDirectIp
+                    : connectionError ?? (exception as SteamRoomLobby.RequestException)?.Message ?? (UsesDirectIp
                         ? "Connection failed. Check the host address, port forwarding, and firewall."
                         : "Steam connection failed. Check that the host's room is open and both players are online."));
                 // 자세한 오류는 에디터와 개발 빌드에만 기록합니다.
                 _ = exception;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                Debug.LogException(exception, this);
+                if (exception is not SteamRoomLobby.RequestException) Debug.LogException(exception, this);
 #endif
             }
         }
 
         // Steam을 초기화한 뒤 매 세션에 새 Transport를 사용해 이전 연결 이벤트와 분리합니다.
-        private bool TryPrepareTransport(string target, out string connectionInfo, out string hostStatus, out string error)
+        private void PrepareSteamTransport(ulong localId, ulong hostId)
         {
-#if JJJJ_DIRECT_TEST
-            if (UsesDirectIp) return TryPrepareDirectTransport(target, out connectionInfo, out hostStatus, out error);
-#endif
-            connectionInfo = string.Empty;
-            hostStatus = "Steam room created. Copy your SteamID64 to invite a teammate.";
-            ulong hostId = 0;
-            if (target != null && !TryParseSteamId(target, out hostId))
-            {
-                error = "Enter the host's SteamID64 copied from the room.";
-                return false;
-            }
-            if (!SteamClientRuntime.TryGetLocalSteamId(out ulong localId, out error)) return false;
-            if (target != null && hostId == localId)
-            {
-                error = "Use a different Steam account to join the host.";
-                return false;
-            }
-
             localSteamId = localId;
             steamTransport = gameObject.AddComponent<SteamNetworkingSocketsTransport>();
             steamTransport.ConnectToSteamID = hostId;
             manager.NetworkConfig.NetworkTransport = steamTransport;
             LoadProgressProfile(localId.ToString(CultureInfo.InvariantCulture));
-            connectionInfo = (target == null ? localId : hostId).ToString(CultureInfo.InvariantCulture);
-            return true;
-        }
-
-        // 복사한 숫자 문자열이 접속 가능한 개인 계정 SteamID64인지 검사합니다.
-        private static bool TryParseSteamId(string value, out ulong id)
-        {
-            if (!ulong.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out id)) return false;
-            var steamId = new CSteamID(id);
-            return steamId.IsValid() && steamId.BIndividualAccount();
         }
 
 #if JJJJ_DIRECT_TEST
@@ -339,15 +368,48 @@ namespace JumpJumpJumpJump.Networking
         private void ApproveConnection(NetworkManager.ConnectionApprovalRequest request,
             NetworkManager.ConnectionApprovalResponse response)
         {
+            ulong clientId = request.ClientNetworkId;
+            if (UsesRoomCode && clientId != NetworkManager.ServerClientId && State == RoomState.Hosting)
+            {
+                // Steam 로비 참가 알림과 소켓 연결이 도착하는 순서는 PC마다 다를 수 있습니다.
+                response.Pending = true;
+                _ = ApproveSteamMemberAsync(clientId, response);
+                return;
+            }
+            CompleteApproval(clientId, response, UsesDirectIp || clientId == NetworkManager.ServerClientId);
+        }
+
+        private async Task ApproveSteamMemberAsync(ulong clientId, NetworkManager.ConnectionApprovalResponse response)
+        {
+            int version = roomVersion;
+            ulong steamId = manager.GetTransportIdFromClientId(clientId);
+            double deadline = Time.realtimeSinceStartupAsDouble + 3;
+            while (!destroyed && version == roomVersion && State == RoomState.Hosting
+                && steamId != ulong.MaxValue && manager.GetTransportIdFromClientId(clientId) == steamId)
+            {
+                if (steamLobby?.ContainsMember(steamId) == true)
+                {
+                    CompleteApproval(clientId, response, true);
+                    return;
+                }
+                if (Time.realtimeSinceStartupAsDouble >= deadline) break;
+                await Task.Yield();
+            }
+            CompleteApproval(clientId, response, false);
+        }
+
+        private void CompleteApproval(ulong clientId, NetworkManager.ConnectionApprovalResponse response, bool eligible)
+        {
             // 접속 완료 전에도 자리를 예약해 동시 참여로 정원을 넘지 않게 합니다.
             bool accepting = State == RoomState.Connecting || State == RoomState.Hosting;
-            // 입장 가능한 단계이면서, 이미 예약한 참가자이거나 새 자리가 남아 있으면 승인합니다.
-            response.Approved = accepting && (admittedClients.Contains(request.ClientNetworkId)
+            response.Approved = eligible && accepting && (admittedClients.Contains(clientId)
                 || admittedClients.Count < MaxPlayers);
             response.CreatePlayerObject = false;
             response.Pending = false;
-            response.Reason = response.Approved ? string.Empty : "The room is full, closing, or the game has already started.";
-            if (response.Approved && admittedClients.Add(request.ClientNetworkId)) NotifyChanged();
+            response.Reason = response.Approved ? string.Empty : !eligible && accepting
+                ? "Join this room with its room code or a Steam invite."
+                : "The room is full, closing, or the game has already started.";
+            if (response.Approved && admittedClients.Add(clientId)) NotifyChanged();
         }
 
         // 로비에서 시작하거나 게임에서 나올 때 참가자 전원을 선택 씬으로 이동시킵니다.
@@ -409,6 +471,7 @@ namespace JumpJumpJumpJump.Networking
             string failure;
             SetActiveStage(stageId);
             SetState(loadingState, GetSceneLoadingStatus(loadingState), ConnectionInfo);
+            if (previousState == RoomState.Hosting) steamLobby?.SetJoinable(false);
             try
             {
                 // 한 번의 NGO 씬 전환으로 호스트와 연결된 참가자 전원이 이동합니다.
@@ -426,6 +489,7 @@ namespace JumpJumpJumpJump.Networking
             }
             // 로딩 요청이 거절되면 방과 현재 스테이지의 준비 상태를 함께 복원합니다.
             SetActiveStage(previousStageId);
+            if (previousState == RoomState.Hosting) steamLobby?.SetJoinable(true);
             SetState(previousState, failure, ConnectionInfo, previousReady);
             return false;
         }
@@ -484,8 +548,10 @@ namespace JumpJumpJumpJump.Networking
                         _ = CloseAfterLobbyTimeoutAsync();
                         return;
                     }
-                    SetState(manager.IsHost ? RoomState.Hosting : RoomState.Joined,
-                        "Returned to the lobby. Waiting for players...", ConnectionInfo);
+                    bool roomOpened = !manager.IsHost || steamLobby == null || steamLobby.SetJoinable(true);
+                    SetState(manager.IsHost ? RoomState.Hosting : RoomState.Joined, roomOpened
+                        ? "Returned to the lobby. Waiting for players..." : "Could not reopen the Steam room to new players.",
+                        ConnectionInfo);
 #if JJJJ_DIRECT_TEST
                     // 직접 연결의 주소 조회가 취소됐다면 로비에서 다시 조회합니다.
                     if (manager.IsHost && UsesDirectIp && string.IsNullOrWhiteSpace(ConnectionInfo))
@@ -545,6 +611,8 @@ namespace JumpJumpJumpJump.Networking
             stopping = true;
             try
             {
+                ClearMenuPause();
+                CloseSteamLobby();
                 ClearSteamRoster();
                 UnsubscribeSceneEvents();
                 if (!manager) return true;
@@ -572,6 +640,12 @@ namespace JumpJumpJumpJump.Networking
             finally { stopping = false; admittedClients.Clear(); connectedPlayers.Clear(); }
         }
 
+        private void CloseSteamLobby()
+        {
+            steamLobby?.Close();
+            steamLobby = null;
+        }
+
         // NGO의 참가·퇴장 알림으로 실제 연결된 플레이어 목록과 본인·방장 표시를 갱신합니다.
         private void OnConnectionChanged(NetworkManager source, ConnectionEventData data)
         {
@@ -590,6 +664,8 @@ namespace JumpJumpJumpJump.Networking
                 lobbyReturnPending = true;
             }
 
+            if (!connected && manager.IsHost && MenuPauseOwner == data.ClientId) AcceptMenuPause(data.ClientId, false);
+
             if (localSteamId != 0 && manager.IsHost)
             {
                 if (connected)
@@ -603,6 +679,64 @@ namespace JumpJumpJumpJump.Networking
                 BroadcastSteamRoster();
             }
             PublishPlayers();
+        }
+
+        internal override void RequestMenuPause(bool pause)
+        {
+            if (!CanUseMenuPause) return;
+            if (manager.IsHost)
+            {
+                AcceptMenuPause(manager.LocalClientId, pause);
+                return;
+            }
+
+            using var writer = new FastBufferWriter(sizeof(int) + sizeof(bool), Allocator.Temp);
+            writer.WriteValueSafe(SceneManager.GetActiveScene().buildIndex);
+            writer.WriteValueSafe(pause);
+            manager.CustomMessagingManager.SendNamedMessage(PauseRequestMessage, NetworkManager.ServerClientId, writer);
+        }
+
+        private bool CanUseMenuPause => !destroyed && !stopping && manager && manager.IsListening
+            && !manager.ShutdownInProgress && State == RoomState.Playing && IsGameReady;
+
+        private void ReceivePauseRequest(ulong sender, FastBufferReader reader)
+        {
+            if (!CanUseMenuPause || !manager.IsHost || !reader.TryBeginRead(sizeof(int) + sizeof(bool))) return;
+            reader.ReadValue(out int sceneIndex);
+            reader.ReadValue(out bool pause);
+            if (sceneIndex == SceneManager.GetActiveScene().buildIndex) AcceptMenuPause(sender, pause);
+        }
+
+        // 호스트가 먼저 도착한 요청 한 건을 확정하고, 메뉴를 연 사람만 재개할 수 있게 합니다.
+        private void AcceptMenuPause(ulong sender, bool pause)
+        {
+            if (!CanUseMenuPause || !manager.IsHost) return;
+            if (pause ? IsMenuPaused || !connectedPlayers.Contains(sender) : MenuPauseOwner != sender) return;
+
+            double now = manager.ServerTime.Time;
+            ulong? owner = pause ? sender : (ulong?)null;
+            double startedAt = pause ? now : 0;
+            double total = CompletedPauseTime + (pause ? 0 : Math.Max(0, now - PauseStartedAt));
+            ApplyMenuPause(owner, startedAt, total);
+
+            using var writer = new FastBufferWriter(sizeof(int) + sizeof(ulong) + 2 * sizeof(double), Allocator.Temp);
+            writer.WriteValueSafe(SceneManager.GetActiveScene().buildIndex);
+            writer.WriteValueSafe(owner ?? NoPauseOwner);
+            writer.WriteValueSafe(startedAt);
+            writer.WriteValueSafe(total);
+            manager.CustomMessagingManager.SendNamedMessageToAll(PauseStateMessage, writer);
+        }
+
+        private void ReceivePauseState(ulong sender, FastBufferReader reader)
+        {
+            if (!CanUseMenuPause || sender != NetworkManager.ServerClientId
+                || !reader.TryBeginRead(sizeof(int) + sizeof(ulong) + 2 * sizeof(double))) return;
+            reader.ReadValue(out int sceneIndex);
+            if (sceneIndex != SceneManager.GetActiveScene().buildIndex) return;
+            reader.ReadValue(out ulong owner);
+            reader.ReadValue(out double startedAt);
+            reader.ReadValue(out double total);
+            ApplyMenuPause(owner == NoPauseOwner ? (ulong?)null : owner, startedAt, total);
         }
 
         private void BroadcastSteamRoster()
@@ -741,9 +875,11 @@ namespace JumpJumpJumpJump.Networking
         {
             destroyed = true;
             roomVersion++;
+            ClearMenuPause();
 #if JJJJ_DIRECT_TEST
             CancelPublicIpLookup();
 #endif
+            CloseSteamLobby();
             ClearSteamRoster();
             UnsubscribeSceneEvents();
             if (!manager) return;
