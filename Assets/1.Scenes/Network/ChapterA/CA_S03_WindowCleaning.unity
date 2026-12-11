@@ -612,7 +612,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d1270d0a317410a49f1e7fbcf8a7d833, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JJJJ.ChapterA.StageA03.WindowCleaningStage
-  limitSeconds: 90
+  limitSeconds: 120
   slideSeconds: 0.48
   spawn: {fileID: 640055410}
   leftReturn: {fileID: 1969720449}

@@ -174,12 +174,16 @@ PrefabInstance:
       value: 2.9
       objectReference: {fileID: 0}
     - target: {fileID: 7699453388462461989, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.8564063
+      objectReference: {fileID: 0}
+    - target: {fileID: 7699453388462461989, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 63.8
+      value: 66.88
       objectReference: {fileID: 0}
     - target: {fileID: 7699453388462461989, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.85
+      value: 2.71
       objectReference: {fileID: 0}
     - target: {fileID: 7699453388462461989, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
       propertyPath: m_LocalPosition.z
@@ -249,7 +253,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_Sprite
-      value:
+      value: 
       objectReference: {fileID: 21300000, guid: a824d1a05d7ed394eb49c0985457ad32, type: 3}
     - target: {fileID: 3415416674431385589, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_LocalPosition.x
@@ -412,7 +416,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4872704116178044293, guid: 0abc8d95fc3fd4a479604a884256ebb3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -10
+      value: -8.5
       objectReference: {fileID: 0}
     - target: {fileID: 4872704116178044293, guid: 0abc8d95fc3fd4a479604a884256ebb3, type: 3}
       propertyPath: m_LocalPosition.z
@@ -549,7 +553,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8696208427031988926, guid: ed8b8d08eb227cb4db57abb4e3cc4c2b, type: 3}
       propertyPath: permissionManager
-      value:
+      value: 
       objectReference: {fileID: 1464428644}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1675,7 +1679,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_Sprite
-      value:
+      value: 
       objectReference: {fileID: 21300000, guid: bad64def30a9b7747a2ba46074020b90, type: 3}
     - target: {fileID: 3415416674431385589, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1872,7 +1876,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 865cf2a341544640b0d028eaa3a4c883, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.SharedCharacterNetworkController
 --- !u!114 &1464428644 stripped
 MonoBehaviour:
@@ -1883,7 +1887,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cf744290e11960e4c873f4d5af75cd1c, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionManager
 --- !u!212 &1476511986 stripped
 SpriteRenderer:
@@ -2076,7 +2080,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8835704748388312698, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: statusText
-      value:
+      value: 
       objectReference: {fileID: 1961228327}
     m_RemovedComponents:
     - {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
@@ -2236,30 +2240,6 @@ PrefabInstance:
     - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 787139081
-      objectReference: {fileID: 0}
-    - target: {fileID: 221726913562157637, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
-      propertyPath: InScenePlacedSourceGlobalObjectIdHash
-      value: 2810340082
-      objectReference: {fileID: 0}
-    - target: {fileID: 371021085463013142, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.73988444
-      objectReference: {fileID: 0}
-    - target: {fileID: 371021085463013142, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.7398844
-      objectReference: {fileID: 0}
-    - target: {fileID: 371021085463013142, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.0028928118
-      objectReference: {fileID: 0}
-    - target: {fileID: 371021085463013142, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.020231254
-      objectReference: {fileID: 0}
-    - target: {fileID: 3289425290878790537, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
-      propertyPath: m_SortingOrder
-      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 6368478367158389457, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
       propertyPath: m_LocalPosition.x
@@ -2433,7 +2413,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7295714805981922582, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 53.6
+      value: 55.86
       objectReference: {fileID: 0}
     - target: {fileID: 7295714805981922582, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_LocalPosition.y
@@ -2650,7 +2630,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7295714805981922582, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 62.5
+      value: 65.95
       objectReference: {fileID: 0}
     - target: {fileID: 7295714805981922582, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_LocalPosition.y
@@ -2945,7 +2925,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!1001 &1985878922
 PrefabInstance:
@@ -3039,7 +3019,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2699031127084709977, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_Sprite
-      value:
+      value: 
       objectReference: {fileID: 21300000, guid: 36ba659a666ebe64aa6f90741385e101, type: 3}
     - target: {fileID: 3727136573886022636, guid: b5a931eb32905d24dbdc7163384b544f, type: 3}
       propertyPath: m_InScenePlaced
@@ -3308,7 +3288,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
   m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
@@ -3368,7 +3348,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9757b438a9faf564aa6109ed153e7c08, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Stage01FarmPresentation
   character: {fileID: 1464428643}
   chick: {fileID: 1476511986}
@@ -3593,7 +3573,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 485d7e5fc177457786d479b621f62cb7, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StageCameraFollow
   target: {fileID: 1464428642}
   followHorizontal: 1
@@ -3732,7 +3712,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 01614664b831546d2ae94a42149d80ac, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.UI.InputSystemUIInputModule
   m_SendPointerHoverToParent: 1
   m_MoveRepeatDelay: 0.5
@@ -3943,7 +3923,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.EventSystems.EventSystem
   m_FirstSelected: {fileID: 0}
   m_sendNavigationEvents: 1

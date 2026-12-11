@@ -3458,8 +3458,9 @@ MonoBehaviour:
   finishLine: {fileID: 1293177109}
   deliveryText: {fileID: 2141579219}
   throwHeightText: {fileID: 572255263}
-  lowLaunchOffset: -0.22
-  lowLaunchVelocityY: 2.5
+  lowLaunchOffset: -0.35
+  lowLaunchLead: 0.55
+  lowLaunchVelocityY: 1.2
   highLaunchOffset: 6.43
   lowWarningSeconds: 0.7
   halfBox: 0.38

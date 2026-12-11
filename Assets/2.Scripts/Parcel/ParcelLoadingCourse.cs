@@ -59,8 +59,9 @@ namespace JumpJumpJumpJump.Parcel
         [SerializeField] private Transform finishLine;
         [SerializeField] private TMP_Text deliveryText;
         [SerializeField] private TMP_Text throwHeightText;
-        [SerializeField] private float lowLaunchOffset = -.22f;
-        [SerializeField] private float lowLaunchVelocityY = 2.5f;
+        [SerializeField] private float lowLaunchOffset = -.35f;
+        [SerializeField] private float lowLaunchLead = .55f;
+        [SerializeField] private float lowLaunchVelocityY = 1.20f;
         [SerializeField] private float highLaunchOffset = 6.43f;
         [SerializeField, Min(.1f)] private float lowWarningSeconds = .7f;
         [SerializeField, Min(.01f)] private float halfBox = .30f;
@@ -140,11 +141,14 @@ namespace JumpJumpJumpJump.Parcel
 
         private void FixedUpdate()
         {
-            if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing) return;
+            if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing ||
+                character.IsMenuPaused) return;
 
             float step = Time.fixedDeltaTime;
             Vector2 head = ReadHead();
             ParcelState state = synchronized.Value;
+            if (!state.Preparing && !character.IsStageGameplayRunning) return;
+
             if (!initialized)
             {
                 initialized = true;
@@ -154,11 +158,11 @@ namespace JumpJumpJumpJump.Parcel
             }
             else if (state.Preparing)
             {
-                preparationRemaining -= step;
+                preparationRemaining = Mathf.Max(0, preparationRemaining - step);
                 if (preparationRemaining <= 0)
                 {
                     character.SetStageSectionPaused(false);
-                    Launch(ref state);
+                    if (character.IsStageGameplayRunning) Launch(ref state);
                 }
             }
             else if (state.Loaded == Target)
@@ -185,9 +189,10 @@ namespace JumpJumpJumpJump.Parcel
             throwOrder[1] = ParcelThrowHeight.Low;
             throwOrder[2] = ParcelThrowHeight.High;
             throwOrder[3] = (ParcelThrowHeight)UnityEngine.Random.Range(0, 3);
-            for (int i = Target - 1; i > 0; i--)
+            // Start each run with the visible, unannounced regular throw.
+            for (int i = Target - 1; i > 1; i--)
             {
-                int other = UnityEngine.Random.Range(0, i + 1);
+                int other = UnityEngine.Random.Range(1, i + 1);
                 (throwOrder[i], throwOrder[other]) = (throwOrder[other], throwOrder[i]);
             }
         }
@@ -230,7 +235,11 @@ namespace JumpJumpJumpJump.Parcel
             state.Active = true;
             state.Cue = ParcelCue.Launched;
             velocity = launchVelocity;
-            if (state.Height == ParcelThrowHeight.Low) velocity.y = lowLaunchVelocityY;
+            if (state.Height == ParcelThrowHeight.Low)
+            {
+                state.Position.x += lowLaunchLead;
+                velocity.y = lowLaunchVelocityY;
+            }
             drift = velocity.x;
             contactCooldown = .08f;
             hadWalkingBounce = false;
