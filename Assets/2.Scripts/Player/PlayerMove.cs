@@ -21,6 +21,8 @@ public class PlayerMove : NetworkBehaviour
     private Vector2 pausedVelocity;
     private float pausedAngularVelocity;
     private bool soloTestMode;
+    private Collider2D firstTurnWall, secondTurnWall;
+    private bool useTurnWalls;
 
     public bool IsMovingRight => moveDirection > 0f;
 
@@ -50,9 +52,18 @@ public class PlayerMove : NetworkBehaviour
     }
 
     // 진행 방향의 벽 옆면에 부딪히면 기존 규칙대로 방향을 뒤집습니다.
-    private void OnCollisionEnter2D(Collision2D collision)
+    private void OnCollisionEnter2D(Collision2D collision) => TurnAtWall(collision);
+
+    private void OnCollisionStay2D(Collision2D collision)
+    {
+        // C-3 can still be touching an outer wall when a turn becomes possible.
+        if (useTurnWalls) TurnAtWall(collision);
+    }
+
+    private void TurnAtWall(Collision2D collision)
     {
         if (!gameplayEnabled || (!soloTestMode && (!IsSpawned || !IsServer))) return;
+        if (useTurnWalls && collision.collider != firstTurnWall && collision.collider != secondTurnWall) return;
 
         foreach (ContactPoint2D contact in collision.contacts)
         {
@@ -66,6 +77,13 @@ public class PlayerMove : NetworkBehaviour
                 break;
             }
         }
+    }
+
+    internal void RestrictWallTurns(Collider2D first, Collider2D second)
+    {
+        firstTurnWall = first;
+        secondTurnWall = second;
+        useTurnWalls = true;
     }
 
     // 점프의 세로 속도는 유지하며 가로 속도만 현재 이동 방향에 맞춥니다.

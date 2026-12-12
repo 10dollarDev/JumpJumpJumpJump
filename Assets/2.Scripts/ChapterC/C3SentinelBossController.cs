@@ -8,13 +8,16 @@ namespace JumpJumpJumpJump.ChapterC
     [RequireComponent(typeof(SharedCharacterNetworkController))]
     public sealed class C3SentinelBossController : NetworkBehaviour
     {
-        private enum Attack : byte { Entrance, Slam, Volley, Stagger, Defeated }
+        private enum Attack : byte { Inactive, Entrance, Slam, Volley, Stagger, Defeated, Enrage }
+        private enum VolleyPattern : byte { Ground, Arc, Cross }
 
         private struct BossState : INetworkSerializable, IEquatable<BossState>
         {
             public Attack Attack;
             public int Hits;
             public bool Left;
+            public bool FollowUp;
+            public VolleyPattern Pattern, NextPattern;
             public double StartTime;
             public double PausedAt;
 
@@ -23,12 +26,16 @@ namespace JumpJumpJumpJump.ChapterC
                 serializer.SerializeValue(ref Attack);
                 serializer.SerializeValue(ref Hits);
                 serializer.SerializeValue(ref Left);
+                serializer.SerializeValue(ref FollowUp);
+                serializer.SerializeValue(ref Pattern);
+                serializer.SerializeValue(ref NextPattern);
                 serializer.SerializeValue(ref StartTime);
                 serializer.SerializeValue(ref PausedAt);
             }
 
             public bool Equals(BossState other) =>
                 Attack == other.Attack && Hits == other.Hits && Left == other.Left &&
+                FollowUp == other.FollowUp && Pattern == other.Pattern && NextPattern == other.NextPattern &&
                 StartTime == other.StartTime && PausedAt == other.PausedAt;
         }
 
@@ -36,7 +43,7 @@ namespace JumpJumpJumpJump.ChapterC
         private const int VolleyWaves = 3;
         private const float ArenaEdge = 13.4f;
         private const float VolleyOriginX = 2.15f;
-        private const float VolleyWarning = .62f;
+        private const float EnrageTime = 1.2f;
         private const float OrbRadius = .25f;
         private const float SlamHalfWidth = 1.03f;
         private const float SlamDropTime = .22f;
@@ -46,6 +53,7 @@ namespace JumpJumpJumpJump.ChapterC
         private static readonly Vector2 RightHome = new(5.45f, 4.5f);
         private static readonly Color WarningColor = new(1f, .62f, .15f, 1f);
         private static readonly Color WeakColor = new(.69f, 1f, .91f, 1f);
+        private static readonly Color EnrageColor = new(1f, .39f, .32f, 1f);
 
         [SerializeField] private SpriteRenderer guardian;
         [SerializeField] private SpriteRenderer leftFist;
@@ -53,6 +61,7 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField] private SpriteRenderer crownStone;
         [SerializeField] private BoxCollider2D crownSurface;
         [SerializeField] private BoxCollider2D[] oneWaySurfaces = Array.Empty<BoxCollider2D>();
+        [SerializeField] private Collider2D westTurnWall, eastTurnWall;
         [SerializeField] private SpriteRenderer slamMark;
         [SerializeField] private SpriteRenderer slamColumn;
         [SerializeField] private SpriteRenderer strikeFlash;
@@ -61,6 +70,19 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField] private AudioClip impactSound;
 
         private readonly NetworkVariable<BossState> state = new();
+        private BossState localState;
+        private bool IsStageActive => character.IsLocalPlaytest || IsSpawned;
+        private bool OwnsStage => character.IsLocalPlaytest || IsServer;
+        private double StageTime => character.IsLocalPlaytest ? Time.timeAsDouble : NetworkManager.ServerTime.Time;
+        private BossState CurrentState
+        {
+            get => character.IsLocalPlaytest ? localState : state.Value;
+            set
+            {
+                if (character.IsLocalPlaytest) localState = value;
+                else state.Value = value;
+            }
+        }
         private SharedCharacterNetworkController character;
         private PlayerJump jump;
         private JumpPermissionManager permissions;
@@ -82,6 +104,7 @@ namespace JumpJumpJumpJump.ChapterC
             permissions = GetComponent<JumpPermissionManager>();
             body = GetComponent<Rigidbody2D>();
             playerCollider = GetComponent<Collider2D>();
+            GetComponent<PlayerMove>().RestrictWallTurns(westTurnWall, eastTurnWall);
             foreach (BoxCollider2D platform in oneWaySurfaces) ConfigureOneWay(platform);
             ConfigureOneWay(crownSurface);
 
@@ -97,8 +120,13 @@ namespace JumpJumpJumpJump.ChapterC
             if (!effector) effector = surface.gameObject.AddComponent<PlatformEffector2D>();
             effector.useOneWay = true;
             effector.useOneWayGrouping = true;
-            effector.surfaceArc = 145f;
+            effector.surfaceArc = 100f;
             surface.usedByEffector = true;
+        }
+
+        private void Start()
+        {
+            if (character.IsLocalPlaytest) character.StageStateChanged += OnStageChanged;
         }
 
         public override void OnNetworkSpawn()
@@ -117,30 +145,30 @@ namespace JumpJumpJumpJump.ChapterC
             SharedGamePhase phase = character.Phase;
             if (phase == previousPhase) return;
             previousPhase = phase;
-            if (!IsServer) return;
+            if (!OwnsStage) return;
 
-            double now = NetworkManager.ServerTime.Time;
-            BossState current = state.Value;
+            double now = StageTime;
+            BossState current = CurrentState;
             if (phase is SharedGamePhase.Retrying or SharedGamePhase.Loading)
             {
                 descendingAboveCrown = false;
-                state.Value = default;
+                CurrentState = default;
             }
             else if (phase == SharedGamePhase.Playing)
             {
-                if (current.StartTime == 0d)
+                if (current.Attack == Attack.Inactive)
                     Begin(Attack.Entrance, current, now);
                 else if (current.PausedAt > 0d)
                 {
                     current.StartTime += now - current.PausedAt;
                     current.PausedAt = 0d;
-                    state.Value = current;
+                    CurrentState = current;
                 }
             }
-            else if (current.StartTime > 0d && current.PausedAt == 0d)
+            else if (current.Attack != Attack.Inactive && current.PausedAt == 0d)
             {
                 current.PausedAt = now;
-                state.Value = current;
+                CurrentState = current;
             }
         }
 
@@ -149,23 +177,30 @@ namespace JumpJumpJumpJump.ChapterC
             current.Attack = attack;
             current.StartTime = now;
             current.PausedAt = 0d;
-            state.Value = current;
+            CurrentState = current;
         }
 
         private static float TimeInAttack(BossState current, double serverTime)
-            => current.StartTime == 0d ? 0f :
+            => current.Attack == Attack.Inactive ? 0f :
                 Mathf.Max(0f, (float)((current.PausedAt > 0d ? current.PausedAt : serverTime) - current.StartTime));
 
-        private static float SlamWarning(BossState current) => 1.14f - .12f * current.Hits;
-        private static float VolleySpeed(BossState current) => 4.65f + .55f * current.Hits;
-        private static float VolleySpacing(BossState current) => .57f - .065f * current.Hits;
+        private static bool Enraged(BossState current) => current.Hits == MaxHits - 1;
+        private static float SlamWarning(BossState current) => Enraged(current) ? .76f : 1.14f - .12f * current.Hits;
+        private static float VolleySpeed(BossState current) => Enraged(current) ? 6.25f : 4.65f + .55f * current.Hits;
+        private static float VolleyWarning(BossState current) => Enraged(current) ? .68f : .92f;
+        private static float VolleySpacing(BossState current)
+        {
+            float spacing = current.Pattern == VolleyPattern.Ground ? .68f : .57f;
+            return Enraged(current) ? spacing * .82f : spacing;
+        }
+        private static float SideDelay(BossState current) => current.Pattern == VolleyPattern.Cross ? .27f : 0f;
         private static float SlamX(BossState current) => current.Left ? -6.45f : 6.45f;
 
         private void FixedUpdate()
         {
-            if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing) return;
-            double now = NetworkManager.ServerTime.Time;
-            BossState current = state.Value;
+            if (!IsStageActive || !OwnsStage || character.Phase != SharedGamePhase.Playing) return;
+            double now = StageTime;
+            BossState current = CurrentState;
             float time = TimeInAttack(current, now);
             Bounds player = playerCollider.bounds;
 
@@ -188,11 +223,33 @@ namespace JumpJumpJumpJump.ChapterC
                     Begin(Attack.Slam, current, now);
                     break;
                 case Attack.Slam when time >= SlamWarning(current) + SlamDropTime + SlamImpactTime + SlamLiftTime:
-                    Begin(Attack.Volley, current, now);
+                    if (Enraged(current) && !current.FollowUp)
+                    {
+                        current.FollowUp = true;
+                        current.Left = !current.Left;
+                        Begin(Attack.Slam, current, now);
+                    }
+                    else
+                    {
+                        current.FollowUp = false;
+                        current.Pattern = current.NextPattern;
+                        current.NextPattern = current.Pattern switch
+                        {
+                            VolleyPattern.Ground => VolleyPattern.Arc,
+                            VolleyPattern.Arc => VolleyPattern.Cross,
+                            _ => VolleyPattern.Ground
+                        };
+                        Begin(Attack.Volley, current, now);
+                    }
                     break;
-                case Attack.Volley when time >= VolleyWarning + (VolleyWaves - 1) * VolleySpacing(current)
+                case Attack.Volley when time >= VolleyWarning(current) + SideDelay(current) + (VolleyWaves - 1) * VolleySpacing(current)
                         + (ArenaEdge + .45f - VolleyOriginX) / VolleySpeed(current):
                     current.Left = !current.Left;
+                    Begin(Attack.Slam, current, now);
+                    break;
+                case Attack.Enrage when time >= EnrageTime:
+                    current.Left = !current.Left;
+                    current.FollowUp = false;
                     Begin(Attack.Slam, current, now);
                     break;
                 case Attack.Stagger when time >= .95f:
@@ -211,13 +268,13 @@ namespace JumpJumpJumpJump.ChapterC
             descendingAboveCrown = false;
             bool onCrown = Mathf.Abs(player.min.y - surface.max.y) < .09f &&
                 player.center.x >= surface.min.x - .06f && player.center.x <= surface.max.x + .06f;
-            if (!onCrown || current.Attack == Attack.Stagger) return false;
+            if (!onCrown || current.Attack is Attack.Stagger or Attack.Enrage) return false;
 
             current.Hits++;
             jump.ResetForStageRestart();
             body.linearVelocity = new Vector2(body.linearVelocity.x, 5.6f);
             permissions.TryRecover(true, default);
-            Begin(current.Hits >= MaxHits ? Attack.Defeated : Attack.Stagger, current, now);
+            Begin(current.Hits >= MaxHits ? Attack.Defeated : Enraged(current) ? Attack.Enrage : Attack.Stagger, current, now);
             return true;
         }
 
@@ -247,9 +304,20 @@ namespace JumpJumpJumpJump.ChapterC
 
         private static bool TryGetOrb(BossState current, float time, int wave, int side, out Vector2 orb)
         {
-            float travel = time - VolleyWarning - wave * VolleySpacing(current);
+            bool delayed = side == (current.Left ? 1 : -1);
+            float travel = time - VolleyWarning(current) - wave * VolleySpacing(current)
+                - (delayed ? SideDelay(current) : 0f);
             float x = VolleyOriginX + travel * VolleySpeed(current);
-            float y = wave switch { 0 => .53f, 1 => 2.85f, _ => .76f };
+            float progress = Mathf.InverseLerp(VolleyOriginX, ArenaEdge + .45f, x);
+            float y = current.Pattern switch
+            {
+                VolleyPattern.Arc => wave == 1
+                    ? 3.25f - Mathf.Sin(progress * Mathf.PI) * 1.85f
+                    : .77f + Mathf.Sin(progress * Mathf.PI) * (wave == 0 ? 2.6f : 1.8f),
+                VolleyPattern.Cross => wave == 2 ? (delayed ? 2.35f : 1.35f)
+                    : (wave == 0) == delayed ? 2.95f : .55f,
+                _ => wave == 1 ? 2.85f : .53f
+            };
             orb = new Vector2(x * side, y);
             return travel >= 0f && x <= ArenaEdge + .45f;
         }
@@ -272,8 +340,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void LateUpdate()
         {
-            BossState current = IsSpawned ? state.Value : default;
-            float time = IsSpawned ? TimeInAttack(current, NetworkManager.ServerTime.Time) : 0f;
+            BossState current = IsStageActive ? CurrentState : default;
+            float time = IsStageActive ? TimeInAttack(current, StageTime) : 0f;
             bool slam = current.Attack == Attack.Slam;
             bool hit = current.Attack is Attack.Stagger or Attack.Defeated;
             Vector2 left = slam && current.Left ? FistPosition(current, time) : LeftHome;
@@ -284,7 +352,14 @@ namespace JumpJumpJumpJump.ChapterC
             float strikeTime = time - SlamWarning(current);
             bool warning = slam && strikeTime < 0f;
             bool impact = slam && strikeTime >= SlamDropTime && strikeTime <= SlamDropTime + .25f;
-            bool chargingVolley = current.Attack == Attack.Volley && time < VolleyWarning;
+            bool chargingVolley = current.Attack == Attack.Volley && time < VolleyWarning(current);
+            bool enrageWarning = current.Attack == Attack.Enrage;
+            Color volleyTint = current.Pattern switch
+            {
+                VolleyPattern.Arc => new Color(.68f, 1.12f, 1.4f),
+                VolleyPattern.Cross => new Color(1.18f, .75f, 1.1f),
+                _ => new Color(1.15f, 1.04f, .82f)
+            };
             float pulse = .5f + .5f * Mathf.Sin(time * 14f);
             SetMark(slamMark, warning || impact, new Vector2(SlamX(current), .075f),
                 new Color(1f, .53f, .16f, warning ? .58f + .35f * pulse : 1f));
@@ -292,27 +367,29 @@ namespace JumpJumpJumpJump.ChapterC
                 new Color(.99f, .48f, .21f, .12f + .14f * pulse));
             Vector2 flashPosition = impact ? new Vector2(SlamX(current), .68f) :
                 chargingVolley ? new Vector2(0f, 2.7f) : new Vector2(0f, 5.47f);
-            SetMark(strikeFlash, impact || chargingVolley || (hit && time < .30f), flashPosition,
-                chargingVolley ? new Color(1f, .75f, .29f, .42f + pulse * .45f) : WarningColor);
+            Color volleyFlash = new(volleyTint.r, volleyTint.g, volleyTint.b, .42f + pulse * .45f);
+            SetMark(strikeFlash, impact || chargingVolley || enrageWarning || (hit && time < .30f), flashPosition,
+                enrageWarning ? EnrageColor : chargingVolley ? volleyFlash : WarningColor);
 
             if (guardian)
             {
                 Color color = current.Attack == Attack.Defeated ? new Color(.46f, .43f, .48f) :
-                    current.Attack == Attack.Stagger && time < .16f ? new Color(1f, .77f, .54f) : Color.white;
+                    current.Attack == Attack.Stagger && time < .16f ? new Color(1f, .77f, .54f) :
+                    Enraged(current) ? Color.Lerp(Color.white, EnrageColor, enrageWarning ? .36f + .44f * pulse : .36f) : Color.white;
                 guardian.color = color;
             }
             if (crownStone)
-                crownStone.color = hit ? new Color(.46f, .59f, .55f) : Color.Lerp(WeakColor, Color.white, pulse);
+                crownStone.color = hit || enrageWarning ? new Color(.46f, .59f, .55f) : Color.Lerp(WeakColor, Color.white, pulse);
             for (int i = 0; i < orbs.Length; i++)
             {
                 if (!orbs[i]) continue;
                 Vector2 orb = default;
                 bool visible = current.Attack == Attack.Volley && TryGetOrb(current, time, i / 2, i % 2 == 0 ? -1 : 1, out orb);
-                SetMark(orbs[i], visible, orb, Color.white);
+                SetMark(orbs[i], visible, orb, volleyTint);
             }
             if (arenaCamera)
                 arenaCamera.orthographicSize = Mathf.Max(6.35f, 14.15f / Mathf.Max(.5f, arenaCamera.aspect));
-            UpdateAudio(current, impact || (hit && time < .30f));
+            UpdateAudio(current, impact || enrageWarning || (hit && time < .30f));
         }
 
         private static void DrawFist(SpriteRenderer fist, Vector2 location, bool hit)
@@ -349,9 +426,9 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || !IsSpawned ||
+            if (Event.current.type != EventType.Repaint || !IsStageActive ||
                 character.Phase is not (SharedGamePhase.Playing or SharedGamePhase.Cleared)) return;
-            BossState current = state.Value;
+            BossState current = CurrentState;
             if (hintStyle == null)
             {
                 hintStyle = new GUIStyle(GUI.skin.label)
@@ -370,20 +447,34 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 var health = new Rect(x + segment * i, 44f, segment - 5f, 10f);
                 GUI.DrawTexture(health, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f,
-                    i < MaxHits - current.Hits ? new Color(1f, .69f, .25f) : new Color(.36f, .27f, .32f), 0f, 4f);
+                    i < MaxHits - current.Hits ? Enraged(current) ? EnrageColor : new Color(1f, .69f, .25f)
+                        : new Color(.36f, .27f, .32f), 0f, 4f);
             }
-            if (current.Attack == Attack.Entrance)
+            string message = current.Attack switch
+            {
+                Attack.Entrance => "발판을 올라 머리 위 청록색 돌을 밟으세요",
+                Attack.Enrage => "광폭화 · 양쪽 주먹이 연달아 내려옵니다",
+                Attack.Volley => current.Pattern switch
+                {
+                    VolleyPattern.Arc => "포물선 탄막 · 탄이 오르내리는 높이를 보세요",
+                    VolleyPattern.Cross => "교차 탄막 · 양쪽에서 높이를 엇갈려 쏩니다",
+                    _ => "지면 파동 · 낮고 높은 탄이 번갈아 옵니다"
+                },
+                _ => null
+            };
+            if (message != null)
             {
                 float hintWidth = Mathf.Min(Screen.width - 20f, 560f);
                 var hint = new Rect((Screen.width - hintWidth) * .5f, Screen.height - 64f, hintWidth, 42f);
                 GUI.DrawTexture(hint, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f,
                     new Color(.25f, .15f, .24f, .86f), 0f, 8f);
-                GUI.Label(hint, "발판을 올라 머리 위 청록색 돌을 밟으세요", hintStyle);
+                GUI.Label(hint, message, hintStyle);
             }
         }
 
         public override void OnDestroy()
         {
+            if (character && character.IsLocalPlaytest) character.StageStateChanged -= OnStageChanged;
             if (hudFont) Destroy(hudFont);
             base.OnDestroy();
         }

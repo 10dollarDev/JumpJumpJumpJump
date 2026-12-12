@@ -71,7 +71,8 @@ namespace JumpJumpJumpJump.ChapterC
             float yOffset = layer == undergroundVista ? (Depth - descent) * verticalParallax : -1.55f - descent * .04f;
             layer.transform.position = new Vector3(cameraOrigin.x + drift, camera.transform.position.y + yOffset, 5);
             layer.transform.localScale = new Vector3(scale, scale, 1);
-            layer.color = new Color(1, 1, 1, opacity);
+            float tint = layer == undergroundVista ? .73f : 1f;
+            layer.color = new Color(tint, tint, tint, opacity);
         }
 
         private void DrawGoblin(float x, float tick, int dropTick, float descent, float height, bool playing)
@@ -115,23 +116,26 @@ namespace JumpJumpJumpJump.ChapterC
             }
             else
             {
-                foreach (var bridge in Bridges)
+                for (int i = 0; i < Bridges.Length; i++)
                 {
+                    var bridge = Bridges[i];
                     float d = x - bridge.Plate;
-                    if (d is < -350 or > 280) continue;
+                    if (d < -350 || x > bridge.Right + 26) continue;
                     if (d < -305)
                         relativeX = Mathf.Lerp(bridge.Plate - 276, bridge.Plate - 113, Mathf.InverseLerp(-350, -305, d)) - x;
-                    else if (d < -223)
+                    else if (d < GoblinBridgeStart)
                     {
-                        float t = Mathf.InverseLerp(-305, -223, d);
+                        float t = Mathf.InverseLerp(-305, GoblinBridgeStart, d);
                         relativeX = Mathf.Lerp(bridge.Plate - 113, bridge.Plate, t) - x;
                         lift = Mathf.Sin(t * Mathf.PI) * 69;
                     }
                     else
                     {
                         float end = bridge.Right + 26;
-                        relativeX = (d < -90 ? Mathf.Lerp(bridge.Plate, end, Mathf.InverseLerp(-223, -90, d))
-                            : Mathf.Max(end, x + 74)) - x;
+                        float npcX = d < GoblinBridgeEnd ? GoblinBridgeX(i, x) : Mathf.Max(end, x + 74);
+                        relativeX = npcX - x;
+                        float t = Mathf.InverseLerp(BridgeDemoJump(i), bridge.Right + 18, npcX);
+                        if (t is > 0 and < 1) lift = Mathf.Sin(t * Mathf.PI) * 77;
                     }
                     break;
                 }

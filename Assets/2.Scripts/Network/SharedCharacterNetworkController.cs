@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using JumpJumpJumpJump.ChapterC;
 using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -61,8 +62,9 @@ namespace JumpJumpJumpJump.Networking
         private bool gameplayEnabled;
         private bool localPressed;
         private bool stageSectionPaused;
+        private ChapterCLocalPlaytest localPlaytest;
 
-        public SharedGamePhase Phase => phase.Value;
+        public SharedGamePhase Phase => localPlaytest ? localPlaytest.Phase : phase.Value;
         public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
         public string Status => GetStatus();
         public bool CanRetryStage => IsSpawned && connection && connection.IsGameReady && connection.Players.Count >= 2
@@ -70,6 +72,8 @@ namespace JumpJumpJumpJump.Networking
         public event Action StageStateChanged;
         public event Action LocalJumpPressed;
         internal bool IsStageGameplayRunning => gameplayEnabled;
+        internal bool IsLocalPlaytest => localPlaytest;
+        internal bool HasLocalCheckpoint => localPlaytest && localPlaytest.HasCheckpoint;
 
         internal void SetStageSectionPaused(bool paused)
         {
@@ -99,6 +103,7 @@ namespace JumpJumpJumpJump.Networking
             networkTransform = GetComponent<NetworkTransform>();
             body = GetComponent<Rigidbody2D>();
             stageJumpInput = GetComponent<IStageJumpInput>();
+            localPlaytest = GetComponent<ChapterCLocalPlaytest>();
             initialPosition = transform.position;
             initialRotation = transform.rotation;
             initialScale = transform.localScale;
@@ -171,6 +176,7 @@ namespace JumpJumpJumpJump.Networking
         // 낙사와 가시가 같은 호스트 재시도 경로를 사용합니다.
         public bool TryFailStage()
         {
+            if (localPlaytest) return localPlaytest.Resolve(false, retryDelaySeconds);
             if (!CanResolveStage()) return false;
             BeginRetry();
             return true;
@@ -178,6 +184,7 @@ namespace JumpJumpJumpJump.Networking
 
         public bool TryClearStage()
         {
+            if (localPlaytest) return localPlaytest.Resolve(true, 0);
             if (!CanResolveStage()) return false;
             SetPhase(SharedGamePhase.Cleared);
             RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
@@ -187,6 +194,7 @@ namespace JumpJumpJumpJump.Networking
 
         internal bool TrySetCheckpoint(Vector3 position, bool movingRight)
         {
+            if (localPlaytest) return localPlaytest.SaveCheckpoint(position, movingRight);
             if (!CanResolveStage()) return false;
             checkpointPosition = position;
             checkpointMovesRight = movingRight;
@@ -195,6 +203,55 @@ namespace JumpJumpJumpJump.Networking
 
         private bool CanResolveStage()
             => IsSpawned && IsServer && gameplayEnabled && phase.Value == SharedGamePhase.Playing;
+
+        internal void InitializeLocalPlaytest(int players)
+        {
+            if (stageJumpInput == null)
+            {
+                body.bodyType = RigidbodyType2D.Dynamic;
+                movement.SetSoloTestMode(true);
+            }
+            jump.EnableLocalPlaytest();
+            permissions.InitializeLocalPlaytest(players);
+        }
+
+        internal void ResetLocalPlaytest(Vector3? checkpoint, bool movingRight)
+        {
+            movement.ResetMovement(checkpoint.HasValue ? movingRight : null);
+            transform.SetPositionAndRotation(checkpoint ?? initialPosition, initialRotation);
+            body.position = checkpoint ?? initialPosition;
+            body.rotation = initialRotation.eulerAngles.z;
+            permissions.ResetForStageRestart();
+        }
+
+        internal void RefreshLocalPlaytest()
+        {
+            gameplayEnabled = Phase == SharedGamePhase.Playing;
+            bool physicsEnabled = gameplayEnabled && stageJumpInput == null;
+            movement.SetGameplayEnabled(physicsEnabled);
+            jump.SetGameplayEnabled(physicsEnabled);
+            permissions.SetGameplayEnabled(gameplayEnabled);
+            if (statusText) statusText.text = Phase switch
+            {
+                SharedGamePhase.Cleared => "Cleared | R restart",
+                SharedGamePhase.Retrying => "Retrying...",
+                _ => "Local test | Space jump | R restart"
+            };
+            StageStateChanged?.Invoke();
+        }
+
+        internal bool SendLocalPlaytestJump(int slot, bool pressed)
+        {
+            if (!gameplayEnabled) return false;
+            if (stageJumpInput != null)
+            {
+                stageJumpInput.QueueJumpInput(slot, pressed);
+                return true;
+            }
+            if (pressed) return permissions.TryUsePermission(slot);
+            jump.ReleaseJumpForPlayer(slot);
+            return true;
+        }
 
         // 클라이언트가 주장한 슬롯 대신 NGO가 제공하는 실제 발신자 ID를 검사합니다.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]

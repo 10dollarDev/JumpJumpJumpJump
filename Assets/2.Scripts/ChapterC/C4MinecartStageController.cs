@@ -67,6 +67,18 @@ namespace JumpJumpJumpJump.ChapterC
         }
 
         private readonly NetworkVariable<View> state = new();
+        private View localState;
+        private bool IsStageActive => character.IsLocalPlaytest || IsSpawned;
+        private bool OwnsStage => character.IsLocalPlaytest || IsServer;
+        private View CurrentState
+        {
+            get => character.IsLocalPlaytest ? localState : state.Value;
+            set
+            {
+                if (character.IsLocalPlaytest) localState = value;
+                else state.Value = value;
+            }
+        }
         private readonly Queue<(int Slot, bool Pressed)> inputs = new();
         private SharedCharacterNetworkController character;
         private JumpPermissionManager permissions;
@@ -105,6 +117,11 @@ namespace JumpJumpJumpJump.ChapterC
             audioSource.playOnAwake = false;
         }
 
+        private void Start()
+        {
+            if (character.IsLocalPlaytest) character.StageStateChanged += PhaseChanged;
+        }
+
         public override void OnNetworkSpawn() => character.StageStateChanged += PhaseChanged;
 
         public override void OnNetworkDespawn()
@@ -129,14 +146,14 @@ namespace JumpJumpJumpJump.ChapterC
             lastTick = lastFloor = 0;
             lastRelay = -1;
             impact = cartTilt = 0;
-            if (!IsServer) return;
+            if (!OwnsStage) return;
             run = null;
-            state.Value = default;
+            CurrentState = default;
         }
 
         private void FixedUpdate()
         {
-            if (!IsSpawned || !IsServer || !character.IsStageGameplayRunning) return;
+            if (!IsStageActive || !OwnsStage || !character.IsStageGameplayRunning) return;
             if (run == null)
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
@@ -156,7 +173,7 @@ namespace JumpJumpJumpJump.ChapterC
 
             transform.position = new Vector3(run.X, run.Y + (run.Riding ? .84f : .4f), 0);
             permissions.PublishStageBalances(run.Stock(0), run.Stock(1), run.Stock(2), run.Stock(3));
-            state.Value = new View
+            CurrentState = new View
             {
                 X = run.X, Y = run.Y, Speed = run.Speed, Slope = run.Slope, Wave = run.WaveX,
                 Tick = run.Tick, Board = run.BoardTick, ShaftRock = run.ShaftRock,
@@ -171,8 +188,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void LateUpdate()
         {
-            if (!IsSpawned) return;
-            View view = state.Value;
+            if (!IsStageActive) return;
+            View view = CurrentState;
             bool ready = view.Tick > 0;
             bool riding = ready && view.Board >= 0;
             bool playing = character.Phase == SharedGamePhase.Playing;
@@ -395,14 +412,14 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnGUI()
         {
-            if (!IsSpawned) return;
+            if (!IsStageActive) return;
             if (textStyle == null)
             {
                 hudFont = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Arial" }, 17);
                 textStyle = new GUIStyle(GUI.skin.label) { font = hudFont, fontSize = 17, alignment = TextAnchor.MiddleCenter,
                     normal = { textColor = new Color(1, .92f, .76f) } };
             }
-            View view = state.Value;
+            View view = CurrentState;
             bool ride = view.Tick > 0 && view.Board >= 0;
             string line = ride ? $"수레 탈출   ·   팀 입력 {view.Presses}회" : "발판을 올라 수레로 뛰어들기";
             Color panelColor = new(.19f,.12f,.19f,.9f);
@@ -429,6 +446,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         public override void OnDestroy()
         {
+            if (character && character.IsLocalPlaytest) character.StageStateChanged -= PhaseChanged;
             if (hudFont) Destroy(hudFont);
             base.OnDestroy();
         }

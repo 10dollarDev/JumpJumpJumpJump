@@ -83,9 +83,14 @@ namespace JumpJumpJumpJump.ChapterC
         private const float FootToCenter = .375f;
         private const float CollapseDelay = .34f;
         private const float UpperPlateX = 1029f * Unit;
-        private const float UpperWolfSpeed = 234f * Unit;
-        private const float MiddleWolfSpeed = 249f * Unit;
-        private const float GalleryWolfSpeed = 263f * Unit;
+        private const float UpperWolfStartX = 92f * Unit;
+        private const float UpperWolfOpeningSpeed = 180f * Unit;
+        private const float UpperWolfSprintX = 480f * Unit;
+        private const float UpperWolfSprintSpeed = 234f * Unit;
+        private const float MiddleWolfSpeed = 200f * Unit;
+        private const float LowerWolfSpeed = 170f * Unit;
+        private const float BridgeWolfSpeed = 185f * Unit;
+        private const float GalleryWolfSpeed = 215f * Unit;
         private const float TunnelEntryX = 1360f * Unit;
         private const float LeftChaseEntryX = 209f * Unit;
         private const float RightCheckpointX = 1359f * Unit;
@@ -120,6 +125,19 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField] private AudioClip stoneImpact;
 
         private readonly NetworkVariable<CourseState> course = new();
+        private CourseState localState;
+        private bool IsStageActive => character.IsLocalPlaytest || IsSpawned;
+        private bool OwnsStage => character.IsLocalPlaytest || IsServer;
+        private double StageTime => character.IsLocalPlaytest ? Time.timeAsDouble : NetworkManager.ServerTime.Time;
+        private CourseState CurrentState
+        {
+            get => character.IsLocalPlaytest ? localState : course.Value;
+            set
+            {
+                if (character.IsLocalPlaytest) localState = value;
+                else course.Value = value;
+            }
+        }
         private SharedCharacterNetworkController character;
         private PlayerMove movement;
         private PlayerJump jump;
@@ -185,6 +203,11 @@ namespace JumpJumpJumpJump.ChapterC
             impactAudio.playOnAwake = false;
         }
 
+        private void Start()
+        {
+            if (character.IsLocalPlaytest) character.StageStateChanged += OnPhaseChanged;
+        }
+
         public override void OnNetworkSpawn()
         {
             character.StageStateChanged += OnPhaseChanged;
@@ -203,20 +226,20 @@ namespace JumpJumpJumpJump.ChapterC
             previousPhase = phase;
             if (phase is SharedGamePhase.Retrying or SharedGamePhase.Loading) cameraNeedsSnap = true;
             if (phase == SharedGamePhase.Loading) usedLoft = false;
-            if (!IsServer) return;
+            if (!OwnsStage) return;
 
-            double now = NetworkManager.ServerTime.Time;
-            CourseState state = course.Value;
+            double now = StageTime;
+            CourseState state = CurrentState;
             if (phase == SharedGamePhase.Retrying)
             {
                 restoringCheckpoint = true;
-                course.Value = default;
+                CurrentState = default;
                 if (crumbleDeck) crumbleDeck.enabled = true;
             }
             else if (phase == SharedGamePhase.Loading)
             {
-                if (!restoringCheckpoint) checkpoint = Checkpoint.Start;
-                course.Value = default;
+                if (!restoringCheckpoint || (character.IsLocalPlaytest && !character.HasLocalCheckpoint)) checkpoint = Checkpoint.Start;
+                CurrentState = default;
             }
             else if (phase == SharedGamePhase.Playing)
             {
@@ -237,24 +260,24 @@ namespace JumpJumpJumpJump.ChapterC
                     state.StartTime += now - state.PauseTime;
                     if (state.CollapseAt > 0d) state.CollapseAt += now - state.PauseTime;
                     state.PauseTime = 0d;
-                    course.Value = state;
+                    CurrentState = state;
                 }
             }
             else if (state.Beat != Beat.Ready && state.PauseTime == 0d)
             {
                 state.PauseTime = now;
-                course.Value = state;
+                CurrentState = state;
             }
         }
 
         private void SetBeat(Beat beat, double now, float originX = 0f)
         {
-            CourseState state = course.Value;
+            CourseState state = CurrentState;
             state.Beat = beat;
             state.StartTime = now;
             state.PauseTime = 0d;
             state.OriginX = originX;
-            course.Value = state;
+            CurrentState = state;
         }
 
         private static float Elapsed(CourseState state, double now)
@@ -264,9 +287,9 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void FixedUpdate()
         {
-            if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing) return;
-            double now = NetworkManager.ServerTime.Time;
-            CourseState state = course.Value;
+            if (!IsStageActive || !OwnsStage || character.Phase != SharedGamePhase.Playing) return;
+            double now = StageTime;
+            CourseState state = CurrentState;
             float time = Elapsed(state, now);
             Vector2 position = body.position;
             bool missedUpperGap = state.Beat == Beat.UpperChase && position.y < UpperY - 1.1f;
@@ -361,7 +384,7 @@ namespace JumpJumpJumpJump.ChapterC
             Bounds deck = crumbleDeck.bounds;
             if (x < deck.min.x - .12f || x > deck.max.x + .12f || !OnFloor(BridgeY)) return;
             state.CollapseAt = now + CollapseDelay;
-            course.Value = state;
+            CurrentState = state;
         }
 
         private void SaveCheckpoint(Checkpoint next, float x, float floor, bool right)
@@ -379,7 +402,14 @@ namespace JumpJumpJumpJump.ChapterC
                 player.max.y > wolf.Feet.y + .08f && player.min.y < wolf.Feet.y + WolfHeight;
         }
 
-        private static float UpperWolfX(float time) => Mathf.Min(UpperPlateX, 92f * Unit + UpperWolfSpeed * time);
+        private static float UpperWolfX(float time)
+        {
+            // Give the first crate room, then pick up speed so the wolf still reaches the gate before the drop.
+            float openingTime = (UpperWolfSprintX - UpperWolfStartX) / UpperWolfOpeningSpeed;
+            float x = UpperWolfStartX + UpperWolfOpeningSpeed * Mathf.Min(time, openingTime) +
+                UpperWolfSprintSpeed * Mathf.Max(0f, time - openingTime);
+            return Mathf.Min(UpperPlateX, x);
+        }
         private static float MiddleWolfX(float time) => Mathf.Min(TunnelEntryX, 720f * Unit + MiddleWolfSpeed * time);
         private static float GalleryWolfX(float time) => Mathf.Min(TunnelEntryX, 720f * Unit + GalleryWolfSpeed * time);
 
@@ -397,11 +427,11 @@ namespace JumpJumpJumpJump.ChapterC
                 case Beat.DropGate:
                     return time < .62f ? new WolfPose(UpperPlateX - 180f * Unit * time, UpperY, false, false) : default;
                 case Beat.LowerChase:
-                    float lowerX = (139f + 183f * time) * Unit;
+                    float lowerX = 139f * Unit + LowerWolfSpeed * time;
                     return new WolfPose(lowerX, BridgeY + Hop(lowerX, 244f * Unit, 326f * Unit, .64f), true);
                 case Beat.Bridge:
                     float bridgeStart = state.OriginX > .1f ? state.OriginX : 298f * Unit;
-                    float bridgeX = bridgeStart + UpperWolfSpeed * time;
+                    float bridgeX = bridgeStart + BridgeWolfSpeed * time;
                     if (bridgeX >= 1150f * Unit) return default;
                     return new WolfPose(bridgeX, BridgeY + Hop(bridgeX, 677f * Unit, 814f * Unit, .92f) +
                         Hop(bridgeX, 846f * Unit, 955f * Unit, .87f), true);
@@ -441,11 +471,11 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void LateUpdate()
         {
-            CourseState state = IsSpawned ? course.Value : default;
-            double now = IsSpawned ? NetworkManager.ServerTime.Time : 0d;
-            float time = IsSpawned ? Elapsed(state, now) : 0f;
+            CourseState state = IsStageActive ? CurrentState : default;
+            double now = IsStageActive ? StageTime : 0d;
+            float time = IsStageActive ? Elapsed(state, now) : 0f;
             WolfPose a = state.Beat == Beat.Ready && transform.position.y >= UpperY
-                ? new WolfPose(92f * Unit, UpperY, true, false) : PoseA(state, time);
+                ? new WolfPose(UpperWolfStartX, UpperY, true, false) : PoseA(state, time);
             WolfPose b = PoseB(state, time);
             if (state.Beat is Beat.MiddleChase or Beat.Tunnel && Mathf.Abs(transform.position.y - FootToCenter - LoftY) < .07f)
                 usedLoft = true;
@@ -615,8 +645,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnGUI()
         {
-            if (!IsSpawned || character.Phase != SharedGamePhase.Playing || !cueFont || Event.current.type != EventType.Repaint) return;
-            CourseState state = course.Value;
+            if (!IsStageActive || character.Phase != SharedGamePhase.Playing || !cueFont || Event.current.type != EventType.Repaint) return;
+            CourseState state = CurrentState;
             float x = transform.position.x;
             string cue = state.Beat switch
             {
@@ -627,7 +657,7 @@ namespace JumpJumpJumpJump.ChapterC
                 Beat.MiddleChase or Beat.Tunnel when x >= 809f * Unit => "2층 · 올라가면 윗길, 계속 달리면 아랫길이에요.",
                 Beat.MiddleChase or Beat.Tunnel when x >= 595f * Unit => "2층 · 늑대와 바닥 가시를 넘으세요.",
                 Beat.LowerChase => "3층 · 뒤에서 늑대가 다시 쫓아와요.",
-                Beat.Bridge when state.CollapseAt > NetworkManager.ServerTime.Time => "3층 · 발판이 흔들려요. 바로 다시 뛰세요!",
+                Beat.Bridge when state.CollapseAt > StageTime => "3층 · 발판이 흔들려요. 바로 다시 뛰세요!",
                 Beat.Bridge when x < 955f * Unit => "3층 · 가운데 발판을 밟고 건너세요.",
                 Beat.GalleryChase or Beat.GalleryTunnel when x > 692f * Unit => "4층 · 천장 가시 밑에서는 뛰지 마세요.",
                 Beat.GalleryChase or Beat.GalleryTunnel when x > 470f * Unit => "4층 · 가시를 벗어나면 상자를 뛰어넘으세요.",
@@ -654,6 +684,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         public override void OnDestroy()
         {
+            if (character && character.IsLocalPlaytest) character.StageStateChanged -= OnPhaseChanged;
             if (cueFont) Destroy(cueFont);
             base.OnDestroy();
         }

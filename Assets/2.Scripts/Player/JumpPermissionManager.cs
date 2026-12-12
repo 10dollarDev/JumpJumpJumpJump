@@ -78,8 +78,31 @@ public class JumpPermissionManager : NetworkBehaviour
     private bool gameplayEnabled = true;
     private int lastJumpFrame = -1;
 
-    public int PlayerCount => IsSpawned ? balances.Value.PlayerCount : 0;
-    public bool IsJumpAvailable => IsSpawned && gameplayEnabled && jumpAvailable.Value;
+    public int PlayerCount => localPlaytest || IsSpawned ? CurrentBalances.PlayerCount : 0;
+    public bool IsJumpAvailable => gameplayEnabled && (localPlaytest ? localJumpAvailable : IsSpawned && jumpAvailable.Value);
+
+    private bool localPlaytest, localJumpAvailable;
+    private JumpBalances localBalances;
+    internal bool HasBalanceAuthority => localPlaytest || (IsSpawned && IsServer);
+    private JumpBalances CurrentBalances
+    {
+        get => localPlaytest ? localBalances : balances.Value;
+        set
+        {
+            if (!localPlaytest) balances.Value = value;
+            else if (!localBalances.Equals(value))
+            {
+                localBalances = value;
+                JumpStateChanged?.Invoke();
+            }
+        }
+    }
+
+    internal void InitializeLocalPlaytest(int count)
+    {
+        localPlaytest = true;
+        playerCount = count;
+    }
     public event Action JumpStateChanged;
     public event Action PermissionsGranted;
 
@@ -128,13 +151,13 @@ public class JumpPermissionManager : NetworkBehaviour
     {
         if (gameplayEnabled == enabled) return;
         gameplayEnabled = enabled;
-        if (IsSpawned && IsServer) UpdateJumpAvailability();
+        if (HasBalanceAuthority) UpdateJumpAvailability();
         else JumpStateChanged?.Invoke();
     }
 
     private void FixedUpdate()
     {
-        if (IsSpawned && IsServer && gameplayEnabled) UpdateJumpAvailability();
+        if (HasBalanceAuthority && gameplayEnabled) UpdateJumpAvailability();
     }
 
     // 값이 달라질 때만 보내므로 이동 중에도 동일한 상태를 반복 전송하지 않습니다.
@@ -142,18 +165,26 @@ public class JumpPermissionManager : NetworkBehaviour
     {
         bool available = CanModify() && (stageJumpInput != null
             ? stageJumpInput.CanAcceptJump : playerJump && playerJump.CanJumpFromCurrentState());
-        if (jumpAvailable.Value != available) jumpAvailable.Value = available;
+        if (!localPlaytest)
+        {
+            if (jumpAvailable.Value != available) jumpAvailable.Value = available;
+        }
+        else if (localJumpAvailable != available)
+        {
+            localJumpAvailable = available;
+            JumpStateChanged?.Invoke();
+        }
     }
 
     internal void PublishStageBalances(int red, int blue, int yellow, int green)
     {
         if (!CanModify()) return;
-        var next = balances.Value;
+        var next = CurrentBalances;
         next.Red = red;
         next.Blue = blue;
         next.Yellow = yellow;
         next.Green = green;
-        if (!next.Equals(balances.Value)) balances.Value = next;
+        if (!next.Equals(CurrentBalances)) CurrentBalances = next;
         UpdateJumpAvailability();
     }
 
@@ -182,13 +213,13 @@ public class JumpPermissionManager : NetworkBehaviour
         if (!CanModify() || stageJumpInput != null || playerIndex < 0 || playerIndex >= PlayerCount
             || lastJumpFrame == Time.frameCount) return false;
 
-        JumpBalances current = balances.Value;
+        JumpBalances current = CurrentBalances;
         int remaining = current.Get(playerIndex);
         if (remaining <= 0 || !playerJump || !playerJump.TryJumpFromPermission(playerIndex)) return false;
 
         current.Set(playerIndex, remaining - 1);
         lastJumpFrame = Time.frameCount;
-        balances.Value = current;
+        CurrentBalances = current;
         return true;
     }
 
@@ -197,7 +228,7 @@ public class JumpPermissionManager : NetworkBehaviour
     {
         if (!CanModify()) return false;
 
-        JumpBalances current = balances.Value;
+        JumpBalances current = CurrentBalances;
         JumpBalances recovered = current;
         if (wholeTeam)
         {
@@ -217,14 +248,14 @@ public class JumpPermissionManager : NetworkBehaviour
         {
             // 획득 전에 보낸 누르기가 새 점프권을 소비하지 않게 입력 구간을 먼저 바꿉니다.
             PermissionsGranted?.Invoke();
-            balances.Value = recovered;
+            CurrentBalances = recovered;
         }
         return true;
     }
 
-    private bool CanModify() => gameplayEnabled && IsSpawned && IsServer && PlayerCount >= 2;
+    private bool CanModify() => gameplayEnabled && HasBalanceAuthority && PlayerCount >= 2;
 
-    public int GetRemainingCount(int playerIndex) => IsSpawned ? balances.Value.Get(playerIndex) : 0;
+    public int GetRemainingCount(int playerIndex) => localPlaytest || IsSpawned ? CurrentBalances.Get(playerIndex) : 0;
 
     public int GetCapacity(int playerIndex) => GetStartingCapacity(PlayerCount, playerIndex);
 
@@ -260,16 +291,16 @@ public class JumpPermissionManager : NetworkBehaviour
     // 착지에서는 이 함수를 호출하지 않습니다. 한 시도를 새로 시작할 때만 전체를 복구합니다.
     public void ResetForStageRestart()
     {
-        if (!IsSpawned || !IsServer) return;
+        if (!HasBalanceAuthority) return;
         lastJumpFrame = -1;
         playerJump.ResetForStageRestart();
         PermissionsGranted?.Invoke();
-        balances.Value = GetStartingBalances(playerCount);
+        CurrentBalances = GetStartingBalances(playerCount);
         UpdateJumpAvailability();
 
         foreach (var pickup in FindObjectsByType<JumpPermissionPickup>(FindObjectsSortMode.None))
         {
-            if (pickup.gameObject.scene == gameObject.scene) pickup.ResetForAttempt(playerCount);
+            if (pickup.gameObject.scene == gameObject.scene) pickup.ResetForAttempt(playerCount, localPlaytest);
         }
     }
 

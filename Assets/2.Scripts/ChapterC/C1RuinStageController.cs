@@ -47,6 +47,18 @@ namespace JumpJumpJumpJump.ChapterC
         }
 
         private readonly NetworkVariable<View> state = new();
+        private View localState;
+        private bool IsStageActive => character.IsLocalPlaytest || IsSpawned;
+        private bool OwnsStage => character.IsLocalPlaytest || IsServer;
+        private View CurrentState
+        {
+            get => character.IsLocalPlaytest ? localState : state.Value;
+            set
+            {
+                if (character.IsLocalPlaytest) localState = value;
+                else state.Value = value;
+            }
+        }
         private readonly Queue<(int Slot, bool Pressed)> inputs = new();
         private SharedCharacterNetworkController character;
         private JumpPermissionManager permissions;
@@ -78,6 +90,11 @@ namespace JumpJumpJumpJump.ChapterC
             presentation.Draw(0, -1, 0, 0, 0, false);
         }
 
+        private void Start()
+        {
+            if (character.IsLocalPlaytest) character.StageStateChanged += OnStageStateChanged;
+        }
+
         public override void OnNetworkSpawn() => character.StageStateChanged += OnStageStateChanged;
 
         public override void OnNetworkDespawn()
@@ -103,14 +120,14 @@ namespace JumpJumpJumpJump.ChapterC
             previousFailure = Mistake.None;
             shownLine = -1;
             if (guide) guide.SetExternalLine(null, null);
-            if (!IsServer) return;
+            if (!OwnsStage) return;
             run = null;
-            state.Value = default;
+            CurrentState = default;
         }
 
         private void FixedUpdate()
         {
-            if (!IsSpawned || !IsServer || !character.IsStageGameplayRunning) return;
+            if (!IsStageActive || !OwnsStage || !character.IsStageGameplayRunning) return;
             if (run == null)
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
@@ -130,15 +147,15 @@ namespace JumpJumpJumpJump.ChapterC
 
             transform.position = startPosition + Vector3.up * (run.Height * Units - DropOffset(run.Tick, run.DropTick));
             permissions.PublishStageBalances(run.Remaining(0), run.Remaining(1), run.Remaining(2), run.Remaining(3));
-            state.Value = CaptureView();
+            CurrentState = CaptureView();
             if (run.Failure != Mistake.None) character.TryFailStage();
             else if (run.Cleared) character.TryClearStage();
         }
 
         private void LateUpdate()
         {
-            if (!IsSpawned) return;
-            Present(state.Value, character.Phase == SharedGamePhase.Playing);
+            if (!IsStageActive) return;
+            Present(CurrentState, character.Phase == SharedGamePhase.Playing);
         }
 
         private View CaptureView() => new()
@@ -184,8 +201,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnGUI()
         {
-            if (!IsSpawned) return;
-            View view = state.Value;
+            if (!IsStageActive) return;
+            View view = CurrentState;
             GUIStyle style = presentation.HudStyle;
             int seconds = view.Tick / 120;
             float width = Mathf.Min(Screen.width - 24f, 600f);
@@ -203,6 +220,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         public override void OnDestroy()
         {
+            if (character && character.IsLocalPlaytest) character.StageStateChanged -= OnStageStateChanged;
             presentation?.Dispose();
             base.OnDestroy();
         }

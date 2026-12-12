@@ -4614,6 +4614,8 @@ MonoBehaviour:
   rightFist: {fileID: 1999700094}
   crownStone: {fileID: 1999700085}
   crownSurface: {fileID: 1999700088}
+  westTurnWall: {fileID: 1999700016}
+  eastTurnWall: {fileID: 1999700022}
   slamMark: {fileID: 1999700097}
   slamColumn: {fileID: 1999700100}
   strikeFlash: {fileID: 1999700103}

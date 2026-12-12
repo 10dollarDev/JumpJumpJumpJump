@@ -7,21 +7,21 @@ namespace JumpJumpJumpJump.ChapterC
         internal const float StepSeconds = 1f / 120f, PixelsPerTick = 1.5f;
         internal const float Units = .025f, Speed = 180f * Units, Depth = 510f * Units;
         internal const int DescentTicks = 138;
-        internal const float VillageStart = 1150, VillageEnd = 1725, Gate = 3130, Moon = 3560;
+        internal const float VillageStart = 1258, VillageEnd = 1725, Gate = 3130, Moon = 3560;
+        internal const float BridgeTailLength = 96;
         internal const float SpikeStart = 440, SpikeEnd = 617, SpikeRise = 365, Exit = 1505;
-        private const float CliffRefill = 2605, EntryRefill = 24, SpikesRefill = 675;
+        private const float BridgeRefill = 1246, CliffRefill = 2605, EntryRefill = 24, SpikesRefill = 675;
 
         internal enum Mistake : byte { None, Noise, Interrupted, Rock, Fall, Gate, WrongWell, MissedWell, Arrow, Spikes, Volley, FallingRock, Club }
         internal enum Cue : byte
         {
-            None, Meet, Rock, RockPassed, FirstBridge, Village, SecondBridge, Clue, Cliff,
-            Plates, Gate, Wells, Descending, TunnelRock, TunnelRockPassed, NeedAirJump, SpikesPassed,
-            HighJump, MoreArrows, Again, Clear
+            None, Meet, FirstBridge, UnstableBridge, Village, ExitBridge, Clue, Plates, Gate, Wells, Descending,
+            TunnelRockPassed, NeedAirJump, HighJump, MoreArrows, Again, ExitAhead
         }
 
         internal static readonly (float Plate, float Left, float Right)[] Bridges =
         {
-            (860, 927, 1095), (1920, 1987, 2155)
+            (860, 927, 1232), (1920, 1987, 2292)
         };
         internal static readonly (float Left, float Right) Cliff = (2470, 2558);
         internal static readonly float[] Pads = { 2810, 3000 };
@@ -36,7 +36,7 @@ namespace JumpJumpJumpJump.ChapterC
         private readonly int[] remaining = new int[4];
         private float velocity, jumpAge;
         private int holding = -1, section;
-        private bool grounded = true, falling, firstPadJump, volleyAnnounced;
+        private bool grounded = true, falling, firstPadJump;
         private bool spikeJump, volleyJump, usedAirJump;
 
         internal int Tick { get; private set; }
@@ -72,7 +72,17 @@ namespace JumpJumpJumpJump.ChapterC
             => (tick - (dropTick < 0 ? 0 : Math.Clamp(tick - dropTick, 0, DescentTicks))) * PixelsPerTick;
         internal static float DropOffset(float tick, int dropTick)
             => dropTick < 0 ? 0 : Depth * Math.Clamp((tick - dropTick) / 102f, 0, 1);
-        internal static bool GoblinBridgeOpen(float x, float plate) => x - plate is >= -223 and <= -90;
+        internal const float GoblinBridgeStart = -223, GoblinBridgeEnd = -45;
+        internal static bool GoblinBridgeOpen(float x, float plate) => x - plate is >= GoblinBridgeStart and <= GoblinBridgeEnd;
+        internal static float BridgeLip(int index) => Bridges[index].Right - BridgeTailLength;
+        internal static float BridgeDemoJump(int index) => BridgeLip(index) - 18;
+        internal static float BridgeWarningDistance(int index) => index == 0 ? 118 : 92;
+        internal static float GoblinBridgeX(int index, float x)
+        {
+            var bridge = Bridges[index];
+            float progress = Math.Clamp((x - bridge.Plate - GoblinBridgeStart) / (GoblinBridgeEnd - GoblinBridgeStart), 0, 1);
+            return bridge.Plate + (bridge.Right + 26 - bridge.Plate) * progress;
+        }
         internal static bool IsSet(byte flags, int bit) => (flags & (1 << bit)) != 0;
         internal static float SurfaceRockX(float x) => 1000 - Math.Max(x, 110);
         internal static float SurfaceRockBottom(float x) => 138 * Math.Clamp((SurfaceRockX(x) - 650) / 240, 0, 1);
@@ -116,7 +126,7 @@ namespace JumpJumpJumpJump.ChapterC
                 remaining[slot]--;
                 usedAirJump = true;
                 velocity = volleyJump ? 315 : 422;
-                LineId = volleyJump ? Cue.Again : Cue.SpikesPassed;
+                LineId = volleyJump ? Cue.Again : Cue.HighJump;
                 return;
             }
 
@@ -135,13 +145,22 @@ namespace JumpJumpJumpJump.ChapterC
                 if (volleyJump) LineId = Cue.MoreArrows;
                 else if (spikeJump) LineId = Cue.NeedAirJump;
                 else if (d < 200) LineId = Cue.TunnelRockPassed;
+                else if (d is >= 1045 and < 1260) LineId = Cue.ExitAhead;
             }
-            else if (section == 1 && LineId == Cue.Rock) LineId = Cue.RockPassed;
-            else if (section == 5) LineId = Cue.Cliff;
-            else if (section == 6 && !firstPadJump)
+            else if (section == 6)
             {
+                LineId = firstPadJump ? Cue.Wells : Cue.Gate;
                 firstPadJump = true;
-                LineId = Cue.Gate;
+            }
+            else
+            {
+                LineId = section switch
+                {
+                    1 => Cue.FirstBridge,
+                    2 => IsSet(Activated, 0) ? Cue.Village : Cue.UnstableBridge,
+                    4 => IsSet(Activated, 1) ? Cue.Clue : Cue.ExitBridge,
+                    5 => Cue.Plates, 7 => Cue.Descending, _ => LineId
+                };
             }
         }
 
@@ -150,23 +169,21 @@ namespace JumpJumpJumpJump.ChapterC
             if (Failure != Mistake.None || Cleared) return;
             bool wasDescending = Descending;
             Tick++;
-            if (wasDescending)
-            {
-                if (Underground) LineId = Cue.TunnelRock;
-                return;
-            }
+            if (wasDescending) return;
             if (Underground)
             {
-                if (Recovered == 1 && TunnelDistance >= EntryRefill) Recover();
-                else if (Recovered == 2 && TunnelDistance >= SpikesRefill) Recover();
+                if (Recovered == 2 && TunnelDistance >= EntryRefill) Recover();
+                else if (Recovered == 3 && TunnelDistance >= SpikesRefill) Recover();
                 Move(false);
                 CheckTunnel(TunnelDistance);
                 return;
             }
 
             float x = Distance;
-            if (Recovered == 0 && x >= CliffRefill) Recover();
-            UpdateSection(x);
+            if (Recovered == 0 && x >= BridgeRefill) Recover();
+            else if (Recovered == 1 && x >= CliffRefill) Recover();
+            section = x < 138 ? 0 : x < 575 ? 1 : x < VillageStart ? 2 : x < VillageEnd ? 3
+                : x < 2330 ? 4 : x < 2620 ? 5 : x < Gate + 45 ? 6 : 7;
             if (x is > 205 and < 550 && RockHit(SurfaceRockX(x), SurfaceRockBottom(x), x))
             {
                 Failure = Mistake.Rock;
@@ -181,7 +198,7 @@ namespace JumpJumpJumpJump.ChapterC
             for (int i = 0; i < Bridges.Length; i++)
             {
                 var bridge = Bridges[i];
-                gap |= x >= bridge.Left && x < bridge.Right && !IsSet(Activated, i) && !GoblinBridgeOpen(x, bridge.Plate);
+                gap |= x >= bridge.Left && x < bridge.Right && (!IsSet(Activated, i) || x >= BridgeLip(i));
             }
             Move(gap);
             if (x >= 3830 && Failure == Mistake.None) Failure = Mistake.MissedWell;
@@ -191,20 +208,6 @@ namespace JumpJumpJumpJump.ChapterC
         {
             Array.Copy(capacity, remaining, capacity.Length);
             Recovered++;
-        }
-
-        private void UpdateSection(float x)
-        {
-            if (x < 138 || section >= 7) return;
-            int next = x < 575 ? 1 : x < VillageStart ? 2 : x < VillageEnd ? 3
-                : x < 2180 ? 4 : x < 2620 ? 5 : x < Gate + 45 ? 6 : 7;
-            if (next == section) return;
-            section = next;
-            LineId = next switch
-            {
-                1 => Cue.Rock, 2 => Cue.FirstBridge, 3 => Cue.Village, 4 => Cue.SecondBridge,
-                5 => Cue.Clue, 6 => Cue.Plates, _ => Cue.Wells
-            };
         }
 
         private void Move(bool gap)
@@ -245,11 +248,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (MathF.Abs(x - well) > 43) continue;
                 if (well != Moon) Failure = Mistake.WrongWell;
-                else
-                {
-                    DropTick = Tick;
-                    LineId = Cue.Descending;
-                }
+                else DropTick = Tick;
                 break;
             }
         }
@@ -268,11 +267,6 @@ namespace JumpJumpJumpJump.ChapterC
                 Failure = Mistake.Spikes;
             if (Failure != Mistake.None) return;
 
-            if (d >= 717 && !volleyAnnounced)
-            {
-                volleyAnnounced = true;
-                LineId = Cue.HighJump;
-            }
             foreach (var arrow in Volley)
             {
                 if (MathF.Abs(d - arrow.Cross) >= 78 || MathF.Abs(VolleyX(d, arrow.Cross) - d) >= 18
@@ -284,24 +278,21 @@ namespace JumpJumpJumpJump.ChapterC
                 Failure = Mistake.FallingRock;
             else if (d is >= 1280 and <= 1440 && MathF.Abs(ClubX(d) - d) < 29 && InBody(ClubY(d), 15, 58))
                 Failure = Mistake.Club;
-            else if (d >= Exit && grounded)
-            {
-                Cleared = true;
-                LineId = Cue.Clear;
-            }
+            else if (d >= Exit && grounded) Cleared = true;
         }
 
         internal static string Line(Cue cue) => cue switch
         {
-            Cue.Meet => "길을 따라가 보자.", Cue.Rock or Cue.TunnelRock => "어라라?",
-            Cue.RockPassed => "휴. 난 피했어.", Cue.FirstBridge => "잠깐, 나 먼저.",
-            Cue.Village => "다들 잘 시간이니까 소리를 내면 안 돼.", Cue.SecondBridge => "이제 마을 밖이야.",
-            Cue.Clue => "분명 달이 그려진 구덩이가 길이었던 것 같은데…", Cue.Cliff => "흠…",
+            Cue.Meet => "길을 따라가 보자.", Cue.FirstBridge => "잠깐, 나 먼저.",
+            Cue.UnstableBridge => "끝 판은 오래 못 버텨.",
+            Cue.Village => "다들 잘 시간이니까 소리를 내면 안 돼.",
+            Cue.ExitBridge => "끝 판이 흔들리면 준비해.",
+            Cue.Clue => "분명 달이 그려진 구덩이가 길이었던 것 같은데…",
             Cue.Plates => "이 발판들을 다 밟아야 해!", Cue.Gate => "그래야 문이 열려!", Cue.Wells => "어디였더라…",
-            Cue.Descending => "거기 맞는 것 같아!", Cue.TunnelRockPassed => "휴. 여기에도 있네.",
-            Cue.NeedAirJump => "한 번으론 못 넘겠어.", Cue.SpikesPassed => "거의 다 왔어.",
-            Cue.HighJump => "높이 뛰어야겠어.", Cue.MoreArrows => "아직 한 줄 더 와!", Cue.Again => "한 번 더!",
-            Cue.Clear => "같이 나왔네.", _ => null
+            Cue.Descending => "어디로 이어지는지 보자.", Cue.TunnelRockPassed => "휴. 여기에도 있네.",
+            Cue.NeedAirJump => "한 번으론 못 넘겠어.", Cue.HighJump => "다음엔 높이 뛰어야겠어.",
+            Cue.MoreArrows => "아직 한 줄 더 와!", Cue.Again => "한 번 더!",
+            Cue.ExitAhead => "이제 출구가 보여.", _ => null
         };
 
         internal static string FailureLine(Mistake mistake) => mistake switch
