@@ -1,0 +1,234 @@
+using JumpJumpJumpJump.ChapterB;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace JumpJumpJumpJump.Networking
+{
+    // 프리팹에 배치한 Canvas 요소를 연결하고 방 상태에 따라 표시를 바꿉니다.
+    public sealed class GameMenuCanvas : MonoBehaviour
+    {
+        [SerializeField] private Button openSettings, resume, pauseSettings, leave, closeSettings;
+        [SerializeField] private Button previousMode, nextMode, previousResolution, nextResolution, applyDisplay;
+        [SerializeField] private GameObject dimmer, pauseActions, settingsPanel, restartHint;
+        [SerializeField] private TMP_Text waitingMessage, displayMode, resolution;
+        [SerializeField] private Slider[] volumeSliders;
+        [SerializeField] private TMP_Text[] volumeValues;
+
+        private static readonly FullScreenMode[] Modes =
+            { FullScreenMode.Windowed, FullScreenMode.ExclusiveFullScreen, FullScreenMode.FullScreenWindow };
+        private static readonly string[] ModeNames = { "창모드", "전체화면", "테두리 없는 창모드" };
+
+        private RoomReturnController session;
+        private string titleScene;
+        private bool settingsOpen;
+        private bool wasModal;
+        private Vector2Int[] resolutions;
+        private int modeIndex, resolutionIndex;
+        private TMP_FontAsset systemFont;
+
+        private RoomConnection Room => session ? session.Connection : null;
+
+        internal void Initialize(RoomReturnController owner, string title)
+        {
+            session = owner;
+            titleScene = title;
+            session.Changed += Refresh;
+            SceneManager.activeSceneChanged += OnSceneChanged;
+            BindSettingsControls();
+            OnSceneChanged(default, SceneManager.GetActiveScene());
+        }
+
+        private void BindSettingsControls()
+        {
+            openSettings.onClick.AddListener(OpenSettings);
+            resume.onClick.AddListener(Resume);
+            pauseSettings.onClick.AddListener(OpenSettings);
+            leave.onClick.AddListener(Leave);
+            closeSettings.onClick.AddListener(CloseSettings);
+            previousMode.onClick.AddListener(() => CycleMode(-1));
+            nextMode.onClick.AddListener(() => CycleMode(1));
+            previousResolution.onClick.AddListener(() => CycleResolution(-1));
+            nextResolution.onClick.AddListener(() => CycleResolution(1));
+            applyDisplay.onClick.AddListener(ApplyDisplay);
+            for (int i = 0; i < volumeSliders.Length; i++)
+            {
+                int index = i;
+                volumeSliders[i].onValueChanged.AddListener(value => ChangeVolume(index, value));
+            }
+
+            // 프로젝트 폰트에서 빠진 한글 글자는 설치된 시스템 글꼴로 표시합니다.
+            string[] installedFonts = Font.GetOSInstalledFontNames();
+            foreach (string family in new[] { "Malgun Gothic", "맑은 고딕", "Noto Sans CJK KR", "Apple SD Gothic Neo" })
+            {
+                if (System.Array.IndexOf(installedFonts, family) < 0) continue;
+                systemFont = TMP_FontAsset.CreateFontAsset(family, "Regular", 52);
+                if (systemFont) break;
+            }
+            if (!systemFont) return;
+            foreach (TMP_Text label in GetComponentsInChildren<TMP_Text>(true)) label.font = systemFont;
+        }
+
+        private void OnSceneChanged(Scene previous, Scene current)
+        {
+            CloseSettings();
+            Refresh();
+        }
+
+        private void Update()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (!session || !Application.isFocused || keyboard == null) return;
+            RoomConnection room = Room;
+            if (keyboard.escapeKey.wasPressedThisFrame)
+            {
+                if (settingsOpen) CloseSettings();
+                else if (room && room.IsLocalPauseOwner) Resume();
+                else if (room && room.IsGameReady && !room.IsMenuPaused) room.RequestMenuPause(true);
+                return;
+            }
+            if (keyboard.rKey.wasPressedThisFrame && room && room.IsLocalHost
+                && room.IsGameReady && !room.IsMenuPaused && !settingsOpen)
+                RestartActiveStage();
+        }
+
+        private static void RestartActiveStage()
+        {
+            // 입력 시점에 현재 씬에서 찾아 로딩 이후 준비된 캐릭터까지 처리합니다.
+            Scene stage = SceneManager.GetActiveScene();
+            if (!stage.isLoaded) return;
+            foreach (GameObject root in stage.GetRootGameObjects())
+            {
+                var menu = root.GetComponentInChildren<GameSessionMenuController>();
+                var shared = menu ? menu.RestartTarget : null;
+                if (!shared || shared.gameObject.scene != stage)
+                    shared = root.GetComponentInChildren<SharedCharacterNetworkController>();
+                if (shared && shared.CanRetryStage)
+                {
+                    shared.RequestRetry();
+                    return;
+                }
+
+                var lab = root.GetComponentInChildren<LabCharacterNetworkController>();
+                if (lab && lab.CanRetryStage)
+                {
+                    lab.RequestRetry();
+                    return;
+                }
+            }
+        }
+
+        private void Refresh()
+        {
+            if (!session) return;
+            RoomConnection room = Room;
+            bool title = SceneManager.GetActiveScene().name == titleScene;
+            bool paused = room && room.IsMenuPaused;
+            bool ownsPause = paused && room.IsLocalPauseOwner;
+            if (settingsOpen && !title && !ownsPause)
+            {
+                settingsOpen = false;
+                PlayerPrefs.Save();
+            }
+
+            bool modal = paused || settingsOpen;
+            if (modal != wasModal && EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
+            wasModal = modal;
+            openSettings.gameObject.SetActive(title && !settingsOpen);
+            restartHint.SetActive(room && room.IsGameReady && room.IsLocalHost && !paused);
+            dimmer.SetActive(modal);
+            pauseActions.SetActive(ownsPause && !settingsOpen);
+            settingsPanel.SetActive(settingsOpen);
+            waitingMessage.gameObject.SetActive(paused && !ownsPause);
+            leave.interactable = session.CanLeaveGame;
+            if (paused && !ownsPause)
+            {
+                string name = "Player";
+                for (int i = 0; i < room.Players.Count; i++)
+                    if (room.Players[i].ClientId == room.MenuPauseOwner)
+                    {
+                        name = room.Players[i].DisplayName ?? $"Player {i + 1}";
+                        break;
+                    }
+                waitingMessage.text = $"{name} 플레이어를 기다리는 중입니다....";
+            }
+        }
+
+        private void OpenSettings()
+        {
+            if (!(SceneManager.GetActiveScene().name == titleScene || (Room && Room.IsLocalPauseOwner))) return;
+            settingsOpen = true;
+            resolutions = LocalGameSettings.GetResolutions();
+            modeIndex = System.Array.IndexOf(Modes, LocalGameSettings.DisplayMode);
+            resolutionIndex = LocalGameSettings.FindClosestResolution(LocalGameSettings.PreferredResolution, resolutions);
+            for (int i = 0; i < volumeSliders.Length; i++)
+            {
+                float value = LocalGameSettings.GetVolume((GameAudioBus)i);
+                volumeSliders[i].SetValueWithoutNotify(value);
+                ShowVolume(i, value);
+            }
+            RefreshDisplayValues();
+            Refresh();
+        }
+
+        private void CloseSettings()
+        {
+            if (!settingsOpen) return;
+            settingsOpen = false;
+            PlayerPrefs.Save();
+            Refresh();
+        }
+
+        private void CycleMode(int direction)
+        {
+            modeIndex = (modeIndex + direction + Modes.Length) % Modes.Length;
+            RefreshDisplayValues();
+        }
+
+        private void CycleResolution(int direction)
+        {
+            resolutionIndex = Mathf.Clamp(resolutionIndex + direction, 0, resolutions.Length - 1);
+            RefreshDisplayValues();
+        }
+
+        private void RefreshDisplayValues()
+        {
+            displayMode.text = ModeNames[modeIndex];
+            Vector2Int size = resolutions[resolutionIndex];
+            resolution.text = $"{size.x} × {size.y}";
+            previousResolution.interactable = resolutionIndex > 0;
+            nextResolution.interactable = resolutionIndex < resolutions.Length - 1;
+        }
+
+        private void ApplyDisplay() => LocalGameSettings.SaveDisplay(Modes[modeIndex], resolutions[resolutionIndex]);
+
+        private void ChangeVolume(int index, float value)
+        {
+            LocalGameSettings.SetVolume((GameAudioBus)index, value);
+            ShowVolume(index, value);
+        }
+
+        private void ShowVolume(int index, float value) => volumeValues[index].text = $"{Mathf.RoundToInt(value * 100f)}%";
+
+        private void Resume()
+        {
+            if (Room && Room.IsLocalPauseOwner) Room.RequestMenuPause(false);
+        }
+
+        private async void Leave()
+        {
+            if (session && session.CanLeaveGame && Room && Room.IsLocalPauseOwner) await session.ReturnToTitleAsync();
+        }
+
+        private void OnDestroy()
+        {
+            if (session) session.Changed -= Refresh;
+            SceneManager.activeSceneChanged -= OnSceneChanged;
+            if (settingsOpen) PlayerPrefs.Save();
+            if (systemFont) Destroy(systemFont);
+        }
+    }
+}

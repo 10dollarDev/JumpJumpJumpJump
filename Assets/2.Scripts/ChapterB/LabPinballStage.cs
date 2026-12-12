@@ -1,6 +1,5 @@
 using System;
 using JumpJumpJumpJump.Networking;
-using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -106,7 +105,6 @@ namespace JumpJumpJumpJump.ChapterB
         [SerializeField] private SpriteRenderer chick;
         [SerializeField] private Sprite idle, airborne;
         [SerializeField] private Sprite[] runFrames;
-        [SerializeField] private TMP_Text statusText;
         [SerializeField, Range(2, 4)] private int editorPlayerCount = 2;
         [SerializeField, Min(0f)] private float gravityScale = 2.61f;
         [SerializeField, Min(0f)] private float lowLaunchSpeed = 36f, highLaunchSpeed = 68f;
@@ -125,12 +123,14 @@ namespace JumpJumpJumpJump.ChapterB
         private float[] reboundAt, gateOpenUntil;
         private double latestSpringPress;
         private bool editorPreview, wasRunning, reverseRamp, passingSpringPlate;
+        private bool menuPaused;
         private float pathStarted, nextPublish, savedRotationLimit, sameIntakeReadyAt;
         private int activeTransfer = -1;
         private Vector2 pathOrigin, pausedVelocity, previousFlightPosition, preStepFlightVelocity;
         private int paintedPlayerCount = -1;
         private Vector3 coilScale, coilPosition;
 
+        private double StageClock => room ? room.GetStageTime(NetworkManager.ServerTime.Time) : NetworkManager.ServerTime.Time;
         private bool IsAuthority => editorPreview || (IsSpawned && IsServer);
         private bool Running => editorPreview || character.GameplayEnabled;
         private int PlayerCount => editorPreview ? editorPlayerCount : (room != null ? room.Players.Count : 2);
@@ -180,16 +180,31 @@ namespace JumpJumpJumpJump.ChapterB
         public override void OnNetworkSpawn()
         {
             room = NetworkManager.GetComponent<RoomConnection>();
+            if (room) room.Changed += OnRoomChanged;
             inputRound.OnValueChanged += OnRoundChanged;
         }
 
         public override void OnNetworkDespawn()
         {
+            if (room) room.Changed -= OnRoomChanged;
+            menuPaused = false;
             inputRound.OnValueChanged -= OnRoundChanged;
             base.OnNetworkDespawn();
         }
 
         private void OnRoundChanged(uint previous, uint current) => Array.Clear(locallyHeld, 0, locallyHeld.Length);
+
+        private void OnRoomChanged()
+        {
+            bool paused = room.IsMenuPaused;
+            if (paused == menuPaused) return;
+            menuPaused = paused;
+            if (!paused) return;
+
+            // 메뉴 중 떼어진 키가 재개 후에도 스프링이나 플리퍼에 남지 않도록 합니다.
+            Array.Clear(locallyHeld, 0, locallyHeld.Length);
+            if (IsServer) ReleaseControls();
+        }
 
         void IStageRules.ResetForAttempt() => ResetAttempt();
 
@@ -303,7 +318,7 @@ namespace JumpJumpJumpJump.ChapterB
             {
                 state.Motion = Mode.Charging;
                 state.ChargeStarted = state.Elapsed;
-                latestSpringPress = Time.realtimeSinceStartupAsDouble;
+                latestSpringPress = Time.timeAsDouble;
             }
             else if (state.Motion < Mode.Pulling)
             {
@@ -331,7 +346,7 @@ namespace JumpJumpJumpJump.ChapterB
                     break;
                 case Mode.Charging:
                     ball.position = (Vector2)springSeat.position - Vector2.up * (.56f * Charge(state, state.Elapsed));
-                    if (Time.realtimeSinceStartupAsDouble - latestSpringPress > 12)
+                    if (Time.timeAsDouble - latestSpringPress > 12)
                     {
                         held[0] = false;
                         SeatBall();
@@ -385,6 +400,11 @@ namespace JumpJumpJumpJump.ChapterB
             wasRunning = false;
             pausedVelocity = ball.linearVelocity;
             ball.simulated = false;
+            ReleaseControls();
+        }
+
+        private void ReleaseControls()
+        {
             Array.Clear(held, 0, held.Length);
             state.HeldFlippers = 0;
             if (state.Motion == Mode.Charging) SeatBall();
@@ -399,12 +419,12 @@ namespace JumpJumpJumpJump.ChapterB
         {
             if (!IsSpawned || !IsServer) return;
             nextPublish = state.Elapsed + .08f;
-            state.ServerTime = NetworkManager.ServerTime.Time;
+            state.ServerTime = StageClock;
             published.Value = state;
         }
 
         private float ViewTime(StageView view) => IsAuthority || !Running ? view.Elapsed
-            : view.Elapsed + Mathf.Clamp((float)(NetworkManager.ServerTime.Time - view.ServerTime), 0f, .12f);
+            : view.Elapsed + Mathf.Clamp((float)(StageClock - view.ServerTime), 0f, .12f);
 
         private static Vector2 MoverPosition(Mover mover, float time) => mover.Origin
             + new Vector2(mover.Travel, mover.TravelY) * Mathf.Sin(2f * Mathf.PI * (time / mover.Period + mover.Phase));
@@ -781,7 +801,6 @@ namespace JumpJumpJumpJump.ChapterB
             chick.flipX = view.FacingLeft;
             chick.sprite = view.Motion == Mode.Walking && runFrames.Length > 0
                 ? runFrames[(int)(elapsed * 11f) % runFrames.Length] : view.Motion == Mode.Flying ? airborne : idle;
-            if (statusText) statusText.text = editorPreview ? StatusFor(view, elapsed, 0) : character.Status;
         }
 
         private void AnimateGateHinges(uint openGates, float deltaTime)

@@ -28,7 +28,6 @@ namespace JumpJumpJumpJump.ChapterC
         private GUIStyle speakerStyle;
         private GUIStyle lineStyle;
         private Font dialogueFont;
-        private bool externalPresentation;
 
         private void Awake()
         {
@@ -55,12 +54,12 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
 
-            if (!externalPresentation && Time.unscaledTime >= lineUntil) ClearDialogue();
+            if (Time.time >= lineUntil) ClearDialogue();
         }
 
         private void LateUpdate()
         {
-            if (externalPresentation || !character || !npcActor || character.Phase != SharedGamePhase.Playing) return;
+            if (!character || !npcActor || character.Phase != SharedGamePhase.Playing) return;
 
             float dodgeTime = (Time.time - dodgeStartedAt) / DodgeDuration;
             // A quick forward burst on takeoff, followed by a return to the usual lead.
@@ -106,19 +105,6 @@ namespace JumpJumpJumpJump.ChapterC
 
         public void DodgeHazard() => dodgeStartedAt = Time.time;
 
-        internal void UseExternalPresentation(SharedCharacterNetworkController source)
-        {
-            character = source;
-            externalPresentation = true;
-            BindCharacter();
-        }
-
-        internal void SetExternalLine(string speakerName, string message)
-        {
-            speaker = speakerName;
-            line = message;
-        }
-
         /// <summary>Shows a line from a trigger or another NPC interaction.</summary>
         public bool ShowDialogue(string speakerName, string message, float duration = 0f)
         {
@@ -129,7 +115,7 @@ namespace JumpJumpJumpJump.ChapterC
 
             speaker = string.IsNullOrWhiteSpace(speakerName) ? "NPC" : speakerName;
             line = message;
-            lineUntil = Time.unscaledTime + (duration > 0f ? duration : defaultDuration);
+            lineUntil = Time.time + (duration > 0f ? duration : defaultDuration);
             return true;
         }
 
@@ -152,7 +138,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void AdvanceDialogue()
         {
-            if (!externalPresentation && !string.IsNullOrEmpty(line)) ClearDialogue();
+            if (!string.IsNullOrEmpty(line)) ClearDialogue();
         }
 
         private void OnStageStateChanged()

@@ -5,13 +5,13 @@
 
 ## 현재 구현
 
-- 기본 모드에서는 NGO와 SteamNetworkingSockets를 사용한다. 방장은 SteamID64를 복사해 전달한다.
+- 기본 모드에서는 Steam 로비의 8자리 방 코드와 Steam 친구 초대를 사용한다. 참가 후 실제 게임 연결은 NGO와 SteamNetworkingSockets가 담당한다.
 - 직접 연결 모드에서는 NGO + UnityTransport로 IPv4와 UDP 포트를 사용한다. 방장은 HTTPS로 ipify에 공인 IPv4를 조회한다.
 - 방 생성·참여·나가기, 최대 4명 제한, 연결 실패·끊김 안내를 제공한다.
 - 동시 참여도 호스트가 자리를 예약해 정원 초과를 막는다. 참가자 이탈 시 자리를 반환한다.
 - 실제 연결된 플레이어 목록과 본인·방장 표시를 제공한다. 공유 캐릭터 온라인 조작은 [OnlineJumpSetup.md](OnlineJumpSetup.md)에 정리했다. 닉네임·색상은 후속 범위다.
 - 방장 전용 Start 버튼으로 NGO의 네트워크 씬 전환을 요청한다. 참가자 전원이 같은 게임 씬으로 이동하며 기존 네트워크 연결을 유지한다.
-- 한 씬과 Canvas 안에서 타이틀·방 패널을 전환한다. 타이틀 Join 아래에 접속 주소 입력창을 둔다. Quit은 게임 종료, Leave는 방 나가기다.
+- 한 씬과 Canvas 안에서 타이틀·방 패널을 전환한다. 타이틀 Join 아래에서 방 코드나 개발용 주소를 입력한다. Quit은 게임 종료, Leave는 방 나가기다.
 - StatusText의 상태·오류·복사 안내는 영어로 표시한다. 코드 주석과 Inspector 안내는 한국어를 유지한다.
 - `NgoRoomConnection`이 방 상태와 NGO 씬 전환을 담당한다. `SteamClientRuntime`이 Steam API 초기화, 콜백 처리, 종료를 담당한다.
 
@@ -54,8 +54,8 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 ├─ Canvas
 │  ├─ TitlePanel
 │  │  ├─ CreateButton          ← 방 생성
-│  │  ├─ JoinButton            ← 입력 주소로 바로 참여
-│  │  ├─ ConnectionInput       ← Join 아래의 주소 입력 TMP_InputField
+│  │  ├─ JoinButton            ← 입력한 방 코드 또는 주소로 참여
+│  │  ├─ ConnectionInput       ← Join 아래의 방 코드 또는 주소 입력 TMP_InputField
 │  │  └─ QuitButton            ← 게임 종료
 │  ├─ RoomPanel
 │  │  ├─ PlayerListPanel
@@ -63,8 +63,9 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 │  │  │  ├─ PlayerNameText2     ← 두 번째 이름 TMP_Text
 │  │  │  ├─ PlayerNameText3     ← 세 번째 이름 TMP_Text
 │  │  │  └─ PlayerNameText4     ← 네 번째 이름 TMP_Text
-│  │  ├─ ConnectionInfoText    ← 자동 확인한 접속 주소 TMP_Text
-│  │  ├─ CopyButton            ← Connection Info Copy
+│  │  ├─ ConnectionInfoText    ← 방 코드 또는 접속 주소 TMP_Text
+│  │  ├─ CopyButton            ← 방 코드 또는 접속 주소 복사
+│  │  ├─ InviteFriendsButton   ← Steam 친구 초대
 │  │  ├─ StartButton           ← 호스트에게만 표시하는 게임 시작 버튼
 │  │  └─ LeaveButton           ← 방 나가기
 │  └─ StatusText               ← 어느 화면에서도 보이는 TMP_Text
@@ -74,8 +75,8 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 ### 화면 흐름
 
 - 타이틀 Create: 연결 준비 후 실제 호스트 시작이 완료되면 RoomPanel을 표시한다.
-- 타이틀 입력창에 주소만 적는 동안에는 연결하지 않는다.
-- 타이틀 Join: 버튼을 누르는 시점의 입력 주소를 읽어 바로 연결한다. 성공하면 RoomPanel, 실패하면 타이틀에서 오류와 재시도를 제공한다.
+- 타이틀 입력창에 코드를 적는 동안에는 연결하지 않는다.
+- 타이틀 Join: 버튼을 누르는 시점에 입력한 방 코드 또는 개발용 주소를 읽는다. 성공하면 RoomPanel, 실패하면 타이틀에서 오류와 재시도를 제공한다.
 - 타이틀 Quit: 실행 파일을 종료한다. 에디터에서는 Play 모드만 종료한다.
 - 방 Leave: 연결 종료 완료 후 타이틀로 복귀한다. 종료 중에는 방 화면을 유지하며 중복 조작을 막는다.
 - 방 Start: 최소 2명이 입장한 방장만 사용할 수 있다. 승인 후 입장 완료 전인 참가자가 있으면 시작을 기다리고, 시작 후에는 추가 입장을 거절한다. 씬 이동 중에는 시작·복사·나가기 버튼을 잠근다.
@@ -104,10 +105,11 @@ Services에 기존 Cloud 연결 경고가 남아 있어도 직접 연결 코드�
 | Quit Button | TitlePanel의 QuitButton |
 | Join Button | TitlePanel의 JoinButton |
 | Copy Button | RoomPanel의 CopyButton |
+| Invite Friends Button | RoomPanel의 InviteFriendsButton |
 | Leave Button | RoomPanel의 LeaveButton |
 | Start Button | RoomPanel에 직접 추가한 StartButton |
 
-타이틀의 ConnectionInput을 한 줄의 Standard 형식으로 둔다. 연결 방식에 따라 플레이 중 Placeholder에 `Host SteamID64` 또는 `Host IPv4:port`가 표시된다. 한글을 표시할 TMP Font Asset을 텍스트에 지정한다.
+타이틀의 ConnectionInput을 한 줄의 Standard 형식으로 둔다. 연결 방식에 따라 Placeholder에 `Room code` 또는 `Host IPv4:port`가 표시된다. `InviteFriendsButton`은 Inspector에서 Button 참조만 연결하고 On Click은 비워 둔다. 한글을 표시할 TMP Font Asset을 텍스트에 지정한다.
 
 PlayerListPanel은 이름 Text를 묶는 배치용 부모다. 스크립트에는 패널 대신 Text 4개를 순서대로 연결한다. 현재 표시명은 Host·Client 1~3이며 본인에는 (me)를 붙인다. 빈 자리의 Text는 빈 문자열로 지워 이전 이름이 남지 않게 한다. 닉네임과 Steam 이름은 이후 구현한다.
 
@@ -198,8 +200,9 @@ ConnectionInfoText는 다른 사람이 참여할 때 사용할 `IP:포트`를 �
 
 1. `01_Room > NetworkSystem > NgoRoomConnection`의 **Use Direct Ip For Testing**이 꺼져 있는지 확인하고 같은 Windows Development Build를 두 PC에서 사용한다.
 2. Steam에 각자 다른 계정으로 로그인한다. 로컬 실행용 `steam_appid.txt`를 각 빌드의 실행 파일 옆에 두고 양쪽에 같은 App ID를 적는다. 게임의 App ID가 준비되기 전 개발 연결 시험에는 Valve 예제의 `480`을 사용한다.
-3. 호스트가 **Create → Copy**를 누르고 나온 SteamID64를 팀원에게 전달한다. 팀원은 **Host SteamID64** 입력칸에 붙여 넣고 **Join**을 누른다.
-4. 호스트가 **Start → Chapter 1 → 1-1**로 넘어가 양쪽에서 로딩, 점프, 나가기와 재참가를 확인한다.
+3. 호스트가 **Create Room → Copy Code**를 누르고 코드를 팀원에게 전달한다. 팀원은 `Room code`에 붙여 넣고 **Join Room**을 누른다.
+4. 팀원이 나간 뒤 호스트가 **Invite Friends**로 Steam 오버레이를 열고 초대를 보낸다. 팀원이 게임을 켠 상태에서 수락해 같은 방에 들어오는지 확인한다. 게임이 꺼져 있을 때 수락하는 테스트는 JumpX4 App ID로 Steam에서 실행할 수 있는 빌드에서 진행한다.
+5. 호스트가 **Start → Chapter 1 → 1-1**로 넘어가 양쪽에서 로딩과 점프를 확인한다. 챕터 선택·플레이 중에는 새로 참가할 수 없고, 호스트가 로비로 돌아오면 같은 코드를 다시 사용할 수 있다.
 
 직접 실행하는 테스트용 `steam_appid.txt`는 Git에서 제외한다. Steam에 올리는 빌드는 앱에서 발급받은 App ID를 사용하며, 업로드 폴더는 `steam_appid.txt` 없이 준비한다. 출시 빌드의 Standalone Scripting Define Symbols에서 `JJJJ_DIRECT_TEST`를 빼면 IPv4·공인 IP 조회 코드가 컴파일에서 제외된다.
 

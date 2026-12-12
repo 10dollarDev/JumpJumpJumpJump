@@ -15,9 +15,9 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("이 스크립트가 붙은 오브젝트는 타이틀·방 패널 밖에 둡니다")]
         private GameObject titlePanel;
         [SerializeField] private GameObject roomPanel;
-        [SerializeField, Tooltip("타이틀에서 현재 연결 방식의 호스트 주소를 입력")]
+        [SerializeField, Tooltip("타이틀에서 방 코드 또는 개발용 호스트 주소를 입력")]
         private TMP_InputField connectionInput;
-        [SerializeField, Tooltip("방 화면에 자동 확인한 접속 주소를 표시")]
+        [SerializeField, Tooltip("방 화면에 방 코드 또는 접속 주소를 표시")]
         private TMP_Text connectionInfoText;
         [SerializeField, Tooltip("PlayerListPanel의 이름 Text 4개를 위에서부터 순서대로 연결")]
         private TMP_Text[] playerNameTexts = new TMP_Text[4];
@@ -32,10 +32,12 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField] private Button leaveButton;
         [SerializeField] private Button quitButton;
         [SerializeField] private Button copyButton;
+        [SerializeField] private Button inviteFriendsButton;
         [SerializeField, Tooltip("호스트가 전원을 챕터·스테이지 선택 화면으로 이동시키는 버튼")]
         private Button startButton;
         [SerializeField] private Button unlockAllStagesButton;
         private TMP_Text unlockAllStagesLabel;
+        private TMP_Text copyLabel;
         private TMP_FontAsset[] playerNameFonts;
         private TMP_FontAsset systemNameFont;
         private bool checkedSystemNameFont;
@@ -69,8 +71,10 @@ namespace JumpJumpJumpJump.Networking
             BindButton(leaveButton, OnLeaveRoomClicked);
             BindButton(quitButton, OnQuitClicked);
             BindButton(copyButton, OnCopyConnectionInfoClicked);
+            BindButton(inviteFriendsButton, OnInviteFriendsClicked);
             BindButton(startButton, OnStartGameClicked);
             BindButton(unlockAllStagesButton, OnUnlockAllStagesClicked);
+            if (copyButton) copyLabel = copyButton.GetComponentInChildren<TMP_Text>(true);
             if (unlockAllStagesButton) unlockAllStagesLabel = unlockAllStagesButton.GetComponentInChildren<TMP_Text>(true);
             if (connection) connection.Changed += Refresh;
             Refresh();
@@ -84,6 +88,7 @@ namespace JumpJumpJumpJump.Networking
             if (leaveButton) leaveButton.onClick.RemoveListener(OnLeaveRoomClicked);
             if (quitButton) quitButton.onClick.RemoveListener(OnQuitClicked);
             if (copyButton) copyButton.onClick.RemoveListener(OnCopyConnectionInfoClicked);
+            if (inviteFriendsButton) inviteFriendsButton.onClick.RemoveListener(OnInviteFriendsClicked);
             if (startButton) startButton.onClick.RemoveListener(OnStartGameClicked);
             if (unlockAllStagesButton) unlockAllStagesButton.onClick.RemoveListener(OnUnlockAllStagesClicked);
             if (connection) connection.Changed -= Refresh;
@@ -135,14 +140,19 @@ namespace JumpJumpJumpJump.Networking
         public void OnCopyConnectionInfoClicked()
         {
             if (!connection || !connection.IsInRoom) return;
-            // 조회를 마친 접속 주소 자체만 클립보드에 복사합니다.
+            bool useCode = connection.UsesRoomCode;
             if (!connection.CanCopyConnectionInfo)
             {
-                ShowMessage("No connection address is available to copy.");
+                ShowMessage(useCode ? "No room code is available to copy." : "No connection address is available to copy.");
                 return;
             }
             GUIUtility.systemCopyBuffer = connection.ConnectionInfo;
-            ShowMessage("Connection address copied.");
+            ShowMessage(useCode ? "Room code copied." : "Connection address copied.");
+        }
+
+        public void OnInviteFriendsClicked()
+        {
+            if (connection && !connection.TryOpenInviteDialog(out string error)) ShowMessage(error);
         }
 
         private void ShowMessage(string message)
@@ -169,6 +179,7 @@ namespace JumpJumpJumpJump.Networking
         {
             bool inRoom = connection && (connection.IsInRoom || connection.State == RoomState.Leaving);
             bool busy = connection && connection.IsBusy;
+            bool useCode = connection && connection.UsesRoomCode;
             // 실제 입장 완료 후 방 화면을 열고, 나가기 완료 후 타이틀로 돌아갑니다.
             if (titlePanel) titlePanel.SetActive(!inRoom);
             if (roomPanel) roomPanel.SetActive(inRoom);
@@ -184,6 +195,12 @@ namespace JumpJumpJumpJump.Networking
             }
             if (leaveButton) leaveButton.interactable = connection && !connection.IsBusy && connection.IsInRoom;
             if (copyButton) copyButton.interactable = connection && connection.CanCopyConnectionInfo;
+            if (copyLabel) copyLabel.text = useCode ? "Copy Code" : "Copy";
+            if (inviteFriendsButton)
+            {
+                inviteFriendsButton.gameObject.SetActive(useCode && connection.State == RoomState.Hosting && connection.IsLocalHost);
+                inviteFriendsButton.interactable = connection && connection.CanInviteFriends;
+            }
             if (startButton)
             {
                 // 참가자에게는 시작 버튼을 숨기고, 실제 시작 권한도 연결 제공자가 검사합니다.
@@ -197,12 +214,11 @@ namespace JumpJumpJumpJump.Networking
                 if (unlockAllStagesLabel) unlockAllStagesLabel.text = connection && connection.AllStagesUnlockedForRoom
                     ? "All Stages Unlocked" : "Unlock All Stages";
             }
-            bool steamAddress = connection && connection.JoinInputHint == "Host SteamID64";
-            if (connectionInfoHeading) connectionInfoHeading.text = steamAddress ? "SteamID64" : "Host address";
-            if (connectionInfoHelp) connectionInfoHelp.text = steamAddress ? "Share the host’s SteamID64\nto invite a teammate."
+            if (connectionInfoHeading) connectionInfoHeading.text = useCode ? "Room Code" : "Host address";
+            if (connectionInfoHelp) connectionInfoHelp.text = useCode ? "Share this code with a teammate."
                 : "Share the host address\nto invite a teammate.";
             if (connectionInfoText) connectionInfoText.text = !connection ? string.Empty
-                : connection.CanCopyConnectionInfo ? connection.ConnectionInfo : "Address unavailable";
+                : connection.CanCopyConnectionInfo ? connection.ConnectionInfo : useCode ? "Code unavailable" : "Address unavailable";
             if (playerNameTexts != null)
             {
                 // 한 Text에 한 사람만 표시하고 비어 있는 자리는 이전 이름을 지웁니다.
@@ -223,7 +239,7 @@ namespace JumpJumpJumpJump.Networking
                         continue;
                     }
                     RoomPlayer player = connection.Players[i];
-                    string name = player.DisplayName ?? (steamAddress ? $"Player {i + 1}" : player.IsHost ? "Host" : $"Client {i}");
+                    string name = player.DisplayName ?? (useCode ? $"Player {i + 1}" : player.IsHost ? "Host" : $"Client {i}");
                     TMP_Text label = playerNameTexts[i];
                     label.font = GetPlayerNameFont(playerNameFonts[i], name);
                     label.text = name + (player.IsLocal ? " (me)" : string.Empty);
