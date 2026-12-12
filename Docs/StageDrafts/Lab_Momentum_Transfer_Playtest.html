@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JumpX4 · 관성 이송 실험실</title>
+<style>
+  :root { color-scheme: dark; --ink:#edf6fb; --muted:#a8bdcf; --line:#2d455a; --panel:#132638; }
+  * { box-sizing:border-box }
+  body { margin:0; background:#091622; color:var(--ink); font:15px/1.5 system-ui,"Malgun Gothic",sans-serif }
+  main { width:min(1440px,100%); margin:auto; padding:clamp(16px,3vw,40px) }
+  header { display:flex; justify-content:space-between; gap:18px; align-items:end; flex-wrap:wrap; margin-bottom:20px }
+  .eyebrow { margin:0; color:#a3d6ee; font-size:12px; letter-spacing:.125em; font-weight:700 }
+  h1 { margin:2px 0 0; font-size:clamp(24px,4vw,40px); line-height:1.15 }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap }
+  button { border:1px solid var(--line); border-radius:7px; padding:8px 14px; background:var(--panel); color:var(--ink); font:inherit; cursor:pointer; touch-action:manipulation }
+  button:hover { border-color:#8bc4df }
+  button:focus-visible { outline:2px solid #b7eaff; outline-offset:3px }
+  button[aria-pressed="true"] { border-color:#9ee0ff; color:#c5f0ff }
+  .primary { background:#9ddaf2; color:#102538; border-color:#9ddaf2; font-weight:750 }
+  .screen { position:relative; overflow:hidden; border:1px solid #405d73; border-radius:12px; background:#142a3e }
+  canvas { display:block; width:100%; height:clamp(250px,min(46vw,calc(100svh - 280px)),585px) }
+  .screen[data-map="true"] canvas { height:clamp(142px,17vw,272px) }
+  .readout { padding:9px 13px; border-top:1px solid #405d73; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center; font-size:14px; background:#122639 }
+  #status { margin:0; overflow-wrap:anywhere; min-height:1.5em }
+  .screen[data-phase="failed"] #status { color:#ffadb2 }
+  .screen[data-phase="cleared"] #status { color:#a2edc7 }
+  #clock { color:#b2d3e6; font:650 14px ui-monospace,monospace; white-space:nowrap }
+  .section-row,.controls { display:grid; gap:8px; }
+  .section-row { margin:10px 0 18px; grid-template-columns:repeat(5,minmax(0,1fr)) }
+  .section-row button { padding:8px 5px; font-size:13px }
+  .section-row button.current { border-color:#79beda; background:#1a354b }
+  .controls { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .channel { text-align:left; min-height:69px; padding:8px 12px; border-left:4px solid var(--color); user-select:none; touch-action:none }
+  .channel strong { display:block; color:var(--color); }
+  .channel small { display:block; color:#b8cbd8 }
+  .channel.selected { border-top-color:#a4bbc9; border-right-color:#a4bbc9; border-bottom-color:#a4bbc9 }
+  .channel.down { background:#29435b; border-color:var(--color) }
+  .instructions { font-size:14px; color:var(--muted); margin:11px 0 0 }
+  kbd { padding:1px 5px; border:1px solid #4c6477; border-radius:4px; color:var(--ink); font:inherit }
+  @media(max-width:600px) {
+    .controls { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .section-row { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .readout { font-size:13px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><p class="eyebrow">JUMPX4 · CHAPTER B</p><h1>관성 이송 실험실</h1></div>
+    <div class="toolbar">
+      <button class="primary" id="play">처음부터 플레이</button>
+      <button id="guide">공략 재생</button>
+      <button id="map" aria-pressed="true">전체 맵</button>
+      <button id="restart">다시 시작</button>
+    </div>
+  </header>
+  <section class="screen" id="screen" data-map="true" aria-label="횡스크롤 스테이지">
+    <canvas id="stage" aria-label="왼쪽 출발점에서 오른쪽 출구로 이어지는 실험실 단면도"></canvas>
+    <div class="readout"><p id="status" role="status">Ready</p><span id="clock">00.0 s</span></div>
+  </section>
+  <nav class="section-row" id="sections" aria-label="구간별 연습"></nav>
+  <section class="controls" id="channels" aria-label="플레이어별 색상 조작"></section>
+  <p class="instructions"><kbd>Space</kbd>는 선택한 색의 장치를 작동시켜요. 색 버튼을 직접 눌러 팀원 입력을 테스트할 수 있어요. 구간 이름을 누르면 그곳부터 연습해요.</p>
+</main>
+<script>
+"use strict";
+
+const WIDTH = 4610;
+const HEIGHT = 558;
+const RADIUS = 14;
+const WALK = 145;
+const GRAVITY = 1020;
+const STEP = 1 / 120;
+const FINISH = 4530;
+const COLORS = {
+    red: { label:"빨강", ink:"#ff7786", body:"#d94556", hint:"점프대 · 분기 레일" },
+    blue: { label:"파랑", ink:"#71bfff", body:"#2d77c4", hint:"플리퍼 · 천장 피스톤 · 클램프" },
+    yellow: { label:"노랑", ink:"#ffd375", body:"#d69424", hint:"가속 발판 · 공중 제트" },
+    green: { label:"초록", ink:"#79e2b0", body:"#239762", hint:"감속 발판 · 접이식 다리" }
+};
+
+const SECTIONS = [
+    { name:"발사와 플리퍼", from:0, start:72, floor:"entry", failure:"Missing the lift or the follow-up flipper leaves the gap too wide." },
+    { name:"가속과 제동", from:940, start:955, floor:"acceleration", failure:"Use the accelerator to cross the gap, then brake before the scanner." },
+    { name:"천장 피스톤", from:1805, start:1825, floor:"launch", failure:"The ceiling piston sends you down to the lower landing." },
+    { name:"낙하와 분기", from:2600, start:2620, floor:"duct", failure:"Watch the beam above the lower landing." },
+    { name:"클램프와 출구", from:3050, start:3060, floor:"sorting", failure:"Release the clamp, then use the air jet to reach the far side." }
+];
+
+const FLOORS = [
+    { id:"entry", left:0, right:384, y:388 },
+    { id:"acceleration", left:722, right:1233, y:388 },
+    { id:"launch", left:1494, right:2036, y:388 },
+    { id:"duct", left:2240, right:2780, y:420 },
+    { id:"sorting", left:2798, right:3228, y:496 },
+    { id:"exitApproach", left:3650, right:4125, y:430 },
+    { id:"bridge", left:4125, right:4305, y:430 },
+    { id:"exitDeck", left:4305, right:WIDTH, y:430 }
+];
+
+const MACHINES = [
+    { id:"firstSpring", type:"spring", color:"red", x:335, y:388, from:312, to:368, floor:"entry", vx:180, vy:-550, label:"점프대" },
+    { id:"firstFlipper", type:"flipper", color:"blue", x:476, y:284, from:456, to:523, top:223, bottom:319, vx:286, vy:-475, label:"공중 플리퍼" },
+    { id:"accelerator", type:"speed", color:"yellow", x:1107, y:388, from:1081, to:1143, floor:"acceleration", vx:330, label:"가속" },
+    { id:"brake", type:"brake", color:"green", x:1558, y:388, from:1517, to:1616, floor:"launch", vx:94, label:"감속" },
+    { id:"pistonSpring", type:"spring", color:"red", x:1934, y:388, from:1910, to:1965, floor:"launch", vx:218, vy:-650, label:"점프대" },
+    { id:"piston", type:"piston", color:"blue", x:2146, y:162, from:2125, to:2173, top:164, bottom:260, vx:335, vy:300, label:"하향 피스톤" },
+    { id:"decoySpeed", type:"speed", color:"yellow", x:2730, y:420, from:2703, to:2755, floor:"duct", vx:330, label:"가속" },
+    { id:"switchRail", type:"rail", color:"red", x:3187, y:496, from:3192, to:3225, floor:"sorting", vx:265, vy:-625, label:"분기 레일" },
+    { id:"clamp", type:"clamp", color:"blue", x:3433, y:255, from:3407, to:3461, top:245, bottom:377, label:"포획 클램프" },
+    { id:"jet", type:"jet", color:"yellow", x:3488, y:338, from:3450, to:3512, top:250, bottom:395, vx:465, label:"공중 제트" },
+    { id:"decoyFlipper", type:"flipper", color:"red", x:3941, y:427, from:3915, to:3970, floor:"exitApproach", vx:190, vy:-535, label:"플리퍼" },
+    { id:"bridge", type:"bridge", color:"green", x:4215, y:430, label:"접이식 다리" }
+];
+
+const HAZARDS = [
+    { left:2305, right:2416, top:96, bottom:343, type:"bulkhead", note:"The overhead barrier blocked the high route." },
+    { left:2855, right:2931, top:420, bottom:457, type:"heat", note:"The accelerator carried you into the beam. Use the low route at walking speed." },
+    { left:3940, right:4071, top:167, bottom:337, type:"heat", note:"This flipper launches into the heat grid. Stay on the floor." }
+];
+
+function clamp(value, low, high) {
+    return Math.max(low, Math.min(high, value));
+}
+
+function sectionAt(x) {
+    return SECTIONS.findLastIndex(section => section.from <= x);
+}
+
+// 입력과 충돌을 한곳에서 처리해 수동 조작과 공략 재생이 같은 규칙을 사용합니다.
+class Run {
+    constructor(section = 0, replay = false) {
+        this.section = section;
+        this.replay = replay;
+        this.phase = "playing";
+        this.time = 0;
+        this.message = replay ? "Guide running" : "Running";
+        this.messageUntil = 0;
+        this.holds = new Set();
+        this.pulses = new Map();
+        this.fired = new Set();
+        this.effects = [];
+        this.clampedAt = null;
+        this.rampUsed = false;
+        this.guideHeld = new Set();
+        const setup = SECTIONS[section];
+        const floor = FLOORS.find(item => item.id === setup.floor);
+        this.player = { x:setup.start, y:floor.y-RADIUS, vx:WALK, vy:0, floor:floor.id, speedUntil:0 };
+    }
+
+    setInput(color, held) {
+        if (held) {
+            if (this.holds.has(color)) return;
+            this.holds.add(color);
+            this.pulses.set(color, this.time+.32);
+        } else {
+            this.holds.delete(color);
+        }
+    }
+
+    energized(color) {
+        return this.holds.has(color) || (this.pulses.get(color) ?? -1) > this.time;
+    }
+
+    guideInput() {
+        const x = this.player.x;
+        const want = new Set();
+        if ((x>288 && x<345) || (x>1879 && x<1941) || (x>3164 && x<3221)) want.add("red");
+        if ((x>434 && x<483) || (x>2100 && x<2151) ||
+            (x>3384 && !this.fired.has("clamp") && x<3440) ||
+            (this.clampedAt !== null && this.time-this.clampedAt<.34)) want.add("blue");
+        if ((x>1049 && x<1107) || (x>3439 && x<3504 && this.clampedAt===null)) want.add("yellow");
+        if ((x>1501 && x<1581) || (x>4096 && x<4319)) want.add("green");
+        for (const color of Object.keys(COLORS)) {
+            if (this.guideHeld.has(color) !== want.has(color)) this.setInput(color, want.has(color));
+        }
+        this.guideHeld = want;
+    }
+
+    tell(message) {
+        this.message = message;
+        this.messageUntil = this.time+1.65;
+    }
+
+    fail(message) {
+        this.phase = "failed";
+        this.message = message;
+        this.holds.clear();
+        this.pulses.clear();
+    }
+
+    applyMachine(machine) {
+        const p = this.player;
+        this.fired.add(machine.id);
+        this.effects.push({ x:p.x,y:p.y,at:this.time,color:machine.color });
+        switch (machine.type) {
+            case "speed":
+                p.vx=machine.vx;
+                p.speedUntil=this.time+2.7;
+                this.tell("Accelerated");
+                break;
+            case "brake":
+                p.vx=machine.vx;
+                p.speedUntil=this.time+1.25;
+                this.tell("Braked");
+                break;
+            case "clamp":
+                this.clampedAt=this.time;
+                p.x=machine.x;
+                p.y=304;
+                p.vx=0;
+                p.vy=0;
+                this.tell("Captured. Release Blue to hand off to Yellow.");
+                break;
+            case "jet":
+                p.vx=machine.vx;
+                p.speedUntil=this.time+.62;
+                this.tell("Air jet boost");
+                break;
+            default:
+                p.vx=machine.vx;
+                p.vy=machine.vy;
+                p.floor=null;
+                this.tell(machine.type==="piston" ? "Downward launch" : "Launched");
+                break;
+        }
+    }
+
+    step(dt) {
+        if (this.phase!=="playing") return;
+        this.time+=dt;
+        if (this.replay) this.guideInput();
+        const p = this.player;
+        if (this.clampedAt!==null) {
+            if (this.holds.has("blue") && this.time-this.clampedAt<1.35) return;
+            this.clampedAt=null;
+            p.vx=155;
+            p.vy=-126;
+            this.tell("Released");
+        }
+        for (const machine of MACHINES) {
+            if (machine.type==="bridge" || this.fired.has(machine.id) || !this.energized(machine.color)) continue;
+            if (p.x<machine.from || p.x>machine.to) continue;
+            if (machine.floor ? p.floor!==machine.floor : p.floor || p.y<machine.top || p.y>machine.bottom) continue;
+            this.applyMachine(machine);
+        }
+        if (this.clampedAt!==null) return;
+
+        // 짧은 경사는 속도를 유지합니다. 일반 속도의 도약은 건너편에 닿지 않습니다.
+        if (!this.rampUsed && p.floor==="acceleration" && p.x>=1227) {
+            this.rampUsed=true;
+            p.floor=null;
+            p.vy=-484;
+        }
+        if (p.floor && this.time>=p.speedUntil) {
+            p.vx+=clamp(WALK-p.vx,-760*dt,760*dt);
+        }
+        const oldX=p.x;
+        const oldFeet=p.y+RADIUS;
+        p.x+=p.vx*dt;
+        p.vy+=GRAVITY*dt;
+        p.y+=p.vy*dt;
+        p.floor=null;
+        if (p.vy>=0) {
+            for (const floor of FLOORS) {
+                if (floor.id==="bridge" && !this.holds.has("green")) continue;
+                if (p.x<floor.left || p.x>floor.right || oldFeet>floor.y+.02 || p.y+RADIUS<floor.y) continue;
+                p.y=floor.y-RADIUS;
+                p.vy=0;
+                p.floor=floor.id;
+                break;
+            }
+        }
+
+        // 검사 셔터는 저속으로 접근해야 열립니다.
+        if (oldX<1690 && p.x>=1690 && p.vx>185) {
+            this.fail("The speed scanner stayed shut. Use the green brake pad first.");
+            return;
+        }
+        for (const hazard of HAZARDS) {
+            if (p.x+11<hazard.left || p.x-11>hazard.right || p.y+11<hazard.top || p.y-11>hazard.bottom) continue;
+            this.fail(hazard.note);
+            return;
+        }
+        if (p.y>HEIGHT+16) {
+            const finalGap=p.x>4100;
+            this.fail(finalGap ? "Hold Green until you are across the bridge." : SECTIONS[sectionAt(p.x)].failure);
+            return;
+        }
+        if (p.x>=FINISH && p.floor==="exitDeck") {
+            this.phase="cleared";
+            this.message=this.replay ? "Guide clear" : "Stage clear";
+            this.holds.clear();
+            this.pulses.clear();
+        }
+    }
+}
+
+const canvas = document.getElementById("stage");
+const ctx = canvas.getContext("2d");
+const screen = document.getElementById("screen");
+const status = document.getElementById("status");
+const clock = document.getElementById("clock");
+const mapButton = document.getElementById("map");
+const sectionButtons = [];
+const channelButtons = new Map();
+const signals = new Map();
+let run = null;
+let fullMap = true;
+let selected = "red";
+let last = 0;
+let accumulator = 0;
+let view = null;
+
+function showMap(show) {
+    fullMap=show;
+    screen.dataset.map=String(show);
+    mapButton.setAttribute("aria-pressed",String(show));
+}
+
+function start(section = 0, replay = false) {
+    signals.clear();
+    run=new Run(section,replay);
+    accumulator=0;
+    showMap(false);
+    paintReadout();
+}
+
+function input(source, color, held) {
+    if (!run || run.phase!=="playing" || run.replay) return;
+    if (held) {
+        const active=[...signals.values()].includes(color);
+        signals.set(source,color);
+        if (!active) run.setInput(color,true);
+    } else {
+        color=signals.get(source);
+        if (!color) return;
+        signals.delete(source);
+        if (![...signals.values()].includes(color)) run.setInput(color,false);
+    }
+}
+
+function releaseAll() {
+    for (const color of signals.values()) if (run && !run.replay) run.setInput(color,false);
+    signals.clear();
+}
+
+document.getElementById("play").onclick=()=>start();
+document.getElementById("guide").onclick=()=>start(0,true);
+document.getElementById("restart").onclick=()=>start(run?.section ?? 0,run?.replay ?? false);
+mapButton.onclick=()=>showMap(!fullMap);
+window.addEventListener("blur",releaseAll);
+document.addEventListener("visibilitychange",()=>{ if (document.hidden) releaseAll(); });
+window.addEventListener("keydown",event=>{
+    if (event.code!=="Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    if (!run || run.phase!=="playing") start(run?.section ?? 0);
+    else if (fullMap) showMap(false);
+    input("space",selected,true);
+});
+window.addEventListener("keyup",event=>{
+    if (event.code!=="Space") return;
+    event.preventDefault();
+    input("space",selected,false);
+});
+
+for (const [index,section] of SECTIONS.entries()) {
+    const button=document.createElement("button");
+    button.textContent=section.name;
+    button.title=section.name+" 구간부터 연습";
+    button.onclick=()=>start(index);
+    document.getElementById("sections").append(button);
+    sectionButtons.push(button);
+}
+for (const [color,option] of Object.entries(COLORS)) {
+    const button=document.createElement("button");
+    button.className="channel";
+    button.style.setProperty("--color",option.ink);
+    button.innerHTML="<strong>"+option.label+"</strong><small>"+option.hint+"</small>";
+    button.addEventListener("pointerdown",event=>{
+        if (event.button!==0) return;
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        selected=color;
+        if (!run || run.phase!=="playing") start(run?.section ?? 0);
+        else if (fullMap) showMap(false);
+        input("pointer"+event.pointerId,color,true);
+    });
+    for (const name of ["pointerup","pointercancel","lostpointercapture"])
+        button.addEventListener(name,event=>input("pointer"+event.pointerId,color,false));
+    button.addEventListener("click",event=>{
+        if (event.detail===0) selected=color;
+    });
+    document.getElementById("channels").append(button);
+    channelButtons.set(color,button);
+}
+
+function paintReadout() {
+    screen.dataset.phase=run?.phase ?? "ready";
+    let readable="Ready";
+    if (run?.phase==="failed") readable="Failed · "+run.message;
+    else if (run?.phase==="cleared") readable=run.message;
+    else if (run && fullMap) readable="Map view · Paused";
+    else if (run) readable=run.time<run.messageUntil ? run.message : run.replay ? "Guide running" : "Running";
+    if (status.textContent!==readable) status.textContent=readable;
+    const t=(run?.time ?? 0).toFixed(1).padStart(4,"0")+" s";
+    if (clock.textContent!==t) clock.textContent=t;
+    for (const [color,button] of channelButtons) {
+        button.classList.toggle("selected",color===selected);
+        button.classList.toggle("down",run?.energized(color) ?? false);
+        button.setAttribute("aria-pressed",String(color===selected));
+    }
+    const index=run ? sectionAt(run.player.x) : -1;
+    sectionButtons.forEach((button,i)=>button.classList.toggle("current",i===index));
+}
+
+function plate(x,y,w,h,fill,stroke="#243d56",radius=5) {
+    ctx.beginPath();
+    ctx.roundRect(x,y,w,h,radius);
+    ctx.fillStyle=fill;
+    ctx.fill();
+    if (stroke) {
+        ctx.strokeStyle=stroke;
+        ctx.lineWidth=2;
+        ctx.stroke();
+    }
+}
+
+function line(x1,y1,x2,y2,color,width=2) {
+    ctx.beginPath();
+    ctx.moveTo(x1,y1);
+    ctx.lineTo(x2,y2);
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.stroke();
+}
+
+function disc(x,y,r,fill,outline="#263e55") {
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=fill;
+    ctx.fill();
+    if (outline) { ctx.strokeStyle=outline; ctx.lineWidth=2; ctx.stroke(); }
+}
+
+function label(text,x,y,color="#29435d",size=14) {
+    ctx.fillStyle=color;
+    ctx.font="700 "+size+"px system-ui, sans-serif";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText(text,x,y);
+}
+
+function chevron(x,y,s,color,down=false) {
+    line(x-s,y-s,x,y,color,3);
+    if (down) line(x,y,x+s,y-s,color,3);
+    else line(x,y,x-s,y+s,color,3);
+}
+
+function drawDeck(floor) {
+    if (floor.id==="bridge") return;
+    const width=floor.right-floor.left;
+    ctx.fillStyle="#8198ab";
+    ctx.fillRect(floor.left,floor.y,width,HEIGHT-floor.y);
+    for (let x=floor.left+25;x<floor.right;x+=92) {
+        if (x<view.left-100 || x>view.right+100) continue;
+        line(x,floor.y+20,x,HEIGHT-9,"#678297",1);
+        disc(x+7,floor.y+14,2,"#c1d0d9",null);
+    }
+    plate(floor.left,floor.y,width,12,"#c8d7e2","#223e59",2);
+    line(floor.left+3,floor.y+3,floor.right-3,floor.y+3,"#f1f8fa",2);
+}
+
+function drawHazard(hazard) {
+    const width=hazard.right-hazard.left;
+    if (hazard.type==="bulkhead") {
+        plate(hazard.left,hazard.top,width,hazard.bottom-hazard.top,"#586d84","#233c54",6);
+        plate(hazard.left+8,hazard.top+12,width-16,35,"#8299ab","#3e5870",3);
+        line(hazard.left+12,hazard.bottom-13,hazard.right-12,hazard.bottom-13,"#efc268",5);
+        return;
+    }
+    plate(hazard.left,hazard.top,width,hazard.bottom-hazard.top,"#db6568b0","#a3404a",3);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(hazard.left,hazard.top,width,hazard.bottom-hazard.top); ctx.clip();
+    for (let x=hazard.left-220;x<hazard.right;x+=18)
+        line(x,hazard.bottom,x+hazard.bottom-hazard.top,hazard.top,"#ffe0ad",3);
+    ctx.restore();
+}
+
+function drawMachine(machine) {
+    const {x,y,type,color}=machine;
+    const tint=COLORS[color];
+    const active=run?.energized(color) ?? false;
+    const lit=active ? tint.ink : tint.body;
+    const railOn=active || run?.fired.has(machine.id);
+    switch (type) {
+        case "spring":
+            plate(x-28,y-13,56,14,"#354b65");
+            for(let i=0;i<4;i++) line(x-11,y-11-i*4,x+11,y-14-i*4,"#8099b0",3);
+            plate(x-29,y-31,58,13,lit);
+            break;
+        case "flipper":
+            plate(x-16,y-13,32,33,"#a1b8c8");
+            line(x,y,x+60,y+(active?-23:7),"#253d57",12);
+            line(x,y,x+60,y+(active?-23:7),lit,8);
+            disc(x,y,8,"#d9eef9");
+            break;
+        case "speed":
+        case "brake":
+            plate(x-38,y-17,76,15,lit);
+            if (type==="speed") for (let dx=-12;dx<=14;dx+=13) chevron(x+dx,y-10,5,"#2d4056");
+            else for (let dx=-14;dx<=14;dx+=14) line(x+dx,y-14,x+dx,y-5,"#d9fae9",4);
+            break;
+        case "piston":
+            line(x,99,x,y,"#425d76",14);
+            plate(x-29,y-26,58,40,lit);
+            plate(x-13,y+9,26,24,"#82b4e1");
+            chevron(x,y+46,6,"#295a85",true);
+            break;
+        case "rail":
+            plate(x-24,y-14,48,14,"#506b80");
+            line(x-49,y-7,x+39,y-(railOn?43:7),"#233c56",12);
+            line(x-49,y-7,x+39,y-(railOn?43:7),lit,8);
+            disc(x,y-12,9,"#d3e5ee");
+            break;
+        case "clamp":
+            line(x,104,x,y-15,"#48687f",7);
+            plate(x-28,y-8,56,25,lit);
+            line(x-25,y+13,x-14,y+44,"#254567",6);
+            line(x+25,y+13,x+14,y+44,"#254567",6);
+            break;
+        case "jet":
+            plate(x-15,y-16,28,32,lit);
+            chevron(x+6,y,6,"#283e55");
+            if (active) for (let i=0;i<3;i++) line(x+15,y-9+i*8,x+59-i*8,y-9+i*8,"#f5c16c",3);
+            break;
+        case "bridge":
+            plate(x-99,y-16,16,26,"#5f7e93");
+            plate(x+83,y-16,16,26,"#5f7e93");
+            if (run?.holds.has("green")) plate(4125,y,180,12,lit,"#23543e",2);
+            else {
+                ctx.setLineDash([7,7]);
+                line(4125,y,4305,y,"#477759",2);
+                ctx.setLineDash([]);
+            }
+            break;
+    }
+    if (fullMap || type!=="bridge") {
+        const above={ spring:47,flipper:31,speed:29,brake:29,piston:43,rail:55,clamp:23,jet:30,bridge:28 };
+        const sx=type==="flipper"?x+18:x;
+        label(machine.label,sx,y-above[type],"#263f58",fullMap?31:13);
+    }
+}
+
+function drawPit(left,right,y) {
+    ctx.fillStyle="#284258";
+    ctx.fillRect(left,y,right-left,HEIGHT-y);
+    ctx.fillStyle="#9f555e";
+    for(let x=left+2;x+19<right;x+=19) {
+        ctx.beginPath(); ctx.moveTo(x,HEIGHT-3); ctx.lineTo(x+9,HEIGHT-23); ctx.lineTo(x+18,HEIGHT-3); ctx.fill();
+    }
+}
+
+function drawPlayer(p) {
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    disc(0,0,14,"#ffcd50");
+    plate(-10,4,20,11,"#f3f8fc","#25425c",4);
+    line(-3,5,-3,14,"#729eb5",2);
+    disc(5,-4,2.1,"#223647",null);
+    ctx.fillStyle="#dd8b38";
+    ctx.beginPath(); ctx.moveTo(13,-4); ctx.lineTo(20,0); ctx.lineTo(13,3); ctx.fill();
+    ctx.restore();
+}
+
+function draw() {
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    const width=canvas.clientWidth;
+    const height=canvas.clientHeight;
+    if (canvas.width!==Math.round(width*dpr) || canvas.height!==Math.round(height*dpr)) {
+        canvas.width=Math.round(width*dpr);
+        canvas.height=Math.round(height*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.fillStyle="#12283d";
+    ctx.fillRect(0,0,width,height);
+    const p=run?.player ?? {x:72,y:374};
+    const scale=fullMap ? Math.min((width-24)/WIDTH,(height-24)/HEIGHT) : height/HEIGHT;
+    const across=width/scale;
+    const left=fullMap ? 0 : clamp(p.x-across*.31,0,Math.max(0,WIDTH-across));
+    const gapX=fullMap || across>WIDTH ? (width-WIDTH*scale)/2 : 0;
+    const gapY=fullMap ? (height-HEIGHT*scale)/2 : 0;
+    view={left,right:left+across};
+    ctx.save();
+    ctx.translate(gapX-left*scale,gapY);
+    ctx.scale(scale,scale);
+    ctx.beginPath(); ctx.rect(0,0,WIDTH,HEIGHT); ctx.clip();
+    ctx.fillStyle="#d7e8f2"; ctx.fillRect(0,0,WIDTH,HEIGHT);
+    for (let x=Math.max(0,Math.floor(left/96)*96);x<Math.min(WIDTH,view.right+96);x+=96) {
+        for(let y=56;y<HEIGHT;y+=76) {
+            plate(x+2,y+2,92,72,(x/96+y)%3===0 ? "#d0e3ef" : "#dfedf5","#c2d8e6",5);
+            disc(x+9,y+10,1.7,"#9ebbcf",null);
+        }
+        if (x%288===0) plate(x+25,67,126,11,"#f0fbfe","#95b3c9",5);
+    }
+    for (const [a,b,y] of [[384,722,423],[1233,1494,423],[2036,2240,430],[3228,3650,488],[4125,4305,488]])
+        drawPit(a,b,y);
+    for (const floor of FLOORS) if (floor.right>view.left && floor.left<view.right) drawDeck(floor);
+    ctx.fillStyle="#718da3";
+    ctx.beginPath(); ctx.moveTo(1198,388); ctx.lineTo(1233,369); ctx.lineTo(1233,388); ctx.fill();
+    line(1198,388,1233,369,"#253e57",3);
+    for (const hazard of HAZARDS) if (hazard.right>view.left && hazard.left<view.right) drawHazard(hazard);
+    plate(1674,301,32,87,"#647f96");
+    disc(1690,315,5,p.vx>185?"#f77972":"#5ae5ad");
+    if (p.vx>185) line(1690,323,1690,385,"#ec7071",6);
+    label("속도 검사",1690,285);
+    chevron(2775,396,7,"#344e69",true);
+    chevron(2796,424,7,"#344e69",true);
+    for (const machine of MACHINES) if (machine.x>view.left-120 && machine.x<view.right+120) drawMachine(machine);
+    for(const effect of run?.effects ?? []) {
+        const age=run.time-effect.at;
+        if(age>.38) continue;
+        ctx.globalAlpha=1-age/.38;
+        disc(effect.x,effect.y,12+age*95,"#ffffff00",COLORS[effect.color].body);
+        ctx.globalAlpha=1;
+    }
+    plate(4484,352,63,78,"#2d7b85","#235768",10);
+    plate(4493,360,44,59,"#79b8bb","#367987",7);
+    disc(4528,392,3,"#e8faf7",null);
+    label("EXIT",4515,338,"#245a64",fullMap?27:16);
+    label("START",72,326,"#2d4b66",fullMap?27:16);
+    drawPlayer(p);
+    ctx.fillStyle="#294760";
+    ctx.fillRect(0,0,WIDTH,31);
+    ctx.fillRect(0,HEIGHT-5,WIDTH,5);
+    ctx.fillStyle="#7999af";
+    ctx.fillRect(0,28,WIDTH,3);
+    if(fullMap) {
+        for(let i=0;i<SECTIONS.length;i++) {
+            const from=SECTIONS[i].from;
+            const to=SECTIONS[i+1]?.from??WIDTH;
+            if(i>0) line(from,33,from,HEIGHT-6,"#47729280",2.5);
+            label(SECTIONS[i].name,(from+to)/2,15,"#edfbff",26);
+        }
+    }
+    ctx.restore();
+}
+
+function frame(now) {
+    const delta=last ? Math.min(.05,(now-last)/1000) : 0;
+    last=now;
+    if (run?.phase==="playing" && !fullMap) {
+        accumulator+=delta;
+        while(accumulator>=STEP) {
+            run.step(STEP);
+            accumulator-=STEP;
+        }
+    }
+    draw();
+    paintReadout();
+    requestAnimationFrame(frame);
+}
+
+paintReadout();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

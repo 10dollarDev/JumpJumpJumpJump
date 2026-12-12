@@ -94,12 +94,15 @@ namespace JumpJumpJumpJump.ChapterB
         private static readonly Color WireBlue = new(.16f, .39f, .93f);
         private static readonly Color WireWhite = new(.91f, .98f, 1f);
         private static readonly Color WireIdleTint = new(.64f, .78f, .9f);
+        private static readonly Color WirePreview = new(.17f, .37f, .65f, .7f);
+        private static readonly int MainTexture = Shader.PropertyToID("_MainTex");
         private static readonly Color LaserAmber = new(.78f, .37f, .04f), LaserRed = new(.86f, .18f, .1f);
         private static readonly Color LaserWhite = new(1f, .94f, .73f);
 
         [SerializeField] private Rect arena;
         [SerializeField] private Rect laserView;
         [SerializeField] private Transform hub;
+        [SerializeField] private Collider2D leftWall, rightWall;
         [SerializeField] private ArenaButton[] buttons;
         [SerializeField] private Collider2D[] recoveries;
         [SerializeField] private Beam[] wires;
@@ -118,6 +121,8 @@ namespace JumpJumpJumpJump.ChapterB
         private BoxCollider2D bodyCollider;
         private PlayerJump jump;
         private SpriteRenderer hubRenderer;
+        private Texture2D wireDashTexture;
+        private MaterialPropertyBlock wireDashProperties;
         private System.Random laserRandom;
         private readonly ContactPoint2D[] buttonContacts = new ContactPoint2D[16];
         private int direction = 1;
@@ -137,6 +142,12 @@ namespace JumpJumpJumpJump.ChapterB
             bodyCollider = GetComponent<BoxCollider2D>();
             jump = GetComponent<PlayerJump>();
             hubRenderer = hub.GetComponent<SpriteRenderer>();
+        }
+
+        public override void OnDestroy()
+        {
+            if (wireDashTexture) Destroy(wireDashTexture);
+            base.OnDestroy();
         }
 
         public override void OnNetworkSpawn() => operatorSlot.OnValueChanged += OnOperatorChanged;
@@ -249,6 +260,8 @@ namespace JumpJumpJumpJump.ChapterB
         private void CheckWall(Collision2D collision)
         {
             if (!IsSpawned || !IsServer || !character.GameplayEnabled) return;
+            // 일방통행 발판은 윗면 착지에만 쓰고, 좌우 방향은 바깥 벽에서만 바꿉니다.
+            if (collision.collider != leftWall && collision.collider != rightWall) return;
             for (int i = 0; i < collision.contactCount; i++)
             {
                 Vector2 normal = collision.GetContact(i).normal;
@@ -383,17 +396,54 @@ namespace JumpJumpJumpJump.ChapterB
 
         private void DrawRotatingWires(View state)
         {
-            bool live = state.Hits < BossHealth && WireIsActive(state.Elapsed);
+            bool running = state.Hits < BossHealth;
+            bool live = running && WireIsActive(state.Elapsed);
             hub.rotation = Quaternion.Euler(0f, 0f, WireAngle(state.Elapsed) * Mathf.Rad2Deg);
             hubRenderer.color = live ? Color.white : WireIdleTint;
             for (int i = 0; i < wires.Length; i++)
             {
                 Beam wire = wires[i];
-                SetBeamVisible(wire, live);
-                if (!live) continue;
+                wire.Halo.enabled = wire.Core.enabled = live;
+                wire.Body.enabled = running;
+                if (!running) continue;
                 WireEndpoints(state.Elapsed, i, out Vector2 start, out Vector2 end);
-                DrawBeam(wire, start, end, WireBlue, WireWhite, .64f, .20f, .072f, state.Elapsed, true);
+                if (live)
+                {
+                    if (wire.Body.textureMode == LineTextureMode.Tile)
+                    {
+                        wire.Body.textureMode = LineTextureMode.Stretch;
+                        wire.Body.SetPropertyBlock(null);
+                    }
+                    DrawBeam(wire, start, end, WireBlue, WireWhite, .64f, .20f, .072f, state.Elapsed, true);
+                }
+                else
+                {
+                    if (wireDashProperties == null) CreateWireDashTexture();
+                    if (wire.Body.textureMode != LineTextureMode.Tile)
+                    {
+                        wire.Body.textureMode = LineTextureMode.Tile;
+                        wire.Body.SetPropertyBlock(wireDashProperties);
+                    }
+                    SetLine(wire.Body, start, end, .105f, WirePreview);
+                }
             }
+        }
+
+        private void CreateWireDashTexture()
+        {
+            // 한 타일에 보이는 구간과 투명한 구간을 만들어 같은 간격으로 반복합니다.
+            wireDashTexture = new Texture2D(16, 1, TextureFormat.RGBA32, false)
+            {
+                name = "Rotating Wire Preview Dashes",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Point
+            };
+            var pixels = new Color32[16];
+            for (int i = 0; i < 9; i++) pixels[i] = new Color32(255, 255, 255, 255);
+            wireDashTexture.SetPixels32(pixels);
+            wireDashTexture.Apply(false, true);
+            wireDashProperties = new MaterialPropertyBlock();
+            wireDashProperties.SetTexture(MainTexture, wireDashTexture);
         }
 
         private void ApplyButtonArt(View state)

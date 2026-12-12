@@ -13,9 +13,7 @@ namespace JumpJumpJumpJump.ChapterB
         {
             string direction = stage.GravityUp ? "UP" : "DOWN";
             SetText(gravity, $"GRAVITY  {direction}    {stage.Elapsed:F2}s");
-            SetText(gates, stage.ShowLaserTiming
-                ? $"<color=#FFD28B>{stage.GetLaserStatus(0)}</color>    <color=#FFD28B>{stage.GetLaserStatus(1)}</color>"
-                : !stage.GreenOpen ? "GREEN CLOSED"
+            SetText(gates, !stage.GreenOpen ? "GREEN CLOSED"
                 : stage.DropClosed ? "DROP FLOOR CLOSED" : "GREEN OPEN");
             SetText(nextPlayer, stage.Mode == LabGravityMode.Relay && stage.LastSlot >= 0
                 ? LastSlotLabel(stage.LastSlot) : string.Empty);

@@ -996,6 +996,8 @@ MonoBehaviour:
     width: 35.2
     height: 20.72
   hub: {fileID: 516779262}
+  leftWall: {fileID: 1721396785}
+  rightWall: {fileID: 1306097086}
   buttons:
   - Plate: {fileID: 1779630805}
     Color: {r: 0.95, g: 0.35, b: 0.39, a: 1}

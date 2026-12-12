@@ -77,7 +77,6 @@ namespace JumpJumpJumpJump.ChapterB
         private const float SpringAcceleration = 34.3808f;
         private const float RetainedFlipVelocity = .60f;
         private const float ProjectileSpeed = 22.08f;
-        private const float ProjectilePeriod = 3.6f;
         private const float LaserPeriod = 4f, LaserOnSeconds = 2f;
         private const byte DropBit = 4;
         private static readonly Color BeamOff = new(.64f, .36f, .1f, .42f);
@@ -88,9 +87,10 @@ namespace JumpJumpJumpJump.ChapterB
         [SerializeField] private Laser[] lasers;
         [SerializeField] private Sprite laserIdleArt, laserActiveArt;
         [SerializeField] private Saw[] saws;
+        [SerializeField, Min(0.1f), Tooltip("한 발사기가 같은 줄에 다시 발사할 때까지의 시간")]
+        private float projectilePeriod = 2.2f;
         [SerializeField] private Shooter[] shooters;
         [SerializeField] private Transform leftWall, rightWall;
-        [SerializeField] private BoxCollider2D laserCeiling, laserFloor;
         [SerializeField, Min(0f)] private float moveSpeed = 7.936f;
         [SerializeField] private BoxCollider2D exit;
         [SerializeField] private SpriteRenderer chick;
@@ -119,9 +119,6 @@ namespace JumpJumpJumpJump.ChapterB
         public bool GreenOpen => (display.Value.Gates & 1) != 0;
         public bool BlueOpen => (display.Value.Gates & 2) != 0;
         public bool DropClosed => (display.Value.Gates & DropBit) != 0;
-        public bool ShowLaserTiming => laserCeiling && laserFloor
-            && transform.position.y <= laserCeiling.bounds.max.y
-            && transform.position.y >= laserFloor.bounds.min.y;
         public float Elapsed => display.Value.Seconds;
         public LabGravityMode Mode => display.Value.Mode;
         public int LastSlot => display.Value.LastSlotPlusOne - 1;
@@ -281,14 +278,14 @@ namespace JumpJumpJumpJump.ChapterB
             {
                 Vector2 normal = collision.GetContact(i).normal;
                 if (Mathf.Abs(normal.x) <= Mathf.Abs(normal.y) || normal.x * travelDirection >= 0f) continue;
-                ReverseTravel();
+                SetTravelDirection(-travelDirection);
                 return;
             }
         }
 
-        private void ReverseTravel()
+        private void SetTravelDirection(int direction)
         {
-            travelDirection = -travelDirection;
+            travelDirection = direction;
             Vector2 velocity = body.linearVelocity;
             velocity.x = moveSpeed * travelDirection;
             body.linearVelocity = velocity;
@@ -324,7 +321,7 @@ namespace JumpJumpJumpJump.ChapterB
             if (projectileIndices.TryGetValue(other, out int shooter))
             {
                 var state = display.Value;
-                if (!TryBounceProjectile(ref state, shooter)) return;
+                if (!TryApplyProjectileHit(ref state, shooter)) return;
                 other.gameObject.SetActive(false);
                 display.Value = state;
             }
@@ -347,14 +344,14 @@ namespace JumpJumpJumpJump.ChapterB
             }
         }
 
-        // 같은 탄의 접촉이 여러 프레임 들어와도 한 번만 가로 진행 방향을 바꿉니다.
-        private bool TryBounceProjectile(ref Display state, int shooter)
+        // 투사체는 한 번만 판정하며 진행 방향을 항상 오른쪽 가시 벽으로 설정합니다.
+        private bool TryApplyProjectileHit(ref Display state, int shooter)
         {
             int bit = 1 << shooter;
             if ((state.HitProjectiles & bit) != 0) return false;
             state.HitProjectiles |= (byte)bit;
-            ReverseTravel();
-            state.FacesRight = travelDirection > 0;
+            SetTravelDirection(1);
+            state.FacesRight = true;
             return true;
         }
 
@@ -400,18 +397,10 @@ namespace JumpJumpJumpJump.ChapterB
                 button.Art.color = (button.OnCeiling ? GreenOpen : BlueOpen) ? new Color(.44f, .54f, .63f) : Color.white;
         }
 
-        private static int ShotIndex(double time, float offset) => (int)Math.Floor((time - offset) / ProjectilePeriod);
+        private int ShotIndex(double time, float offset) => (int)Math.Floor((time - offset) / projectilePeriod);
 
         private static float LaserPhase(float elapsedSeconds, float offset)
             => Mathf.Repeat(elapsedSeconds + offset, LaserPeriod);
-
-        internal string GetLaserStatus(int index)
-        {
-            float phase = LaserPhase(Elapsed, lasers[index].Offset);
-            bool on = phase < LaserOnSeconds;
-            float remaining = (on ? LaserOnSeconds : LaserPeriod) - phase;
-            return $"L{index + 1} {(on ? "ON" : "OFF")} {remaining:0.0}s";
-        }
 
         private void UpdateThreats(Display state)
         {
@@ -432,7 +421,7 @@ namespace JumpJumpJumpJump.ChapterB
             for (int i = 0; i < shooters.Length; i++)
             {
                 var gun = shooters[i];
-                float x = leftWall.position.x + (float)((time - gun.Offset) % ProjectilePeriod) * ProjectileSpeed;
+                float x = leftWall.position.x + (float)((time - gun.Offset) % projectilePeriod) * ProjectileSpeed;
                 bool fired = time >= gun.Offset && x <= rightWall.position.x + .512f
                     && (state.HitProjectiles & (1 << i)) == 0;
                 gun.Projectile.gameObject.SetActive(fired);
