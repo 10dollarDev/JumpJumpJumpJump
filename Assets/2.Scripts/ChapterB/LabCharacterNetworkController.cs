@@ -53,13 +53,16 @@ namespace JumpJumpJumpJump.ChapterB
         private uint localSequence;
         private bool started;
         private bool gameplayEnabled;
+        private bool movementAllowed;
         private bool localPressed;
+        private bool menuPauseObserved;
 
         public LabGamePhase Phase => phase.Value;
         public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
         public string Status => GetStatus();
         internal bool GameplayEnabled => gameplayEnabled;
-        public bool CanRetryStage => IsSpawned && connection && connection.IsGameReady && connection.Players.Count >= 2
+        public bool CanRetryStage => IsSpawned && IsServer && connection && !connection.IsMenuPaused
+            && connection.IsGameReady && connection.Players.Count >= 2
             && (phase.Value == LabGamePhase.Playing || phase.Value == LabGamePhase.Cleared);
 
         // 스폰 전에 이동과 권한 처리를 잠가 먼저 로딩한 호스트의 단독 진행을 막습니다.
@@ -100,11 +103,11 @@ namespace JumpJumpJumpJump.ChapterB
                 nextHeartbeat = now + 0.5;
                 ReportHeartbeatRpc(IsHostResponsive(now));
             }
-            if (IsServer && started && connection && connection.IsGameReady && roster.Count >= 2)
+            if (IsServer && started && connection && connection.IsGameReady && !connection.IsMenuPaused && roster.Count >= 2)
             {
-                if (phase.Value == LabGamePhase.Retrying && now >= retryAt)
+                if (phase.Value == LabGamePhase.Retrying && Time.timeAsDouble >= retryAt)
                     RestartStage();
-                else if (phase.Value == LabGamePhase.Cleared && now >= continueAt
+                else if (phase.Value == LabGamePhase.Cleared && Time.timeAsDouble >= continueAt
                     && connection.CanReturnToStageSelection && AllPlayersResponsive(now))
                 {
                     continueAt = double.PositiveInfinity;
@@ -120,7 +123,7 @@ namespace JumpJumpJumpJump.ChapterB
             if (!Application.isFocused || keyboard == null) return;
             if (phase.Value == LabGamePhase.WaitingForStageSetup)
             {
-                if (keyboard.spaceKey.wasPressedThisFrame && connection && connection.IsGameReady && LocalPlayerSlot >= 0)
+                if (keyboard.spaceKey.wasPressedThisFrame && connection && !connection.IsMenuPaused && connection.IsGameReady && LocalPlayerSlot >= 0)
                     SubmitStageSetupRpc(inputWindow.Value);
                 return;
             }
@@ -159,7 +162,7 @@ namespace JumpJumpJumpJump.ChapterB
             if (!CanResolveStage()) return false;
             SetPhase(LabGamePhase.Cleared);
             RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
-            continueAt = Time.realtimeSinceStartupAsDouble + clearTransitionDelaySeconds;
+            continueAt = Time.timeAsDouble + clearTransitionDelaySeconds;
             return true;
         }
 
@@ -170,7 +173,7 @@ namespace JumpJumpJumpJump.ChapterB
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void SubmitJumpInputRpc(uint sequence, uint window, bool pressed, RpcParams rpcParams = default)
         {
-            if (!IsServer || phase.Value != LabGamePhase.Playing || !connection || !connection.IsGameReady
+            if (!IsServer || !gameplayEnabled || phase.Value != LabGamePhase.Playing || !connection || !connection.IsGameReady
                 || !AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)) return;
             if (!inputGate.TryAccept(rpcParams.Receive.SenderClientId, sequence, window,
                 inputWindow.Value, pressed, out int slot)) return;
@@ -181,18 +184,10 @@ namespace JumpJumpJumpJump.ChapterB
             else if (permissions.UsesDefaultJump) jump.ReleaseJumpForPlayer(slot);
         }
 
-        // 각 PC에서 누른 재시도 버튼도 호스트의 단일 재시도 흐름으로 전달합니다.
+        // R로 요청하는 수동 재시작은 호스트에서만 실행합니다.
         public void RequestRetry()
         {
-            if (CanRetryStage) RequestRetryRpc(inputWindow.Value);
-        }
-
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        private void RequestRetryRpc(uint window, RpcParams rpcParams = default)
-        {
-            if (!IsServer || !CanRetryStage || window != inputWindow.Value
-                || !roster.Contains(rpcParams.Receive.SenderClientId)) return;
-            BeginRetry();
+            if (CanRetryStage) BeginRetry();
         }
 
         // 호스트가 확정한 스테이지 ID를 그 판의 각 PC에서 자기 진행도에 기록합니다.
@@ -205,7 +200,7 @@ namespace JumpJumpJumpJump.ChapterB
 
         private void BeginRetry()
         {
-            retryAt = Time.realtimeSinceStartupAsDouble + retryDelaySeconds;
+            retryAt = Time.timeAsDouble + retryDelaySeconds;
             SetPhase(LabGamePhase.Retrying);
         }
 
@@ -229,6 +224,14 @@ namespace JumpJumpJumpJump.ChapterB
         private void OnRoomChanged()
         {
             if (!IsSpawned) return;
+            bool paused = connection && connection.IsMenuPaused;
+            if (paused != menuPauseObserved)
+            {
+                menuPauseObserved = paused;
+                // 메뉴를 여닫는 동안 지연된 점프 입력이 재개 직후 실행되지 않도록 합니다.
+                AdvanceInputWindow();
+                inputGate.ClearPressed();
+            }
             if (IsServer)
             {
                 if (!connection || !connection.IsInRoom) SetPhase(LabGamePhase.Disconnected);
@@ -304,7 +307,7 @@ namespace JumpJumpJumpJump.ChapterB
         private void SubmitStageSetupRpc(uint window, RpcParams rpcParams = default)
         {
             if (!IsServer || stageRoleRules == null || phase.Value != LabGamePhase.WaitingForStageSetup
-                || window != inputWindow.Value || !connection || !connection.IsGameReady || !RosterMatches()) return;
+                || window != inputWindow.Value || !connection || connection.IsMenuPaused || !connection.IsGameReady || !RosterMatches()) return;
             int slot = roster.IndexOf(rpcParams.Receive.SenderClientId);
             if (slot < 0 || !stageRoleRules.TrySelect(slot) || !permissions.InitializeOnlineGame(roster.Count)) return;
             SetPhase(AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)
@@ -341,13 +344,19 @@ namespace JumpJumpJumpJump.ChapterB
         // 서버의 시작 신호와 로컬 연결·인원 정보가 모두 준비된 경우에만 플레이합니다.
         private void ApplyGameplayState()
         {
-            bool enabled = IsSpawned && connection && connection.IsInRoom && connection.IsGameReady
+            bool ready = IsSpawned && connection && connection.IsInRoom && connection.IsGameReady
                 && phase.Value == LabGamePhase.Playing && IsHostResponsive(Time.realtimeSinceStartupAsDouble)
                 && permissions.PlayerCount == connection.Players.Count;
+            // 메뉴를 열어도 핀볼 등 스테이지에서 관리하는 물리 속도를 덮어쓰지 않습니다.
+            if (ready != movementAllowed)
+            {
+                movementAllowed = ready;
+                movement.SetGameplayEnabled(ready);
+            }
+            bool enabled = ready && !connection.IsMenuPaused;
             if (enabled == gameplayEnabled) return;
             gameplayEnabled = enabled;
             if (!enabled) localPressed = false;
-            movement.SetGameplayEnabled(enabled);
             jump.SetGameplayEnabled(enabled && permissions.UsesDefaultJump);
             permissions.SetGameplayEnabled(enabled);
         }
@@ -432,6 +441,8 @@ namespace JumpJumpJumpJump.ChapterB
             if (jump) jump.SetGameplayEnabled(false);
             if (permissions) permissions.SetGameplayEnabled(false);
             gameplayEnabled = false;
+            movementAllowed = false;
+            menuPauseObserved = false;
             localPressed = false;
         }
     }

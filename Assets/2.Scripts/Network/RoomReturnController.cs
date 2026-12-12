@@ -51,6 +51,9 @@ namespace JumpJumpJumpJump.Networking
             Instance = this;
             if (!connection) connection = GetComponent<RoomConnection>();
             DontDestroyOnLoad(gameObject);
+            var menu = Resources.Load<GameObject>("UI/GameMenuCanvas");
+            if (menu && Instantiate(menu, transform).TryGetComponent(out GameMenuCanvas view))
+                view.Initialize(this, titleSceneName);
             if (connection && pendingNotice != null)
             {
                 string notice = pendingNotice;
