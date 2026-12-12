@@ -82,15 +82,19 @@ namespace JumpJumpJumpJump.ChapterC
         private const float PincerSpeedB = 302f * Unit;
         private const float FootToCenter = .375f;
         private const float CollapseDelay = .34f;
-        private const float UpperPlateX = 1029f * Unit;
+        private const float UpperGapX = 646f * Unit;
+        private const float LoftEndX = 809f * Unit;
+        private const float MiddleLandingX = LoftEndX + .65f;
+        private const float BridgeGapX = 706f * Unit;
+        private const float GalleryLandingX = BridgeGapX + .65f;
         private const float UpperWolfStartX = 92f * Unit;
-        private const float UpperWolfOpeningSpeed = 180f * Unit;
+        private const float UpperWolfOpeningSpeed = 205f * Unit;
         private const float UpperWolfSprintX = 480f * Unit;
         private const float UpperWolfSprintSpeed = 234f * Unit;
-        private const float MiddleWolfSpeed = 200f * Unit;
-        private const float LowerWolfSpeed = 170f * Unit;
-        private const float BridgeWolfSpeed = 185f * Unit;
-        private const float GalleryWolfSpeed = 215f * Unit;
+        private const float MiddleWolfSpeed = 222f * Unit;
+        private const float LowerWolfSpeed = 175f * Unit;
+        private const float BridgeWolfSpeed = 210f * Unit;
+        private const float GalleryWolfSpeed = 232f * Unit;
         private const float TunnelEntryX = 1360f * Unit;
         private const float LeftChaseEntryX = 209f * Unit;
         private const float RightCheckpointX = 1359f * Unit;
@@ -304,8 +308,8 @@ namespace JumpJumpJumpJump.ChapterC
             switch (state.Beat)
             {
                 case Beat.UpperChase:
-                    if (position.x >= 1085f * Unit && UpperWolfX(time) >= UpperPlateX)
-                        SetBeat(Beat.DropGate, now);
+                    if (position.x >= 1085f * Unit)
+                        SetBeat(Beat.DropGate, now, UpperWolfX(time));
                     break;
                 case Beat.DropGate:
                     if (OnFloor(MiddleY) && !movement.IsMovingRight && position.x <= RightCheckpointX)
@@ -404,37 +408,58 @@ namespace JumpJumpJumpJump.ChapterC
 
         private static float UpperWolfX(float time)
         {
-            // Give the first crate room, then pick up speed so the wolf still reaches the gate before the drop.
+            // Distance along the chase timeline, including time spent descending.
             float openingTime = (UpperWolfSprintX - UpperWolfStartX) / UpperWolfOpeningSpeed;
             float x = UpperWolfStartX + UpperWolfOpeningSpeed * Mathf.Min(time, openingTime) +
                 UpperWolfSprintSpeed * Mathf.Max(0f, time - openingTime);
-            return Mathf.Min(UpperPlateX, x);
+            return x;
         }
-        private static float MiddleWolfX(float time) => Mathf.Min(TunnelEntryX, 720f * Unit + MiddleWolfSpeed * time);
-        private static float GalleryWolfX(float time) => Mathf.Min(TunnelEntryX, 720f * Unit + GalleryWolfSpeed * time);
+        private static float MiddleWolfX(float time) => Mathf.Min(TunnelEntryX, MiddleLandingX + MiddleWolfSpeed * time);
+        private static float GalleryWolfX(float time) => Mathf.Min(TunnelEntryX, GalleryLandingX + GalleryWolfSpeed * time);
 
-        private static float Hop(float x, float from, float to, float height)
-            => Mathf.Sin(Mathf.PI * Mathf.InverseLerp(from, to, x)) * height;
+        private const float FallGravity = 28f;
+        private static float FallDuration(float top, float bottom) => Mathf.Sqrt(2f * (top - bottom) / FallGravity);
+
+        private static WolfPose Fall(float edge, float top, float bottom, float time)
+        {
+            float duration = FallDuration(top, bottom);
+            float t = Mathf.Min(time, duration);
+            return new WolfPose(edge + .65f * t / duration, Mathf.Max(bottom, top - .5f * FallGravity * t * t), true);
+        }
+
+        private static WolfPose UpperRoute(float distance)
+        {
+            if (distance <= UpperGapX) return new WolfPose(distance, UpperY, true);
+            float time = (distance - UpperGapX) / UpperWolfSprintSpeed;
+            float firstFall = FallDuration(UpperY, LoftY);
+            if (time < firstFall) return Fall(UpperGapX, UpperY, LoftY, time);
+            float loftStart = UpperGapX + .65f;
+            float walk = (LoftEndX - loftStart) / MiddleWolfSpeed;
+            time -= firstFall;
+            if (time < walk) return new WolfPose(loftStart + MiddleWolfSpeed * time, LoftY, true);
+            return Fall(LoftEndX, LoftY, MiddleY, time - walk);
+        }
 
         private static WolfPose PoseA(CourseState state, float time)
         {
             switch (state.Beat)
             {
                 case Beat.UpperChase:
-                    float upperX = UpperWolfX(time);
-                    return new WolfPose(upperX, UpperY + Hop(upperX, 397f * Unit, 491f * Unit, .91f) +
-                        Hop(upperX, 628f * Unit, 731f * Unit, .87f), true);
+                    return UpperRoute(UpperWolfX(time));
                 case Beat.DropGate:
-                    return time < .62f ? new WolfPose(UpperPlateX - 180f * Unit * time, UpperY, false, false) : default;
+                    return UpperRoute(state.OriginX + UpperWolfSprintSpeed * time);
+                case Beat.MiddleChase:
+                    return new WolfPose(MiddleWolfX(time), MiddleY, true);
                 case Beat.LowerChase:
                     float lowerX = 139f * Unit + LowerWolfSpeed * time;
-                    return new WolfPose(lowerX, BridgeY + Hop(lowerX, 244f * Unit, 326f * Unit, .64f), true);
+                    return new WolfPose(lowerX, BridgeY, true);
                 case Beat.Bridge:
                     float bridgeStart = state.OriginX > .1f ? state.OriginX : 298f * Unit;
                     float bridgeX = bridgeStart + BridgeWolfSpeed * time;
-                    if (bridgeX >= 1150f * Unit) return default;
-                    return new WolfPose(bridgeX, BridgeY + Hop(bridgeX, 677f * Unit, 814f * Unit, .92f) +
-                        Hop(bridgeX, 846f * Unit, 955f * Unit, .87f), true);
+                    return bridgeX <= BridgeGapX ? new WolfPose(bridgeX, BridgeY, true) :
+                        Fall(BridgeGapX, BridgeY, GalleryY, (bridgeX - BridgeGapX) / BridgeWolfSpeed);
+                case Beat.GalleryChase:
+                    return new WolfPose(GalleryWolfX(time), GalleryY, true);
                 case Beat.FinalApproach:
                     float aStart = 300f * Unit;
                     float launchX = ImpactPlateX - PincerOffset - PincerSpeedA * PincerDuration(PincerEntry);
@@ -454,10 +479,6 @@ namespace JumpJumpJumpJump.ChapterC
         {
             switch (state.Beat)
             {
-                case Beat.MiddleChase:
-                    return new WolfPose(MiddleWolfX(time), MiddleY, true);
-                case Beat.GalleryChase:
-                    return new WolfPose(GalleryWolfX(time), GalleryY, true);
                 case Beat.Pincer:
                     float remaining = Mathf.Max(0f, PincerDuration(state.OriginX) - time);
                     return new WolfPose(ImpactPlateX + PincerOffset + PincerSpeedB * remaining, LowerY, false);

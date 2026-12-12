@@ -17,7 +17,7 @@ namespace JumpJumpJumpJump.ChapterC
             public int Hits;
             public bool Left;
             public bool FollowUp;
-            public VolleyPattern Pattern, NextPattern;
+            public VolleyPattern Pattern;
             public double StartTime;
             public double PausedAt;
 
@@ -28,18 +28,18 @@ namespace JumpJumpJumpJump.ChapterC
                 serializer.SerializeValue(ref Left);
                 serializer.SerializeValue(ref FollowUp);
                 serializer.SerializeValue(ref Pattern);
-                serializer.SerializeValue(ref NextPattern);
                 serializer.SerializeValue(ref StartTime);
                 serializer.SerializeValue(ref PausedAt);
             }
 
             public bool Equals(BossState other) =>
                 Attack == other.Attack && Hits == other.Hits && Left == other.Left &&
-                FollowUp == other.FollowUp && Pattern == other.Pattern && NextPattern == other.NextPattern &&
+                FollowUp == other.FollowUp && Pattern == other.Pattern &&
                 StartTime == other.StartTime && PausedAt == other.PausedAt;
         }
 
-        private const int MaxHits = 3;
+        private const int MaxHits = 10;
+        private const int EnrageHits = 6;
         private const int VolleyWaves = 3;
         private const float ArenaEdge = 13.4f;
         private const float VolleyOriginX = 2.15f;
@@ -184,9 +184,9 @@ namespace JumpJumpJumpJump.ChapterC
             => current.Attack == Attack.Inactive ? 0f :
                 Mathf.Max(0f, (float)((current.PausedAt > 0d ? current.PausedAt : serverTime) - current.StartTime));
 
-        private static bool Enraged(BossState current) => current.Hits == MaxHits - 1;
-        private static float SlamWarning(BossState current) => Enraged(current) ? .76f : 1.14f - .12f * current.Hits;
-        private static float VolleySpeed(BossState current) => Enraged(current) ? 6.25f : 4.65f + .55f * current.Hits;
+        private static bool Enraged(BossState current) => current.Hits >= EnrageHits && current.Hits < MaxHits;
+        private static float SlamWarning(BossState current) => Enraged(current) ? .76f : 1.14f - .045f * current.Hits;
+        private static float VolleySpeed(BossState current) => Enraged(current) ? 6.5f : 4.65f + .22f * current.Hits;
         private static float VolleyWarning(BossState current) => Enraged(current) ? .68f : .92f;
         private static float VolleySpacing(BossState current)
         {
@@ -219,44 +219,49 @@ namespace JumpJumpJumpJump.ChapterC
             switch (current.Attack)
             {
                 case Attack.Entrance when time >= 1.85f:
-                    current.Left = true;
-                    Begin(Attack.Slam, current, now);
+                    BeginOpening(current, now);
                     break;
                 case Attack.Slam when time >= SlamWarning(current) + SlamDropTime + SlamImpactTime + SlamLiftTime:
-                    if (Enraged(current) && !current.FollowUp)
+                    if (!current.FollowUp && UnityEngine.Random.value < (Enraged(current) ? .75f : .25f))
                     {
                         current.FollowUp = true;
                         current.Left = !current.Left;
                         Begin(Attack.Slam, current, now);
                     }
-                    else
-                    {
-                        current.FollowUp = false;
-                        current.Pattern = current.NextPattern;
-                        current.NextPattern = current.Pattern switch
-                        {
-                            VolleyPattern.Ground => VolleyPattern.Arc,
-                            VolleyPattern.Arc => VolleyPattern.Cross,
-                            _ => VolleyPattern.Ground
-                        };
-                        Begin(Attack.Volley, current, now);
-                    }
+                    else BeginVolley(current, now, false);
                     break;
                 case Attack.Volley when time >= VolleyWarning(current) + SideDelay(current) + (VolleyWaves - 1) * VolleySpacing(current)
                         + (ArenaEdge + .45f - VolleyOriginX) / VolleySpeed(current):
-                    current.Left = !current.Left;
-                    Begin(Attack.Slam, current, now);
+                    if (!current.FollowUp && UnityEngine.Random.value < (Enraged(current) ? .55f : .25f))
+                        BeginVolley(current, now, true);
+                    else
+                    {
+                        current.FollowUp = false;
+                        current.Left = UnityEngine.Random.value < .5f;
+                        Begin(Attack.Slam, current, now);
+                    }
                     break;
                 case Attack.Enrage when time >= EnrageTime:
-                    current.Left = !current.Left;
-                    current.FollowUp = false;
-                    Begin(Attack.Slam, current, now);
-                    break;
                 case Attack.Stagger when time >= .95f:
-                    current.Left = !current.Left;
-                    Begin(Attack.Slam, current, now);
+                    BeginOpening(current, now);
                     break;
             }
+        }
+
+        private void BeginOpening(BossState current, double now)
+        {
+            current.FollowUp = false;
+            current.Left = UnityEngine.Random.value < .5f;
+            if (UnityEngine.Random.value < .5f) Begin(Attack.Slam, current, now);
+            else BeginVolley(current, now, false);
+        }
+
+        private void BeginVolley(BossState current, double now, bool followUp)
+        {
+            current.FollowUp = followUp;
+            current.Left = UnityEngine.Random.value < .5f;
+            current.Pattern = (VolleyPattern)(((int)current.Pattern + UnityEngine.Random.Range(1, 3)) % 3);
+            Begin(Attack.Volley, current, now);
         }
 
         private bool CheckCrownLanding(BossState current, double now, Bounds player)
@@ -274,7 +279,7 @@ namespace JumpJumpJumpJump.ChapterC
             jump.ResetForStageRestart();
             body.linearVelocity = new Vector2(body.linearVelocity.x, 5.6f);
             permissions.TryRecover(true, default);
-            Begin(current.Hits >= MaxHits ? Attack.Defeated : Enraged(current) ? Attack.Enrage : Attack.Stagger, current, now);
+            Begin(current.Hits >= MaxHits ? Attack.Defeated : current.Hits == EnrageHits ? Attack.Enrage : Attack.Stagger, current, now);
             return true;
         }
 
@@ -453,7 +458,7 @@ namespace JumpJumpJumpJump.ChapterC
             string message = current.Attack switch
             {
                 Attack.Entrance => "발판을 올라 머리 위 청록색 돌을 밟으세요",
-                Attack.Enrage => "광폭화 · 양쪽 주먹이 연달아 내려옵니다",
+                Attack.Enrage => "광폭화 · 주먹과 탄막이 더 빠르게 이어집니다",
                 Attack.Volley => current.Pattern switch
                 {
                     VolleyPattern.Arc => "포물선 탄막 · 탄이 오르내리는 높이를 보세요",

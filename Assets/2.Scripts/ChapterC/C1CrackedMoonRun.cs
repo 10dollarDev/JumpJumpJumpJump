@@ -28,7 +28,7 @@ namespace JumpJumpJumpJump.ChapterC
         internal static readonly float[] Wells = { 3370, Moon, 3750 };
         internal static readonly (float Cross, float Y)[] Volley =
         {
-            (863, 20), (872, 54), (881, 90), (971, 21), (980, 55), (989, 89)
+            (833, 16), (842, 36), (851, 55), (1001, 16), (1010, 36), (1019, 55)
         };
 
         private readonly int[] used = new int[4];
@@ -37,7 +37,7 @@ namespace JumpJumpJumpJump.ChapterC
         private float velocity, jumpAge;
         private int holding = -1, section;
         private bool grounded = true, falling, firstPadJump;
-        private bool spikeJump, volleyJump, usedAirJump;
+        private bool spikeJump, volleyJump;
 
         internal int Tick { get; private set; }
         internal int DropTick { get; private set; } = -1;
@@ -49,14 +49,12 @@ namespace JumpJumpJumpJump.ChapterC
         internal float Height { get; private set; }
         internal bool Cleared { get; private set; }
         internal bool CanJump => Failure == Mistake.None && !Cleared && !Descending
-            && (grounded || CanAirJump) && Array.Exists(remaining, static count => count > 0);
+            && !falling && Array.Exists(remaining, static count => count > 0);
         internal int PlayerCount { get; }
         internal float Distance => DistanceAt(Tick, DropTick);
         internal bool Underground => DropTick >= 0 && Tick - DropTick >= DescentTicks;
         private bool Descending => DropTick >= 0 && !Underground;
         private float TunnelDistance => Distance - DropTick * PixelsPerTick;
-        private bool CanAirJump => Underground && !usedAirJump
-            && ((spikeJump && TunnelDistance < SpikeEnd) || (volleyJump && TunnelDistance < 1012));
 
         internal C1CrackedMoonRun(int players)
         {
@@ -115,33 +113,28 @@ namespace JumpJumpJumpJump.ChapterC
                 Failure = Mistake.Noise;
                 return;
             }
-            if (section == 6 && firstPadJump && !IsSet(Activated, 2))
+            if (grounded && section == 6 && firstPadJump && !IsSet(Activated, 2))
             {
                 Failure = Mistake.Interrupted;
                 return;
             }
-            if (!grounded)
-            {
-                if (!CanAirJump || remaining[slot] == 0) return;
-                remaining[slot]--;
-                usedAirJump = true;
-                velocity = volleyJump ? 315 : 422;
-                LineId = volleyJump ? Cue.Again : Cue.HighJump;
-                return;
-            }
-
-            if (remaining[slot] == 0) return;
+            if (falling || remaining[slot] == 0) return;
             remaining[slot]--;
-            grounded = false;
             velocity = 422;
             holding = slot;
             jumpAge = 0;
+            if (!grounded)
+            {
+                if (volleyJump) LineId = Cue.Again;
+                else if (spikeJump) LineId = Cue.HighJump;
+                return;
+            }
+            grounded = false;
             if (Underground)
             {
                 float d = TunnelDistance;
                 spikeJump = d >= SpikeRise && d < SpikeStart;
-                volleyJump = d is >= 756 and < 920;
-                usedAirJump = false;
+                volleyJump = d is >= 745 and < 1020;
                 if (volleyJump) LineId = Cue.MoreArrows;
                 else if (spikeJump) LineId = Cue.NeedAirJump;
                 else if (d < 200) LineId = Cue.TunnelRockPassed;
@@ -221,8 +214,7 @@ namespace JumpJumpJumpJump.ChapterC
             float gravity = 1140;
             if (Underground && volleyJump)
             {
-                if (usedAirJump) gravity = 1900;
-                else if (holding >= 0 && jumpAge < .31f && velocity > 0) gravity *= .5f;
+                if (holding >= 0 && jumpAge < .31f && velocity > 0) gravity *= .5f;
                 jumpAge += StepSeconds;
             }
             velocity -= gravity * StepSeconds;
