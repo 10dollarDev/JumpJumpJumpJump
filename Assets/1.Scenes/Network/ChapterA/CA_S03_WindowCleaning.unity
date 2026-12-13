@@ -735,6 +735,9 @@ MonoBehaviour:
     - point: {fileID: 1573866653}
       visual: {fileID: 272993257}
       requiredContacts: 1
+    - point: {fileID: 1512811825}
+      visual: {fileID: 167412605}
+      requiredContacts: 1
     refills:
     - point: {fileID: 855857645}
       halfSize: {x: 0.19, y: 0.14}
@@ -8355,7 +8358,7 @@ Transform:
   m_GameObject: {fileID: 1512811824}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.68, y: 1.7, z: 0}
+  m_LocalPosition: {x: 7.8, y: 1.7, z: 0}
   m_LocalScale: {x: 1.2, y: 1.25, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

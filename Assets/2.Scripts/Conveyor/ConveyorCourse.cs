@@ -265,11 +265,12 @@ namespace JumpJumpJumpJump.Conveyor
                 int slot = view.GetColor(i);
                 if (slot < 0) continue;
                 var label = recoverySprites[slot];
-                float scale = Mathf.Min(width * .40f / label.bounds.size.x, height * .47f / label.bounds.size.y);
+                float scale = Mathf.Min(width * .72f / label.bounds.size.x, height * .72f / label.bounds.size.y);
                 colors[i].enabled = true;
                 colors[i].sprite = label;
                 colors[i].transform.localScale = new Vector3(scale, scale, 1f);
-                colors[i].transform.position = WorldPoint(x + parcel.Width * .26, parcel.Base + (parcel.Top - parcel.Base) * .27);
+                colors[i].transform.position = WorldPoint(x, (parcel.Base + parcel.Top) * .5) -
+                    (Vector3)(Vector2)label.bounds.center * scale;
             }
 
             shelf.SetActive(showShelf);

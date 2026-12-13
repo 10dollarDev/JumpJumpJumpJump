@@ -108,10 +108,10 @@ namespace JJJJ.ChapterA.StageA04
             return total;
         }
 
-        public ConveyorStage(int players, int startWave = 0, int? seed = null)
-            : this(players, startWave, seed, null) { }
+        public ConveyorStage(int players, int startWave = 0)
+            : this(players, startWave, null) { }
 
-        internal ConveyorStage(int players, int startWave, int? seed, int[][] assignedColors)
+        internal ConveyorStage(int players, int startWave, int[][] assignedColors)
         {
             if (players < 2 || players > 4) throw new ArgumentOutOfRangeException(nameof(players));
             if (startWave < 0 || startWave >= WaveCount) throw new ArgumentOutOfRangeException(nameof(startWave));
@@ -122,7 +122,7 @@ namespace JJJJ.ChapterA.StageA04
             for (int i = 0; i < players; i++) capacity[i] = 4 / players + (i < 4 % players ? 1 : 0);
             rights = (int[])capacity.Clone();
             results = new ParcelResult[Layout.Boxes.Length];
-            colors = assignedColors ?? GenerateColors(seed.HasValue ? new Random(seed.Value) : new Random());
+            colors = assignedColors ?? BuildFixedColors();
         }
 
         public int GetRights(int slot) => rights[slot];
@@ -268,28 +268,18 @@ namespace JJJJ.ChapterA.StageA04
             return true;
         }
 
-        private int[][] GenerateColors(Random random)
+        private int[][] BuildFixedColors()
         {
             var result = new int[WaveCount][];
             for (int wave = 0; wave < WaveCount; wave++)
             {
                 Parcel[] boxes = ConveyorLayout.Waves[wave].Boxes;
-                var candidates = new int[boxes.Length];
-                bool accepted = false;
-                int offset = random.Next(Players);
-                for (int attempt = 0; attempt < 24 + Players && !accepted; attempt++)
-                {
-                    for (int i = 0; i < boxes.Length; i++)
-                    {
-                        int role = boxes[i].RecoveryRole;
-                        candidates[i] = role < 0 ? -1 : attempt < 24 ? random.Next(Players) :
-                            (role + offset + attempt - 24) % Players;
-                    }
-                    accepted = PlanGuide(wave, candidates, false) != null &&
-                        (ConveyorLayout.Waves[wave].Alternate == null || PlanGuide(wave, candidates, true) != null);
-                }
-                if (!accepted) throw new InvalidOperationException("No playable color layout for wave " + (wave + 1));
-                result[wave] = candidates;
+                int[] slots = ConveyorLayout.RecoverySlots[Players - 2][wave];
+                var assigned = new int[boxes.Length];
+                int nextSlot = 0;
+                for (int i = 0; i < boxes.Length; i++)
+                    assigned[i] = boxes[i].RecoveryRole < 0 ? -1 : slots[nextSlot++];
+                result[wave] = assigned;
             }
             return result;
         }

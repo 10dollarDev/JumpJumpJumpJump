@@ -77,7 +77,17 @@ namespace JJJJ.ChapterA.StageA03
         public Pane GetPane(int index) => panes[index];
         public int WindowIndex { get; private set; }
         public int WindowCount => panes.Length;
-        public int CleanedCount { get; private set; }
+        public int CleanedCount
+        {
+            get
+            {
+                int cleaned = 0;
+                if (contacts == null) return cleaned;
+                for (int i = 0; i < contacts.Length; i++)
+                    if (contacts[i] >= ActivePane.stains[i].requiredContacts) cleaned++;
+                return cleaned;
+            }
+        }
         public float Remaining { get; private set; }
         public CleaningPhase Phase { get; private set; }
         public event Action<int> AttemptStarted;
@@ -132,7 +142,6 @@ namespace JJJJ.ChapterA.StageA03
             touching = new bool[contacts.Length];
             hasPreviousBody = false;
             restored = new bool[ActivePane.refills.Length];
-            CleanedCount = 0;
             RefreshView();
             AttemptStarted?.Invoke(WindowIndex);
         }
@@ -178,7 +187,6 @@ namespace JJJJ.ChapterA.StageA03
                 if (!touching[i] && (inside || target.Intersects(from, center, halfSize)))
                 {
                     contacts[i]++;
-                    if (contacts[i] == target.requiredContacts) CleanedCount++;
                     ShowStain(i);
                 }
                 touching[i] = inside;
@@ -236,9 +244,6 @@ namespace JJJJ.ChapterA.StageA03
             transitionRemaining = snapshot.transitionRemaining;
             contacts = (int[])snapshot.contacts.Clone();
             restored = (bool[])snapshot.refills.Clone();
-            CleanedCount = 0;
-            for (int i = 0; i < contacts.Length; i++)
-                if (contacts[i] >= pane.stains[i].requiredContacts) CleanedCount++;
             RefreshView();
         }
 

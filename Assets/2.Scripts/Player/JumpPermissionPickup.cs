@@ -72,6 +72,7 @@ public class JumpPermissionPickup : NetworkBehaviour
 
         var manager = other.GetComponentInParent<JumpPermissionManager>();
         if (!manager || manager.gameObject.scene != gameObject.scene
+            || (manager.TryGetComponent<PlayerJump>(out var jump) && !jump.AcceptsStageTrigger(other))
             || !manager.TryRecover(wholeTeam, assignedColor)) return;
 
         respawnAt = Time.timeAsDouble + Mathf.Max(0.1f, respawnSeconds);

@@ -2,6 +2,35 @@ namespace JJJJ.ChapterA.StageA04
 {
     internal static class ConveyorLayout
     {
+        // One slot per recovery box in arrival order, grouped by player count and wave.
+        internal static readonly int[][][] RecoverySlots =
+        {
+            new[]
+            {
+                new[] { 0, 1, 0, 1, 0 },
+                new[] { 0, 1, 0, 1, 0, 1 },
+                new[] { 1, 0, 1, 0, 1, 0 },
+                new[] { 0, 1, 0, 1, 0, 1, 0, 1, 0, 1 },
+                new[] { 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0 },
+            },
+            new[]
+            {
+                new[] { 2, 1, 0, 1, 2 },
+                new[] { 2, 1, 0, 2, 1, 0 },
+                new[] { 2, 1, 0, 1, 0, 2 },
+                new[] { 2, 0, 1, 0, 1, 2, 1, 2, 0, 0 },
+                new[] { 0, 1, 2, 1, 0, 0, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 1, 2, 0 },
+            },
+            new[]
+            {
+                new[] { 0, 1, 3, 2, 1 },
+                new[] { 3, 2, 0, 3, 1, 0 },
+                new[] { 0, 3, 1, 2, 3, 2 },
+                new[] { 2, 1, 0, 3, 0, 1, 2, 1, 3, 0 },
+                new[] { 0, 2, 3, 2, 3, 2, 1, 2, 1, 0, 2, 3, 1, 0, 3, 1, 3, 0, 1 },
+            },
+        };
+
         internal static readonly ConveyorWave[] Waves =
         {
             new ConveyorWave(275, 1500,

@@ -83,7 +83,7 @@ namespace JumpJumpJumpJump.Parcel
         private float contactCooldown;
         private bool hadWalkingBounce;
         private bool initialized;
-        private bool leftReturnPoint;
+        private bool supplyArmed = true;
         private uint displayedAttempt;
         private bool displayedActive;
         private int displayedLoads = -1;
@@ -131,7 +131,7 @@ namespace JumpJumpJumpJump.Parcel
                 case SharedGamePhase.Retrying:
                 case SharedGamePhase.WaitingForPlayers:
                     initialized = false;
-                    leftReturnPoint = false;
+                    supplyArmed = true;
                     preparationRemaining = 0f;
                     synchronized.Value = default;
                     SetGate(false);
@@ -153,10 +153,10 @@ namespace JumpJumpJumpJump.Parcel
             {
                 initialized = true;
                 ShuffleThrows();
-                BeginSupply(ref state);
                 previousHead = head;
             }
-            else if (state.Preparing)
+
+            if (state.Preparing)
             {
                 preparationRemaining = Mathf.Max(0, preparationRemaining - step);
                 if (preparationRemaining <= 0)
@@ -172,10 +172,10 @@ namespace JumpJumpJumpJump.Parcel
             }
             else
             {
-                bool inReturn = head.x <= returnPoint.position.x;
-                if (!inReturn) leftReturnPoint = true;
+                bool inReturn = body.position.x <= returnPoint.position.x;
+                if (!inReturn) supplyArmed = true;
                 if (state.Active) AdvanceBox(ref state, head, step);
-                else if (leftReturnPoint && inReturn && movement.IsMovingRight)
+                else if (supplyArmed && inReturn && movement.IsMovingRight)
                     BeginSupply(ref state);
             }
 
@@ -199,7 +199,7 @@ namespace JumpJumpJumpJump.Parcel
 
         private void BeginSupply(ref ParcelState state)
         {
-            leftReturnPoint = false;
+            supplyArmed = false;
             state.Height = throwOrder[state.Loaded];
             state.Preparing = true;
             if (state.Height == ParcelThrowHeight.Low)
@@ -222,7 +222,8 @@ namespace JumpJumpJumpJump.Parcel
 
         private void Launch(ref ParcelState state)
         {
-            if (!permissions.TryRecover(true, default)) return;
+            // A full team is already ready; recovery only reports changes to the balance.
+            permissions.TryRecover(true, default);
             state.Preparing = false;
             state.Attempt++;
             state.Position = launcher.position;
