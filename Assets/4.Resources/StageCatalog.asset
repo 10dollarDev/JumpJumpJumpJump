@@ -72,6 +72,14 @@ MonoBehaviour:
       sceneName: CB_S05_BrainTest
       displayName: B-5 - Brain Test
       thumbnail: {fileID: 0}
+    - id: CB_S06_BlackoutRelay
+      sceneName: CB_S06_BlackoutRelay
+      displayName: B-6 - Blackout Relay
+      thumbnail: {fileID: 0}
+    - id: CB_S07_ColorLink
+      sceneName: CB_S07_ColorLink
+      displayName: B-7 - Color Link
+      thumbnail: {fileID: 0}
   - chapterName: Chapter C
     stages:
     - id: CC_S01_RiddleDungeon

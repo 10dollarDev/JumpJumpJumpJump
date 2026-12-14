@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>색상 연동실 · JumpX4</title>
+<style>
+  :root { color-scheme:dark; --canvas:#dbe9f0; --ink:#e8f4f9; --muted:#a8c0ce; --line:#38556a; }
+  * { box-sizing:border-box }
+  body { margin:0; background:#102131; color:var(--ink); font:15px/1.55 system-ui,"Malgun Gothic",sans-serif }
+  main { max-width:1350px; margin:auto; padding:clamp(15px,3vw,34px) }
+  header,.tools,.readout { display:flex; align-items:center; flex-wrap:wrap; gap:10px; justify-content:space-between }
+  header { margin-bottom:10px }
+  h1 { margin:0; font-size:clamp(25px,4vw,38px); letter-spacing:-.035em }
+  button,select { border:1px solid var(--line); border-radius:7px; background:#203a4e; color:var(--ink); padding:8px 13px; font:inherit; cursor:pointer }
+  button:hover,select:hover { border-color:#9ce0ed }
+  button:focus-visible,select:focus-visible { outline:2px solid #9ce0ed; outline-offset:3px }
+  button[aria-pressed="true"] { border-color:#9ce0ed; background:#294e62 }
+  .primary { background:#b7e6ef; color:#102c40; font-weight:750 }
+  .viewer { border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--canvas) }
+  canvas { display:block; width:100%; height:clamp(230px,32vw,420px) }
+  .viewer[data-view="overview"] canvas { height:clamp(380px,65vw,815px) }
+  .readout { padding:9px 14px; background:#172e41; min-height:46px }
+  #status { margin:0 }
+  [data-phase="failed"] #status { color:#ffc2bd }
+  [data-phase="cleared"] #status { color:#b2efcc }
+  #clock { font:600 15px ui-monospace,monospace; color:#bbd9e7 }
+  .rule,.hint { color:var(--muted); font-size:14px; margin:9px 0 }
+  .binding { margin:14px 0 8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+  .binding label { color:#cbe0eb }
+  .channels { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+  .channel { text-align:left; min-height:59px; border-left:4px solid var(--player); touch-action:manipulation }
+  .channel strong { display:block; color:var(--player) }
+  .channel small { color:#bad0dc }
+  .channel[aria-pressed="true"] { box-shadow:inset 0 0 0 1px var(--player) }
+  kbd { border:1px solid var(--line); border-radius:4px; padding:0 5px; color:var(--ink) }
+  @media(max-width:620px) { .channels { grid-template-columns:repeat(2,1fr) } .tools { gap:6px } button { padding:7px 9px } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>색상 연동실</h1>
+    <div class="tools">
+      <button id="play" class="primary">처음부터 플레이</button>
+      <button id="replay">공략 재생</button>
+      <button id="overview" aria-pressed="true">전체 맵</button>
+    </div>
+  </header>
+  <p class="rule">마지막으로 Space를 누른 플레이어의 색만 켜져요. 키를 떼도 색은 유지돼요. 공유 캐릭터는 자동으로 이동해요.</p>
+  <section id="viewer" class="viewer" data-view="overview" data-phase="ready">
+    <canvas id="map" aria-label="스프링, 교차 셔터, 하강 계단으로 이어지는 색상 연동실"></canvas>
+    <div class="readout"><p id="status" role="status">Ready</p><output id="clock" aria-live="off">0.0 s</output></div>
+  </section>
+  <div class="binding">
+    <label for="keyboardColor">내 Space</label><select id="keyboardColor"></select>
+    <label><input type="checkbox" id="paths" checked> 전체 맵 경로</label>
+  </div>
+  <section id="channels" class="channels" aria-label="같은 브라우저에서 팀원의 Space 입력 대신 누르는 버튼"></section>
+  <p class="hint"><kbd>Space</kbd>는 선택한 색을 켜고, 아래 색 버튼으로 다른 팀원의 Space 입력을 대신할 수 있어요. 흐린 윤곽은 현재 꺼진 장치예요.</p>
+</main>
+<script>
+"use strict";
+
+const STEP = 1 / 120;
+const RUN_SPEED = 65;
+const GRAVITY = 560;
+const R = 8;
+const DESCENT_SHIFT = 28;
+const WIDTH = 3165 + DESCENT_SHIFT;
+const EXIT_X = 3114 + DESCENT_SHIFT;
+const HEIGHT = 435;
+const COLORS = [
+    { name:"빨강", code:"R", dark:"#ae2d43", light:"#ff8995" },
+    { name:"파랑", code:"B", dark:"#215eb2", light:"#94c4ff" },
+    { name:"노랑", code:"Y", dark:"#936008", light:"#ffdb75" },
+    { name:"초록", code:"G", dark:"#187354", light:"#89e6b2" }
+];
+const [RED, BLUE, YELLOW, GREEN] = [0, 1, 2, 3];
+
+const floors = [
+    { id:"start", a:8, b:82, y:220 }, { id:"redBridge", a:82, b:144, y:220, color:RED },
+    { id:"blueRunway", a:144, b:222, y:220 },
+    { id:"yellowShelf", a:295, b:389, y:180, color:YELLOW },
+    { id:"greenCatch", a:339, b:440, y:220, color:GREEN }, { id:"yellowRunway", a:440, b:536, y:220 },
+    { id:"redIsland", a:587, b:681, y:220, color:RED }, { id:"greenRunway", a:681, b:729, y:220 },
+    { id:"redRunway", a:818, b:863, y:220 }, { id:"blueIsland", a:863, b:962, y:220, color:BLUE },
+    { id:"spikeBed", a:966, b:1063, y:220 }, { id:"redShelf", a:1063, b:1134, y:220, color:RED },
+    { id:"blueStep1", a:1139, b:1262, y:264, color:BLUE }, { id:"blueStep2", a:1222, b:1324, y:326, color:BLUE },
+    { id:"lift", a:1324, b:1398, y:332, color:YELLOW, raised:218, speed:111 },
+    { id:"beltRunway", a:1398, b:1483, y:218 }, { id:"redBeltFloor", a:1483, b:1537, y:218, belt:"redBelt" },
+    { id:"yellowCatch", a:1927, b:1997, y:294, color:YELLOW }, { id:"relayRunway", a:1997, b:2057, y:294 },
+    { id:"blueRoof1", a:2040, b:2130, y:174, color:BLUE, roofGuard:true },
+    { id:"blueRoof2", a:2164, b:2264, y:174, color:BLUE, roofGuard:true },
+    { id:"blueUpper", a:2301, b:2429, y:170, color:BLUE, roofGuard:true }, { id:"upperRunway", a:2429, b:2534, y:170 },
+    { id:"yellowStair", a:2485+DESCENT_SHIFT, b:2574+DESCENT_SHIFT, y:211, color:YELLOW },
+    { id:"rightDropSpikes", a:2582+DESCENT_SHIFT, b:2680+DESCENT_SHIFT, y:274 },
+    { id:"redStair1", a:2485+DESCENT_SHIFT, b:2574+DESCENT_SHIFT, y:287, color:RED },
+    { id:"redStair2", a:2485+DESCENT_SHIFT, b:2574+DESCENT_SHIFT, y:354, color:RED },
+    { id:"leftDropSpikes", a:2393+DESCENT_SHIFT, b:2482+DESCENT_SHIFT, y:331 },
+    { id:"finalRunway", a:2574+DESCENT_SHIFT, b:2655+DESCENT_SHIFT, y:354 },
+    { id:"yellowBeltFloor", a:2655+DESCENT_SHIFT, b:2710+DESCENT_SHIFT, y:354, belt:"yellowBelt" },
+    { id:"goalFloor", a:2873+DESCENT_SHIFT, b:3148+DESCENT_SHIFT, y:394 }
+];
+
+const walls = [
+    { x:268, top:108, bottom:169, color:BLUE }, { x:337, top:198, bottom:222 },
+    { x:534, top:198, bottom:222 }, { x:587, top:198, bottom:222 }, { x:729, top:198, bottom:222 },
+    { x:818, top:205, bottom:222 }, { x:962, top:198, bottom:222 },
+    { x:1027, top:46, bottom:111, color:GREEN }, { x:1132, top:46, bottom:111, color:YELLOW },
+    { x:1063, top:198, bottom:222 }, { x:1134, top:198, bottom:222, side:"left" },
+    { x:1139, top:242, bottom:266 }, { x:1262, top:242, bottom:266 },
+    { x:1222, top:304, bottom:328 },
+    { x:1743, top:101, bottom:225, color:GREEN }, { x:1792, top:99, bottom:223, color:BLUE },
+    { x:1833, top:99, bottom:223, color:YELLOW }, { x:1875, top:102, bottom:229, color:RED },
+    { x:2574+DESCENT_SHIFT, top:211, bottom:272, color:GREEN },
+    { x:2484+DESCENT_SHIFT, top:287, bottom:330, color:BLUE },
+    { x:2873+DESCENT_SHIFT, top:342, bottom:400, color:BLUE },
+    { x:2962+DESCENT_SHIFT, top:184, bottom:319, color:GREEN }
+];
+
+const spikes = [
+    { x:390, y:105, length:79, direction:"left" },
+    { x:1243, y:37, length:79, direction:"left" },
+    { x:966, y:220, length:97, direction:"up" },
+    { x:2040, y:137, length:222, direction:"down" },
+    { x:2430, y:65, length:221, direction:"down" },
+    { ledge:"rightDropSpikes", direction:"up" },
+    { ledge:"leftDropSpikes", direction:"up" },
+    { x:2985+DESCENT_SHIFT, y:172, length:147, direction:"left" }
+];
+
+const stations = [
+    { id:"blueStart", type:"spring", color:BLUE, x:209, y:220, on:"blueRunway", vx:130, vy:-300 },
+    { id:"yellowLong", type:"spring", color:YELLOW, x:501, y:220, on:"yellowRunway", vx:300, vy:-383 },
+    { id:"redReturn", type:"spring", color:RED, x:842, y:220, on:"redRunway", vx:-187, vy:-303 },
+    { id:"greenUp", type:"spring", color:GREEN, x:700, y:220, on:"greenRunway", vx:84, vy:-415 },
+    { id:"blueJet", type:"jet", color:BLUE, x:761, y:59, w:19, h:13, vx:260, vy:0 },
+    { id:"redBelt", type:"belt", color:RED, left:1483, right:1537, y:218, vx:220 },
+    { id:"greenCross", type:"spring", color:GREEN, x:1657, y:283, w:23, h:30, vx:211, vy:-405 },
+    { id:"redRelay", type:"spring", color:RED, x:2045, y:294, on:"relayRunway", vx:112, vy:-397 },
+    { id:"yellowRelay", type:"spring", color:YELLOW, x:2134, y:278, catchY:265, w:9, h:4, vx:189, vy:-367 },
+    { id:"greenRelay", type:"spring", color:GREEN, x:2277, y:278, catchY:265, w:9, h:4, vx:132, vy:-353 },
+    { id:"yellowDecoy", type:"spring", color:YELLOW, x:2498, y:170, on:"upperRunway", vx:90, vy:-360 },
+    { id:"yellowBelt", type:"belt", color:YELLOW, left:2655+DESCENT_SHIFT, right:2710+DESCENT_SHIFT, y:354, vx:319 }
+];
+const sections = [
+    { a:0, b:1405, top:14, bottom:346, name:"스프링 왕복 · 색상 승강기" },
+    { a:1396, b:2435, top:65, bottom:313, name:"교차 셔터 · 연속 스프링" },
+    { a:2416, b:WIDTH, top:53, bottom:408, name:"하강 계단 · 출구 반사벽" }
+];
+const paths = [
+    { color:BLUE, pts:[[216,209],[258,132],[321,169]] },
+    { color:YELLOW, pts:[[525,191],[699,81],[901,205]] },
+    { color:BLUE, pts:[[907,210],[950,210],[950,196],[865,196]] },
+    { color:RED, pts:[[829,196],[742,133],[646,205]] },
+    { color:RED, pts:[[640,210],[601,210],[601,194],[686,194]] },
+    { color:GREEN, pts:[[701,204],[729,89],[747,63]] },
+    { color:GREEN, pts:[[1017,78],[1004,146],[974,205]] },
+    { color:YELLOW, pts:[[779,68],[1017,68],[1122,68],[1111,133],[1079,209]] },
+    { color:RED, pts:[[1079,208],[1074,199],[1120,207]] },
+    { color:BLUE, pts:[[1124,216],[1144,254],[1229,254],[1246,317],[1316,317]] },
+    { color:YELLOW, pts:[[1361,320],[1361,226]] },
+    { color:RED, pts:[[1540,214],[1649,268]] },
+    { color:GREEN, pts:[[1665,258],[1745,138],[1850,130],[1954,278]] },
+    { color:RED, pts:[[2042,275],[2076,188],[2105,207],[2134,265]] },
+    { color:YELLOW, pts:[[2134,265],[2177,188],[2228,206],[2277,265]] },
+    { color:GREEN, pts:[[2277,265],[2307,184],[2355,146],[2392,158]] },
+    { color:GREEN, offset:DESCENT_SHIFT, pts:[[2548,202],[2562,221],[2538,277]] },
+    { color:BLUE, offset:DESCENT_SHIFT, pts:[[2507,275],[2496,300],[2520,344]] },
+    { color:YELLOW, offset:DESCENT_SHIFT, pts:[[2721,340],[2847,220],[2950,219],[2911,368]] }
+];
+
+function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+const floorById = new Map(floors.map(floor => [floor.id, floor]));
+// 하강 구간의 가시는 받침 발판 위치를 따라갑니다.
+for (const spike of spikes) {
+    if (!spike.ledge) continue;
+    const floor = floorById.get(spike.ledge);
+    Object.assign(spike,{ x:floor.a, y:floor.y, length:floor.b-floor.a });
+}
+const stationById = new Map(stations.map(station => [station.id, station]));
+const roofGuards = floors.filter(floor => floor.roofGuard);
+const overlapsX = (x, floor) => x + R - 1 > floor.a && x - R + 1 < floor.b;
+const countByColor = COLORS.map((_, color) => {
+    const count = items => items.filter(item => item.color === color).length;
+    return { floors:count(floors), walls:count(walls), stations:count(stations) };
+});
+
+// 공략과 수동 입력은 같은 색 전환과 물리 판정을 거칩니다.
+class Run {
+    constructor(replay = false, phase = "ready") {
+        this.replay = replay;
+        this.phase = phase;
+        this.message = "Ready";
+        this.time = 0;
+        this.color = RED;
+        this.player = { x:22, y:220-R, vx:RUN_SPEED, vy:0, floor:"start", gliding:false };
+        this.liftY = floorById.get("lift").y;
+        this.liftRising = false;
+        this.fired = new Set();
+        this.events = [];
+        this.guideIndex = 0;
+    }
+
+    select(color) {
+        if (this.phase !== "playing" || color === this.color) return;
+        this.color = color;
+        this.record("color", COLORS[color].code);
+    }
+
+    record(type, id) { this.events.push({ type, id, t:this.time, x:this.player.x, y:this.player.y }); }
+    active(item) {
+        const color = item.belt ? stationById.get(item.belt).color : item.color;
+        return color === undefined || this.color === color;
+    }
+    height(floor) { return floor.raised === undefined ? floor.y : this.liftY; }
+
+    fail(reason) {
+        this.phase = "failed";
+        this.message = reason;
+        this.record("failed", reason);
+    }
+
+    step(dt) {
+        if (this.phase !== "playing") return;
+        if (this.replay) this.playGuide();
+        this.time += dt;
+        const p = this.player;
+        if (p.floor && !this.active(floorById.get(p.floor))) p.floor = null;
+        this.moveLift(dt);
+        this.fireStations();
+
+        const oldX = p.x, oldFoot = p.y + R;
+        const direction = Math.sign(p.vx) || 1;
+        let x = p.x + p.vx * dt;
+        if (!p.floor && !p.gliding) p.vy += GRAVITY * dt;
+        let y = p.y + p.vy * dt;
+        for (const wall of walls) {
+            if (!this.active(wall) || wall.side === (direction > 0 ? "left" : "right")
+                || p.y + R <= wall.top || p.y - R >= wall.bottom) continue;
+            const face = wall.x - direction * (R + 2);
+            if ((oldX-face)*direction > 0 || (x-face)*direction < 0) continue;
+            x = face - direction * .01;
+            p.vx = -direction * RUN_SPEED;
+            p.gliding = false;
+            this.record("turn", wall.x);
+            break;
+        }
+        // 파란 보호 발판은 위로 올라오는 캐릭터도 아랫면에서 멈춥니다.
+        if (p.vy < 0) {
+            const guard = roofGuards.find(floor => this.active(floor) && overlapsX(x, floor)
+                && p.y + R > floor.y && y - R <= floor.y + 6);
+            if (guard) {
+                y = guard.y + 6 + R;
+                p.vy = 0;
+                this.record("shield", guard.id);
+            }
+        }
+        const support = p.floor ? floorById.get(p.floor) : null;
+        let landing = support && overlapsX(x, support) ? support : null;
+        if (!landing && p.vy >= 0) {
+            for (const floor of floors) {
+                if (!this.active(floor) || !overlapsX(x, floor)) continue;
+                const surface = this.height(floor);
+                if (oldFoot <= surface + 1.1 && y + R >= surface - .6
+                    && (!landing || surface < this.height(landing))) landing = floor;
+            }
+        }
+        if (landing) {
+            if (p.floor !== landing.id) {
+                p.x = x;
+                p.y = this.height(landing) - R;
+                this.record("land", landing.id);
+                if (!support) p.vx = Math.sign(p.vx) * RUN_SPEED;
+            }
+            p.floor = landing.id;
+            p.vy = 0;
+            y = this.height(landing) - R;
+        } else if (support) {
+            p.floor = null;
+            if (support.id === "yellowBeltFloor" && this.color === YELLOW && direction > 0) {
+                p.vy = -345;
+                this.record("launch", "exitRamp");
+            }
+        }
+        p.x = x;
+        p.y = y;
+
+        if (p.y > HEIGHT + 30) this.fail("Fell out of the chamber.");
+        else if (spikes.some(spike => spikeHit(p, spike))) this.fail("Spike contact.");
+        else if (p.floor === "goalFloor" && p.x >= EXIT_X) {
+            this.phase = "cleared";
+            this.message = "Color Link cleared!";
+            this.record("clear", "exit");
+        }
+    }
+
+    moveLift(dt) {
+        const lift = floorById.get("lift");
+        const p = this.player;
+        if (p.floor === lift.id) this.liftRising = true;
+        if (!this.active(lift)) this.liftRising = false;
+        const target = this.liftRising ? lift.raised : lift.y;
+        const prior = this.liftY;
+        this.liftY += clamp(target - prior, -lift.speed * dt, lift.speed * dt);
+        if (p.floor === lift.id) p.y += this.liftY - prior;
+    }
+
+    fireStations() {
+        const p = this.player;
+        if (p.floor) {
+            const belt = stationById.get(floorById.get(p.floor).belt);
+            p.vx = Math.sign(p.vx) * (belt ? belt.vx : RUN_SPEED);
+        }
+        for (const station of stations) {
+            if (station.type === "belt") continue;
+            const inRange = station.on
+                ? p.floor === station.on && Math.abs(p.x-station.x) <= 5
+                : Math.abs(p.x-station.x) <= station.w
+                    && Math.abs(p.y-(station.catchY ?? station.y)) <= station.h;
+            if (!inRange) {
+                this.fired.delete(station.id);
+                continue;
+            }
+            if (!this.active(station) || this.fired.has(station.id)) continue;
+            this.fired.add(station.id);
+            p.floor = null;
+            p.vx = station.vx;
+            p.vy = station.vy;
+            p.gliding = station.type === "jet";
+            this.record("launch", station.id);
+            break;
+        }
+    }
+
+    playGuide() {
+        const cue = guide[this.guideIndex];
+        if (!cue || !cue.when(this.player, this)) return;
+        this.select(cue.color);
+        this.guideIndex++;
+    }
+}
+
+function spikeHit(p, spike) {
+    const horizontal = spike.direction !== "left";
+    const along = horizontal ? p.x - spike.x : p.y - spike.y;
+    if (along < -R / 2 || along > spike.length + R / 2) return false;
+    const depth = spike.direction === "up" ? spike.y - p.y
+        : spike.direction === "down" ? p.y - spike.y : spike.x - p.x;
+    return depth > -R * .5 && depth < 19;
+}
+
+const rightOf = x => p => p.x >= x && p.vx > 0;
+const leftOf = x => p => p.x <= x && p.vx < 0;
+const on = id => p => p.floor === id;
+const after = (type, id) => (_, run) => run.events.some(event => event.type === type && event.id === id);
+const guide = [
+    { color:BLUE, when:rightOf(175) }, { color:YELLOW, when:rightOf(234) },
+    { color:GREEN, when:rightOf(351) }, { color:YELLOW, when:rightOf(457) },
+    { color:BLUE, when:rightOf(805) }, { color:RED, when:p => p.floor === "redRunway" && p.vx < 0 },
+    { color:GREEN, when:p => p.floor === "greenRunway" && p.vx > 0 },
+    { color:BLUE, when:(p, run) => p.x >= 724 && run.events.some(event => event.id === "greenUp") },
+    { color:YELLOW, when:rightOf(1052) }, { color:RED, when:after("turn", 1132) },
+    { color:BLUE, when:p => p.floor === "redShelf" && p.x >= 1120 && p.vx > 0 },
+    { color:GREEN, when:p => p.floor === "blueStep1" && p.x >= 1228 && p.vx > 0 },
+    { color:BLUE, when:p => p.x >= 1242 && !p.floor && p.y + R > floorById.get("blueStep1").y },
+    { color:YELLOW, when:p => p.floor === "blueStep2" && p.x >= 1322 },
+    { color:RED, when:on("beltRunway") }, { color:GREEN, when:rightOf(1550) },
+    { color:YELLOW, when:rightOf(1700) }, { color:BLUE, when:rightOf(1812) },
+    { color:YELLOW, when:rightOf(1852) }, { color:RED, when:on("relayRunway") },
+    { color:BLUE, when:after("launch", "redRelay") }, { color:YELLOW, when:after("shield", "blueRoof1") },
+    { color:BLUE, when:after("launch", "yellowRelay") }, { color:GREEN, when:after("shield", "blueRoof2") },
+    { color:BLUE, when:p => p.x >= 2301 && p.y + R < floorById.get("blueUpper").y },
+    { color:YELLOW, when:rightOf(2520) },
+    { color:GREEN, when:p => p.floor === "yellowStair" && p.x >= 2548+DESCENT_SHIFT },
+    { color:RED, when:after("turn", 2574+DESCENT_SHIFT) },
+    { color:BLUE, when:leftOf(2509+DESCENT_SHIFT) }, { color:RED, when:rightOf(2502+DESCENT_SHIFT) },
+    { color:YELLOW, when:rightOf(2600+DESCENT_SHIFT) }, { color:GREEN, when:rightOf(2770+DESCENT_SHIFT) },
+    { color:BLUE, when:leftOf(2920+DESCENT_SHIFT) }
+];
+
+const ui = Object.fromEntries(["map","viewer","clock","status","play","replay","overview","channels","keyboardColor","paths"]
+    .map(id => [id, document.getElementById(id)]));
+const ctx = ui.map.getContext("2d");
+let run = new Run();
+let overview = true;
+let last = 0, bank = 0, cameraX = 0;
+
+function start(replay) {
+    run = new Run(replay, "playing");
+    run.message = replay ? "Solution replay" : "Running";
+    cameraX = 0;
+    bank = 0;
+    setOverview(false);
+}
+
+function setOverview(value) {
+    overview = value;
+    ui.viewer.dataset.view = value ? "overview" : "follow";
+    ui.overview.setAttribute("aria-pressed", value);
+}
+
+const buttons = COLORS.map((color, i) => {
+    const option = new Option(color.name, i);
+    ui.keyboardColor.add(option);
+    const button = document.createElement("button");
+    button.className = "channel";
+    button.style.setProperty("--player", color.light);
+    const count = countByColor[i];
+    const total = count.floors + count.walls + count.stations;
+    button.innerHTML = `<strong>${color.name} · ${total}개</strong><small>발판 ${count.floors} · 벽 ${count.walls} · 장치 ${count.stations}</small>`;
+    button.addEventListener("click", () => {
+        if (run.phase === "ready") start(false);
+        if (!run.replay) run.select(i);
+    });
+    ui.channels.append(button);
+    return button;
+});
+ui.play.addEventListener("click", () => start(false));
+ui.replay.addEventListener("click", () => start(true));
+ui.overview.addEventListener("click", () => setOverview(!overview));
+window.addEventListener("keydown", event => {
+    if (event.code !== "Space" || event.target === ui.keyboardColor || event.target === ui.paths) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (run.phase === "ready") start(false);
+    if (!run.replay) run.select(Number(ui.keyboardColor.value));
+});
+
+function block(x, y, w, h, ink) {
+    ctx.fillStyle = ink;
+    ctx.fillRect(x, y, w, h);
+}
+
+function line(points, ink, weight = 1) {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = weight;
+    ctx.beginPath();
+    points.forEach(([x,y], index) => index ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.stroke();
+}
+
+function polygon(points, fill, outline, weight = 1.5) {
+    ctx.beginPath();
+    points.forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = weight;
+    ctx.stroke();
+}
+
+function drawColored(item, x, y, width, height) {
+    const color = COLORS[item.color];
+    if (!color) {
+        block(x, y, width, height, "#3b566a");
+        block(x + 2, y + 1, width - 4, Math.max(1,height - 4), "#b7d1df");
+        return;
+    }
+    if (run.active(item)) {
+        block(x, y, width, height, color.dark);
+        block(x + 1, y + 1, width - 2, Math.max(1,height * .27), color.light);
+    } else {
+        ctx.strokeStyle = color.dark;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = .55;
+        ctx.setLineDash([4,3]);
+        ctx.strokeRect(x+.5,y+.5,width-1,height-1);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+    }
+}
+
+function drawStation(station) {
+    const color = COLORS[station.color];
+    const { x, y } = station;
+    const active = run.active(station);
+    ctx.globalAlpha = active ? 1 : .62;
+    if (station.type === "belt") {
+        drawColored(station,station.left,y,station.right-station.left,7);
+        for (let arrow = station.left+7; arrow < station.right-3; arrow += 11) {
+            line([[arrow-2,y+1],[arrow+1,y+3.5],[arrow-2,y+6]],active ? color.light : color.dark,1.5);
+        }
+    } else if (station.type === "jet") {
+        polygon([[x-16,y],[x-9,y-11],[x+9,y-11],[x+16,y],[x+9,y+11],[x-9,y+11]], active ? color.light : "#d9eaf5", color.dark, 2.3);
+        line([[x-6,y],[x+6,y],[x+2,y-4],[x+6,y],[x+2,y+4]],color.dark,1.6);
+    } else {
+        polygon([[x-12,y],[x-12,y-25],[x,y-31],[x+12,y-25],[x+12,y],[x,y-6]], active ? color.light : "#e3edf3", color.dark, 2);
+        line([[x-5,y-14],[x,y-18],[x+5,y-14]],color.dark);
+    }
+    ctx.globalAlpha = 1;
+}
+
+function drawSpikes(spike) {
+    const teeth = Math.max(2,Math.round(spike.length/16));
+    const stride = spike.length/teeth;
+    for (let i=0; i<teeth; i++) {
+        const x = spike.x+i*stride, y = spike.y+i*stride;
+        const points = spike.direction === "left" ? [[spike.x,y],[spike.x-14,y+stride*.5],[spike.x,y+stride]]
+            : [[x,spike.y],[x+stride*.5,spike.y+(spike.direction==="up"?-14:14)],[x+stride,spike.y]];
+        polygon(points,"#597488","#283e52",1);
+    }
+}
+
+function drawPath(path) {
+    const color = COLORS[path.color].dark;
+    ctx.save();
+    ctx.translate(path.offset ?? 0,0);
+    ctx.globalAlpha = .74;
+    ctx.setLineDash([5,5]);
+    line(path.pts,color,1.5);
+    ctx.setLineDash([]);
+    const [x,y] = path.pts.at(-1);
+    const [previousX,previousY] = path.pts.at(-2);
+    const angle = Math.atan2(y-previousY,x-previousX);
+    line([[x-9*Math.cos(angle-.45),y-9*Math.sin(angle-.45)],[x,y],[x-9*Math.cos(angle+.45),y-9*Math.sin(angle+.45)]],color,1.5);
+    ctx.restore();
+}
+
+function drawPlayer() {
+    const { x,y,vx } = run.player;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(vx >= 0 ? 1 : -1,1);
+    ctx.beginPath();
+    ctx.arc(0,0,R,0,Math.PI*2);
+    ctx.fillStyle = "#ffd264";
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "#253b4f";
+    ctx.stroke();
+    polygon([[6,-1],[11,1],[6,3]],"#f69e42","#253b4f",.75);
+    block(2,-3,2.2,2.2,"#253b4f");
+    polygon([[-5,3],[-1,4],[1,6],[5,2],[4,7],[-3,7]],"#f4faff","#d8e2e8",.6);
+    ctx.restore();
+}
+
+function drawWorld(a, b, showPaths) {
+    const panelBase = HEIGHT - 23;
+    block(a,0,b-a,HEIGHT,"#dbe9f0");
+    block(a,panelBase,b-a,HEIGHT-panelBase,"#9cb7c8");
+    for (let x=Math.floor(a/117)*117; x<b; x+=117) {
+        line([[x,0],[x,panelBase]],"#b9cfdb");
+        block(x+6,13,13,3,"#b9cfdb");
+        block(x+6,panelBase-16,13,3,"#b9cfdb");
+    }
+    for (const y of [54,161,265,375]) line([[a,y],[b,y]],"#bed3df");
+    if (showPaths) paths.forEach(drawPath);
+    const lift = floorById.get("lift");
+    const liftX = (lift.a+lift.b)/2;
+    ctx.setLineDash([4,4]);
+    line([[liftX,lift.raised],[liftX,lift.y]],"#547c91",1.4);
+    ctx.setLineDash([]);
+    for (const floor of floors) {
+        if (!floor.belt) drawColored(floor,floor.a,run.height(floor),floor.b-floor.a,6);
+    }
+    for (const wall of walls) drawColored(wall,wall.x-2,wall.top,5,wall.bottom-wall.top);
+    for (const spike of spikes) drawSpikes(spike);
+    stations.forEach(drawStation);
+    const rampFloor = floorById.get("yellowBeltFloor");
+    const rampX = rampFloor.b;
+    const rampY = rampFloor.y;
+    const goalY = floorById.get("goalFloor").y;
+    polygon([[rampX+1,rampY],[rampX+25,rampY-10],[rampX+27,rampY-5],[rampX+3,rampY+5]],"#abc5d5","#3b566a");
+    block(EXIT_X,goalY-32,27,32,"#2d5961");
+    block(EXIT_X+5,goalY-26,17,26,"#8ddbc5");
+    block(EXIT_X+9,goalY-14,9,12,"#497d7d");
+    drawPlayer();
+}
+
+function render() {
+    const rect = ui.map.getBoundingClientRect();
+    const pixelRatio = window.devicePixelRatio || 1;
+    const width = Math.max(1,Math.round(rect.width * pixelRatio));
+    const height = Math.max(1,Math.round(rect.height * pixelRatio));
+    if (ui.map.width !== width || ui.map.height !== height) {
+        ui.map.width = width;
+        ui.map.height = height;
+    }
+    ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+    block(0,0,rect.width,rect.height,"#c8dce7");
+    if (overview) {
+        const gutter = 12, row = (rect.height-4*gutter)/3;
+        for (const [index, section] of sections.entries()) {
+            const span = section.b-section.a;
+            const chamberHeight = section.bottom-section.top;
+            const scale = Math.min((rect.width-2*gutter)/span,(row-22)/chamberHeight);
+            const y = gutter+index*(row+gutter);
+            ctx.font = "600 12px system-ui";
+            ctx.fillStyle = "#28475b";
+            ctx.fillText(section.name,gutter,y+11);
+            ctx.save();
+            const left = gutter;
+            ctx.beginPath();
+            ctx.rect(left,y+19,span*scale,chamberHeight*scale);
+            ctx.clip();
+            ctx.translate(left-section.a*scale,y+19-section.top*scale);
+            ctx.scale(scale,scale);
+            drawWorld(section.a,section.b,ui.paths.checked);
+            ctx.restore();
+        }
+    } else {
+        const scale = Math.min(rect.height/HEIGHT,rect.width/355);
+        const span = rect.width/scale;
+        const maxLeft = Math.max(0,WIDTH-span);
+        cameraX = clamp(cameraX+(clamp(run.player.x-span*.34,0,maxLeft)-cameraX)*.18,0,maxLeft);
+        ctx.save();
+        ctx.translate(-cameraX*scale,(rect.height-HEIGHT*scale)*.5);
+        ctx.scale(scale,scale);
+        drawWorld(cameraX,cameraX+span,false);
+        ctx.restore();
+    }
+    ui.viewer.dataset.phase = run.phase;
+    if (ui.status.textContent !== run.message) ui.status.textContent = run.message;
+    ui.clock.value = `${run.time.toFixed(1)} s`;
+    buttons.forEach((button, color) => button.setAttribute("aria-pressed", run.color === color));
+}
+
+function frame(now) {
+    bank += Math.min(.12,(now-(last||now))/1000);
+    last = now;
+    while (bank >= STEP) {
+        run.step(STEP);
+        bank -= STEP;
+    }
+    render();
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
