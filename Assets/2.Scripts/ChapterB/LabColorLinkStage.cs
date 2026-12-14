@@ -42,6 +42,7 @@ namespace JumpJumpJumpJump.ChapterB
             public bool HorizontalJet;
             [Min(0f)] public float GravityScale;
             public bool UsesRedInTwoPlayer;
+            public bool CatchOnDescent;
         }
 
         [Serializable]
@@ -50,6 +51,7 @@ namespace JumpJumpJumpJump.ChapterB
             public Channel Color;
             public bool PreserveSpriteColor;
             public bool UsesRedInTwoPlayer;
+            [Range(0f, 1f)] public float InactiveOpacity;
             public SpriteRenderer[] Renderers;
             public SpriteRenderer[] Indicators;
         }
@@ -297,21 +299,26 @@ namespace JumpJumpJumpJump.ChapterB
             }
             for (int i = 0; i < launchers.Length; i++)
             {
+                Launcher launcher = launchers[i];
                 int floor = launchFloors[i];
                 Rect entry = entries[i];
                 bool inside = floor >= 0
                     ? floor == support && position.x >= entry.xMin && position.x <= entry.xMax
-                    : entry.Contains(position);
+                    : launcher.CatchOnDescent
+                        ? velocity.y > 0f && OverlapsX(position.x, entry)
+                            && position.y + halfHeight >= entry.yMin && position.y - halfHeight <= entry.yMax
+                        : entry.Contains(position);
                 if (!inside)
                 {
                     fired[i] = false;
                     continue;
                 }
-                Launcher launcher = launchers[i];
                 if (fired[i] || !IsActive(launcher.Color, activeColor, playerCount, launcher.UsesRedInTwoPlayer)) continue;
                 fired[i] = true;
                 support = -1;
-                velocity = ToDesign(launcher.Velocity);
+                Vector2 launchVelocity = ToDesign(launcher.Velocity);
+                if (!launcher.HorizontalJet) launchVelocity.x = Mathf.Abs(launchVelocity.x) * Mathf.Sign(velocity.x);
+                velocity = launchVelocity;
                 gliding = launcher.HorizontalJet;
                 flightGravityScale = launcher.GravityScale > 0f ? launcher.GravityScale : 1f;
                 break;
@@ -416,7 +423,9 @@ namespace JumpJumpJumpJump.ChapterB
                 Channel effective = ResolveColor(visual.Color, view.PlayerCount, visual.UsesRedInTwoPlayer);
                 Color color = ChannelColors[(int)effective];
                 Color spriteColor = visual.PreserveSpriteColor ? Color.white : color;
-                spriteColor.a = effective == view.Color ? 1f : visual.PreserveSpriteColor ? .72f : .51f;
+                float inactiveOpacity = visual.InactiveOpacity > 0f ? visual.InactiveOpacity
+                    : visual.PreserveSpriteColor ? .72f : .51f;
+                spriteColor.a = effective == view.Color ? 1f : inactiveOpacity;
                 foreach (SpriteRenderer sprite in visual.Renderers)
                     sprite.color = sprite == liftRenderer && effective != view.Color
                         ? Color.Lerp(color, new Color(.29f, .40f, .46f), .6f)

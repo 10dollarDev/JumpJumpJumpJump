@@ -48,20 +48,14 @@ EditorBuildSettings:
     path: Assets/1.Scenes/Network/ChapterB/CB_S02_GravityRelay.unity
     guid: 1bcc1d4d9b7e18548a2cce08e76b92ce
   - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S03_RotationChamber.unity
-    guid: a576e4bddc44bb24ca40a16ba69317d9
+    path: Assets/1.Scenes/Network/ChapterB/CB_S03_ColorLink.unity
+    guid: 2acec82cb89061d48b57b7f2c91b5843
   - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S04_Pinball.unity
-    guid: 5ee3f4fe22f76234896652732a3be67f
+    path: Assets/1.Scenes/Network/ChapterB/CB_S04_RotationChamber.unity
+    guid: a576e4bddc44bb24ca40a16ba69317d9
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterB/CB_S05_BrainTest.unity
     guid: bc6a54a39e8776d4a9af09e215c3b953
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S06_BlackoutRelay.unity
-    guid: 6961a9455f56fc945bb8df08467293a4
-  - enabled: 1
-    path: Assets/1.Scenes/Network/ChapterB/CB_S07_ColorLink.unity
-    guid: 2acec82cb89061d48b57b7f2c91b5843
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterC/CC_S01_RiddleDungeon.unity
     guid: 8e7a8f3a1c904f2d9deb236c49655722

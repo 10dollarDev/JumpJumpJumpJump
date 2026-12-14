@@ -60,25 +60,17 @@ MonoBehaviour:
       sceneName: CB_S02_GravityRelay
       displayName: B-2 - Gravity Relay
       thumbnail: {fileID: 21300000, guid: 2d054a979082d0543af06e5bb3c50eb1, type: 3}
+    - id: CB_S07_ColorLink
+      sceneName: CB_S03_ColorLink
+      displayName: B-3 - Color Link
+      thumbnail: {fileID: 0}
     - id: CB_S03_RotationChamber
-      sceneName: CB_S03_RotationChamber
-      displayName: B-3 - Rotation Chamber
+      sceneName: CB_S04_RotationChamber
+      displayName: B-4 - Rotation Chamber
       thumbnail: {fileID: 21300000, guid: 74cc07bc08920904b982edabe9bb5610, type: 3}
-    - id: CB_S04_Pinball
-      sceneName: CB_S04_Pinball
-      displayName: B-4 - Pinball
-      thumbnail: {fileID: 21300000, guid: 66897e4a8c4a46245b5125e3905114d8, type: 3}
     - id: CB_S05_BrainTest
       sceneName: CB_S05_BrainTest
       displayName: B-5 - Brain Test
-      thumbnail: {fileID: 0}
-    - id: CB_S06_BlackoutRelay
-      sceneName: CB_S06_BlackoutRelay
-      displayName: B-6 - Blackout Relay
-      thumbnail: {fileID: 0}
-    - id: CB_S07_ColorLink
-      sceneName: CB_S07_ColorLink
-      displayName: B-7 - Color Link
       thumbnail: {fileID: 0}
   - chapterName: Chapter C
     stages:

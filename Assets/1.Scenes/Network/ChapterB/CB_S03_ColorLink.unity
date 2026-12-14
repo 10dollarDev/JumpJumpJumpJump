@@ -2197,6 +2197,7 @@ MonoBehaviour:
     Color: 2
     Velocity: {x: 18.60923, y: 37.942154}
     HorizontalJet: 0
+    CatchOnDescent: 1
   - Entry: {fileID: 434233422}
     RequiredFloor: {fileID: 0}
     Color: 3
@@ -2394,6 +2395,7 @@ MonoBehaviour:
     - {fileID: 1795512845}
     Indicators: []
   - Color: 2
+    InactiveOpacity: 0.78
     Renderers:
     - {fileID: 1010717998}
     Indicators: []
@@ -2806,7 +2808,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 6.2
+  orthographic size: 8.4
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -2831,7 +2833,7 @@ Transform:
   m_GameObject: {fileID: 207895094}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.8992305, y: -22.609615, z: -10}
+  m_LocalPosition: {x: 3.8492305, y: -22.609615, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2852,7 +2854,7 @@ MonoBehaviour:
   target: {fileID: 179762149}
   followHorizontal: 1
   followVertical: 1
-  lookAhead: 4.45
+  lookAhead: 5.4
   verticalOffset: -0.24
 --- !u!1001 &210316325
 PrefabInstance:
@@ -9146,7 +9148,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7385436704010271840, guid: 4fef204fb469da84fb15af0ead56f9b4, type: 3}
       propertyPath: m_Color.a
-      value: 0.51
+      value: 0.78
       objectReference: {fileID: 0}
     - target: {fileID: 7385436704010271840, guid: 4fef204fb469da84fb15af0ead56f9b4, type: 3}
       propertyPath: m_Color.b

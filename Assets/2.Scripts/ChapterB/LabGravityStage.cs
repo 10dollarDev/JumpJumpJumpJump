@@ -23,6 +23,7 @@ namespace JumpJumpJumpJump.ChapterB
         {
             public BoxCollider2D Collider;
             public SpriteRenderer Art;
+            public Sprite ReleasedArt, PressedArt;
             public bool OnCeiling;
         }
 
@@ -76,19 +77,20 @@ namespace JumpJumpJumpJump.ChapterB
         private const float SpringSpeed = 26.7648f;
         private const float SpringAcceleration = 34.3808f;
         private const float RetainedFlipVelocity = .60f;
-        private const float ProjectileSpeed = 22.08f;
+        private const float ProjectileSpeed = 20.8f;
         private const float LaserPeriod = 4f, LaserOnSeconds = 2f;
-        private const byte DropBit = 4;
+        private const byte DropOpenBit = 4, DropPassedBit = 8;
         private static readonly Color BeamOff = new(.64f, .36f, .1f, .42f);
 
         [SerializeField] private Surface[] surfaces;
         [SerializeField] private BoxCollider2D[] spikes;
         [SerializeField] private Button[] buttons;
+        [SerializeField] private Button dropSwitch;
         [SerializeField] private Laser[] lasers;
         [SerializeField] private Sprite laserIdleArt, laserActiveArt;
         [SerializeField] private Saw[] saws;
         [SerializeField, Min(0.1f), Tooltip("한 발사기가 같은 줄에 다시 발사할 때까지의 시간")]
-        private float projectilePeriod = 2.2f;
+        private float projectilePeriod = 1.8f;
         [SerializeField] private Shooter[] shooters;
         [SerializeField] private Transform leftWall, rightWall;
         [SerializeField, Min(0f)] private float moveSpeed = 7.936f;
@@ -118,7 +120,7 @@ namespace JumpJumpJumpJump.ChapterB
         public bool GravityUp => display.Value.Up;
         public bool GreenOpen => (display.Value.Gates & 1) != 0;
         public bool BlueOpen => (display.Value.Gates & 2) != 0;
-        public bool DropClosed => (display.Value.Gates & DropBit) != 0;
+        public bool DropClosed => (display.Value.Gates & DropOpenBit) == 0;
         public float Elapsed => display.Value.Seconds;
         public LabGravityMode Mode => display.Value.Mode;
         public int LastSlot => display.Value.LastSlotPlusOne - 1;
@@ -251,7 +253,7 @@ namespace JumpJumpJumpJump.ChapterB
         private void UpdateDropFloor(ref Display state, Bounds player)
         {
             Vector2 center = player.center;
-            if (hasDropFloor && (state.Gates & DropBit) == 0)
+            if (hasDropFloor && (state.Gates & DropOpenBit) != 0)
             {
                 float beforeFeet = previousPlayerCenter.y - player.extents.y;
                 float afterFeet = player.min.y;
@@ -259,10 +261,13 @@ namespace JumpJumpJumpJump.ChapterB
                 {
                     float crossing = (beforeFeet - dropBounds.max.y) / (beforeFeet - afterFeet);
                     float x = Mathf.Lerp(previousPlayerCenter.x, center.x, crossing);
-                    enteredDrop = x - player.extents.x >= dropBounds.min.x
-                        && x + player.extents.x <= dropBounds.max.x;
+                    enteredDrop = travelDirection < 0 && x >= dropBounds.min.x && x <= dropBounds.max.x;
                 }
-                if (enteredDrop && player.max.y <= dropBounds.min.y) state.Gates |= DropBit;
+                if (enteredDrop && player.max.y <= dropBounds.min.y)
+                {
+                    state.Gates = (byte)((state.Gates & ~DropOpenBit) | DropPassedBit);
+                    enteredDrop = false;
+                }
                 if (afterFeet >= dropBounds.max.y) enteredDrop = false;
             }
             previousPlayerCenter = center;
@@ -338,10 +343,24 @@ namespace JumpJumpJumpJump.ChapterB
                 state.Gates |= (byte)(ceiling ? 1 : 2);
                 display.Value = state;
             }
-            else if (other == exit && GreenOpen && (!hasBlueGate || BlueOpen) && (!hasDropFloor || DropClosed))
+            else if (other == dropSwitch.Collider)
+            {
+                var state = display.Value;
+                if (TryOpenDropFloor(ref state)) display.Value = state;
+            }
+            else if (other == exit && GreenOpen && (!hasBlueGate || BlueOpen)
+                && (!hasDropFloor || (display.Value.Gates & DropPassedBit) != 0))
             {
                 character.TryClearStage();
             }
+        }
+
+        private bool TryOpenDropFloor(ref Display state)
+        {
+            if (state.Up || travelDirection < 0 || (state.Gates & (DropOpenBit | DropPassedBit)) != 0
+                || !FindSupport(-1)) return false;
+            state.Gates |= DropOpenBit;
+            return true;
         }
 
         // 투사체는 한 번만 판정하며 진행 방향을 항상 오른쪽 가시 벽으로 설정합니다.
@@ -394,7 +413,14 @@ namespace JumpJumpJumpJump.ChapterB
                 surface.Art.enabled = closed;
             }
             foreach (var button in buttons)
-                button.Art.color = (button.OnCeiling ? GreenOpen : BlueOpen) ? new Color(.44f, .54f, .63f) : Color.white;
+                ApplyButtonArt(button, button.OnCeiling ? GreenOpen : BlueOpen);
+            ApplyButtonArt(dropSwitch, (display.Value.Gates & (DropOpenBit | DropPassedBit)) != 0);
+        }
+
+        private static void ApplyButtonArt(Button button, bool pressed)
+        {
+            Sprite sprite = pressed ? button.PressedArt : button.ReleasedArt;
+            if (button.Art && sprite) button.Art.sprite = sprite;
         }
 
         private int ShotIndex(double time, float offset) => (int)Math.Floor((time - offset) / projectilePeriod);
