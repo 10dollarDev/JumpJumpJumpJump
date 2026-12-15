@@ -1434,7 +1434,7 @@ Transform:
   m_GameObject: {fileID: 680644510}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 17.330605, y: 1.6500001, z: 0}
+  m_LocalPosition: {x: 17.330605, y: 1.9, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2562,7 +2562,7 @@ Transform:
   m_GameObject: {fileID: 1197647721}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 14.920856, y: 1.6500001, z: 0}
+  m_LocalPosition: {x: 14.920856, y: 1.9, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3458,13 +3458,19 @@ MonoBehaviour:
   finishLine: {fileID: 1293177109}
   deliveryText: {fileID: 2141579219}
   throwHeightText: {fileID: 572255263}
-  lowLaunchOffset: -0.35
-  lowLaunchLead: 0.55
-  lowLaunchVelocityY: 1.2
-  highLaunchOffset: 6.43
-  lowWarningSeconds: 0.7
+  lowThrow: {x: 3.15, y: 2.12, z: 3.5}
+  regularThrow: {x: 4.55, y: 2.4, z: 4.8}
+  highThrow: {x: 5.45, y: 4.1, z: 5.8}
+  launchRunup: 2.68
+  returnSpeedMultiplier: 2.5
+  incomingSpeed: 1.2
+  reboundSpeed: 4.05
+  reboundLift: 4.75
+  lowRebound: {x: 4.1, y: 2.25, z: 3.2}
+  highReboundLift: 5.65
+  loadingLift: 5
+  loadingApproach: 3.6
   halfBox: 0.38
-  launchVelocity: {x: 5.61, y: 0.85}
   gravity: 12
   floorY: 0
 --- !u!61 &1590877476
@@ -4432,7 +4438,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1, y: 1.151515, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1359520778}

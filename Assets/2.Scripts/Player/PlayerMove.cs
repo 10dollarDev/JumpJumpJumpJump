@@ -21,6 +21,8 @@ public class PlayerMove : NetworkBehaviour
     private Vector2 pausedVelocity;
     private float pausedAngularVelocity;
     private bool soloTestMode;
+    private float courseSpeedMultiplier = 1f;
+    internal bool CourseControlsDirection { get; set; }
 
     public bool IsMovingRight => moveDirection > 0f;
 
@@ -52,6 +54,7 @@ public class PlayerMove : NetworkBehaviour
     // 진행 방향의 벽 옆면에 부딪히면 기존 규칙대로 방향을 뒤집습니다.
     private void OnCollisionEnter2D(Collision2D collision)
     {
+        if (CourseControlsDirection) return;
         if (!gameplayEnabled || (!soloTestMode && (!IsSpawned || !IsServer))) return;
 
         foreach (ContactPoint2D contact in collision.contacts)
@@ -72,8 +75,16 @@ public class PlayerMove : NetworkBehaviour
     private void SetHorizontalVelocity()
     {
         Vector2 velocity = body.linearVelocity;
-        velocity.x = moveDirection * moveSpeed;
+        velocity.x = moveDirection * moveSpeed * courseSpeedMultiplier;
         body.linearVelocity = velocity;
+    }
+
+    internal void SetCourseTravel(bool right, float multiplier = 1f)
+    {
+        if (!IsSpawned || !IsServer) return;
+        moveDirection = right ? 1f : -1f;
+        courseSpeedMultiplier = multiplier;
+        if (gameplayEnabled) SetHorizontalVelocity();
     }
 
     // 온라인 로딩·통신 대기 중에는 물리를 멈추고 회복하면 기존 속도로 재개합니다.
@@ -106,6 +117,7 @@ public class PlayerMove : NetworkBehaviour
         if (!soloTestMode && (!IsSpawned || !IsServer)) return;
         EnsureBody();
         moveDirection = (movingRight ?? startMovingRight) ? 1f : -1f;
+        courseSpeedMultiplier = 1f;
         pausedVelocity = Vector2.zero;
         pausedAngularVelocity = 0f;
         body.linearVelocity = Vector2.zero;

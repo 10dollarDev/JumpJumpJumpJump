@@ -9,20 +9,22 @@ using UnityEngine.UI;
 namespace JumpJumpJumpJump.Burger
 {
     [DefaultExecutionOrder(100)]
-    [RequireComponent(typeof(SharedCharacterNetworkController), typeof(BoxCollider2D))]
+    [RequireComponent(typeof(SharedCharacterNetworkController))]
     public sealed class BurgerShiftCourse : NetworkBehaviour
     {
         [Serializable]
         private struct IngredientPad
         {
-            public BurgerIngredients ingredient;
-            public Transform marker;
+            [Range(0, 4)] public int ingredient;
+            public BoxCollider2D platform;
+            public SpriteRenderer art;
         }
 
         private struct ShiftSnapshot : INetworkSerializable, IEquatable<ShiftSnapshot>
         {
-            public BurgerIngredients Recipe;
-            public ushort PlateOrder;
+            public ushort Recipe, CollectedPads;
+            public uint PlateOrder;
+            public byte CollectedRefills;
             public BurgerStagePhase Phase;
             public ServingSide Departure;
             public bool BottomBun, TopBun;
@@ -33,6 +35,8 @@ namespace JumpJumpJumpJump.Burger
             {
                 serializer.SerializeValue(ref Recipe);
                 serializer.SerializeValue(ref PlateOrder);
+                serializer.SerializeValue(ref CollectedPads);
+                serializer.SerializeValue(ref CollectedRefills);
                 serializer.SerializeValue(ref Phase);
                 serializer.SerializeValue(ref Departure);
                 serializer.SerializeValue(ref BottomBun);
@@ -44,15 +48,16 @@ namespace JumpJumpJumpJump.Burger
             public bool Equals(ShiftSnapshot other) => Recipe == other.Recipe && PlateOrder == other.PlateOrder &&
                 Phase == other.Phase && Departure == other.Departure && BottomBun == other.BottomBun &&
                 TopBun == other.TopBun && Accepted == other.Accepted &&
-                ElapsedTenths == other.ElapsedTenths;
+                ElapsedTenths == other.ElapsedTenths && CollectedPads == other.CollectedPads &&
+                CollectedRefills == other.CollectedRefills;
         }
 
         [SerializeField] private IngredientPad[] pads;
-        [SerializeField, Min(.01f)] private float ingredientWidth = 2.6f;
+        [SerializeField] private BoxCollider2D[] personalRefills;
+        [SerializeField] private Color collectedTint = new(.55f, .55f, .55f, 1f);
         [SerializeField] private Transform leftService, rightService, exit;
         [SerializeField] private BoxCollider2D leftBread, rightBread;
         [SerializeField] private float fallHeight = -1.5f;
-        [SerializeField] private GameObject[] bridges;
         [SerializeField] private GameObject serviceGate, exitSign;
         [SerializeField] private SpriteRenderer exitDoor;
         [SerializeField] private Sprite closedDoor, openDoor;
@@ -67,12 +72,14 @@ namespace JumpJumpJumpJump.Burger
         private JumpPermissionManager permissions;
         private PlayerJump jump;
         private PlayerMove movement;
-        private BoxCollider2D player;
+        private Collider2D player;
         private Rigidbody2D body;
         private BurgerStageRules rules;
         private bool preserveOrders;
-        private bool refillPending;
-        private ushort plateOrder;
+        private ushort collectedPads;
+        private byte collectedRefills;
+        private uint plateOrder;
+        private readonly ContactPoint2D[] contacts = new ContactPoint2D[12];
         private bool hasBread;
         private float servingUntil;
 
@@ -82,7 +89,8 @@ namespace JumpJumpJumpJump.Burger
             permissions = GetComponent<JumpPermissionManager>();
             jump = GetComponent<PlayerJump>();
             movement = GetComponent<PlayerMove>();
-            player = GetComponent<BoxCollider2D>();
+            movement.CourseControlsDirection = true;
+            player = jump.BodyCollider;
             body = GetComponent<Rigidbody2D>();
         }
 
@@ -109,20 +117,18 @@ namespace JumpJumpJumpJump.Burger
             if (rules == null || character.Phase == SharedGamePhase.Loading && !preserveOrders)
             {
                 rules = new BurgerStageRules(new System.Random());
-                refillPending = true;
                 EmptyPlate();
             }
             if (character.Phase == SharedGamePhase.Playing)
             {
                 preserveOrders = false;
-                if (refillPending) permissions.SetGameplayEnabled(false);
             }
             Publish();
         }
 
         private void FixedUpdate()
         {
-            if (!IsServer || !IsSpawned || rules == null || character.Phase != SharedGamePhase.Playing) return;
+            if (!IsServer || !IsSpawned || rules == null || !character.IsStageGameplayRunning) return;
             float x = body.position.x;
             bool servingFinished = servingUntil > 0f && Time.fixedTime >= servingUntil;
             if (servingFinished) EmptyPlate();
@@ -136,30 +142,15 @@ namespace JumpJumpJumpJump.Burger
             if (body.position.y < fallHeight && rules.RestartAfterFall())
             {
                 preserveOrders = true;
-                refillPending = true;
                 EmptyPlate();
                 Publish();
                 character.TryFailStage();
                 return;
             }
 
-            if (refillPending)
+            if (servingUntil == 0f && jump.IsGrounded())
             {
-                bool fromLeft = rules.DepartureSide == ServingSide.Left;
-                float refillX = (fromLeft ? leftRefillArt : rightRefillArt).transform.position.x;
-                // A previous order cannot lend a jump between submission and this outbound crossing.
-                if (movement.IsMovingRight == fromLeft && (fromLeft ? x >= refillX : x <= refillX))
-                {
-                    permissions.SetGameplayEnabled(true);
-                    permissions.TryRecover(true, default);
-                    refillPending = false;
-                    EmptyPlate();
-                }
-            }
-
-            if (!refillPending && jump.IsGrounded())
-            {
-                float center = x + transform.TransformVector(player.offset).x;
+                float center = player.bounds.center.x;
                 bool leavingLeft = rules.DepartureSide == ServingSide.Left;
                 if (!hasBread && movement.IsMovingRight == leavingLeft)
                 {
@@ -168,27 +159,42 @@ namespace JumpJumpJumpJump.Burger
                         Mathf.Abs(player.bounds.min.y - tile.max.y) <= .06f;
                 }
 
-                float firstEdge = pads[0].marker.position.x - ingredientWidth * .5f;
-                // A grounded foot center belongs to exactly one half-open interval.
-                int padIndex = Mathf.FloorToInt((center - firstEdge) / ingredientWidth);
-                if ((uint)padIndex < (uint)pads.Length && rules.Collect(pads[padIndex].ingredient))
+                int count = player.GetContacts(contacts);
+                for (int i = 0; i < count; i++)
                 {
-                    // Three bits per ingredient, with the first pickup at the high end.
-                    plateOrder = (ushort)((plateOrder << 3) | (padIndex + 1));
-                }
-
-                bool arrivedLeft = rules.DepartureSide == ServingSide.Right && x <= leftService.position.x;
-                bool arrivedRight = rules.DepartureSide == ServingSide.Left && x >= rightService.position.x;
-                if (arrivedLeft || arrivedRight)
-                {
-                    rules.Submit(arrivedLeft ? ServingSide.Left : ServingSide.Right);
-                    servingUntil = Time.fixedTime + .50f;
-                    if (rules.Phase == BurgerStagePhase.Working)
+                    ContactPoint2D contact = contacts[i];
+                    if (contact.normal.y <= .7f) continue;
+                    for (int index = 0; index < pads.Length; index++)
                     {
-                        refillPending = true;
-                        permissions.SetGameplayEnabled(false);
+                        IngredientPad pad = pads[index];
+                        if ((collectedPads & (1 << index)) != 0 ||
+                            (contact.collider != pad.platform && contact.otherCollider != pad.platform) ||
+                            Mathf.Abs(player.bounds.min.y - pad.platform.bounds.max.y) > .05f ||
+                            !rules.Collect(pad.ingredient)) continue;
+                        collectedPads |= (ushort)(1 << index);
+                        plateOrder = (plateOrder << 3) | (uint)(pad.ingredient + 1);
                     }
                 }
+            }
+
+            for (int i = 0; i < personalRefills.Length; i++)
+            {
+                if ((collectedRefills & (1 << i)) == 0 &&
+                    jump.InteractionCollider.bounds.Intersects(personalRefills[i].bounds) &&
+                    permissions.TryRecover(false, (JumpPlayerColor)i))
+                    collectedRefills |= (byte)(1 << i);
+            }
+
+            bool arrivedLeft = rules.DepartureSide == ServingSide.Right && x <= leftService.position.x;
+            bool arrivedRight = rules.DepartureSide == ServingSide.Left && x >= rightService.position.x;
+            if (arrivedLeft || arrivedRight)
+            {
+                rules.Submit(arrivedLeft ? ServingSide.Left : ServingSide.Right);
+                servingUntil = Time.fixedTime + .50f;
+                collectedPads = 0;
+                collectedRefills = 0;
+                movement.SetCourseTravel(arrivedLeft || rules.PassageOpen);
+                permissions.TryRecover(true, default);
             }
 
             rules.AdvanceTime(Time.fixedDeltaTime);
@@ -200,6 +206,8 @@ namespace JumpJumpJumpJump.Burger
         private void EmptyPlate()
         {
             plateOrder = 0;
+            collectedPads = 0;
+            collectedRefills = 0;
             hasBread = false;
             servingUntil = 0f;
         }
@@ -209,6 +217,7 @@ namespace JumpJumpJumpJump.Burger
             var state = new ShiftSnapshot
             {
                 Recipe = rules.CurrentOrder, PlateOrder = plateOrder, Phase = rules.Phase,
+                CollectedPads = collectedPads, CollectedRefills = collectedRefills,
                 Departure = rules.DepartureSide, Accepted = rules.AcceptedOrders,
                 BottomBun = hasBread, TopBun = servingUntil > 0f,
                 ElapsedTenths = (ushort)Mathf.RoundToInt((float)rules.ElapsedSeconds * 10f)
@@ -219,7 +228,6 @@ namespace JumpJumpJumpJump.Burger
 
         private void SetPassage(bool open)
         {
-            foreach (GameObject bridge in bridges) bridge.SetActive(open);
             serviceGate.SetActive(!open);
             exitSign.SetActive(open);
             exitDoor.sprite = open ? openDoor : closedDoor;
@@ -233,7 +241,18 @@ namespace JumpJumpJumpJump.Burger
             if (!IsServer) SetPassage(open);
             bool working = state.Phase == BurgerStagePhase.Working;
             kitchen.ShowPlate(state.PlateOrder, working || open, state.BottomBun, state.TopBun);
-            orderCard.Show(working ? state.Recipe : BurgerIngredients.None, state.Departure);
+            orderCard.Show(working ? state.Recipe : (ushort)0);
+            for (int i = 0; i < pads.Length; i++)
+                pads[i].art.color = (state.CollectedPads & (1 << i)) == 0 ? Color.white : collectedTint;
+            for (int i = 0; i < personalRefills.Length; i++)
+            {
+                // Keep the trigger available for the next leg; only the collected art is hidden.
+                var art = personalRefills[i].GetComponent<SpriteRenderer>();
+                art.enabled = working && (state.CollectedRefills & (1 << i)) == 0;
+                if (permissions.PlayerCount >= 2)
+                    art.color = JumpPermissionManager.GetPlayerColor(
+                        JumpPermissionManager.ResolveRecoveryColor((JumpPlayerColor)i, permissions.PlayerCount));
+            }
             string label = working ? "Order" :
                 open ? "Orders complete   ·   Exit →" : "Time is up";
             if (orderLabel.text != label) orderLabel.text = label;

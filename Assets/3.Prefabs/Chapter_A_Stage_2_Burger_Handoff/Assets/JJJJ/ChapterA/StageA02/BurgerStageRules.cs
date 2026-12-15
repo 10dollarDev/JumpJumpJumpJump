@@ -28,20 +28,20 @@ namespace JJJJ.ChapterA.StageA02
         public const double TimeLimitSeconds = 84;
         public const int OrderTarget = 5;
 
-        // Each entry is a mask of excluded ingredients. Order within a burger does not matter.
-        private static readonly byte[] Exclusions = { 1, 2, 3, 4, 6, 9, 10, 12, 16, 17, 18, 24 };
-        private readonly BurgerIngredients[] orders = new BurgerIngredients[OrderTarget];
+        // Ingredient indices: tomato, lettuce, patty, cheese, onion.
+        private static readonly string[] Recipes = { "013", "014", "123", "234", "0123", "0124", "0113", "0334", "2334", "01244", "12234", "1144" };
+        private readonly ushort[] orders = new ushort[OrderTarget];
 
-        public IReadOnlyList<BurgerIngredients> Orders { get; }
+        public IReadOnlyList<ushort> Orders { get; }
         public BurgerStagePhase Phase { get; private set; }
         public ServingSide DepartureSide { get; private set; }
-        public BurgerIngredients Plate { get; private set; }
+        public ushort Plate { get; private set; }
         public double ElapsedSeconds { get; private set; }
         public int AcceptedOrders { get; private set; }
         public int WrongOrders { get; private set; }
         public bool PassageOpen => Phase == BurgerStagePhase.ExitOpen || Phase == BurgerStagePhase.Cleared;
-        public BurgerIngredients CurrentOrder => AcceptedOrders < OrderTarget
-            ? orders[AcceptedOrders] : BurgerIngredients.None;
+        public ushort CurrentOrder => AcceptedOrders < OrderTarget
+            ? orders[AcceptedOrders] : (ushort)0;
 
         public BurgerStageRules(Random random)
         {
@@ -53,14 +53,16 @@ namespace JJJJ.ChapterA.StageA02
         public void StartShift(Random random)
         {
             if (random == null) throw new ArgumentNullException(nameof(random));
-            var candidates = (byte[])Exclusions.Clone();
+            var candidates = (string[])Recipes.Clone();
             for (int i = 0; i < orders.Length; i++)
             {
                 int selected = random.Next(i, candidates.Length);
-                byte excluded = candidates[selected];
+                string recipe = candidates[selected];
                 candidates[selected] = candidates[i];
-                candidates[i] = excluded;
-                orders[i] = BurgerIngredients.All & ~(BurgerIngredients)excluded;
+                candidates[i] = recipe;
+                ushort counts = 0;
+                foreach (char ingredient in recipe) counts += (ushort)(1 << (3 * (ingredient - '0')));
+                orders[i] = counts;
             }
             ResetAttempt();
         }
@@ -76,15 +78,13 @@ namespace JJJJ.ChapterA.StageA02
                 Phase = BurgerStagePhase.FailedTimeLimit;
         }
 
-        public bool Collect(BurgerIngredients ingredient)
-        {
-            int bit = (int)ingredient;
-            if (Phase != BurgerStagePhase.Working || bit == 0 ||
-                (bit & (bit - 1)) != 0 || (ingredient & BurgerIngredients.All) != ingredient ||
-                (Plate & ingredient) != 0)
-                return false;
+        public static int Count(ushort multiset, int ingredient) => (multiset >> (ingredient * 3)) & 7;
 
-            Plate |= ingredient;
+        public bool Collect(int ingredient)
+        {
+            if (Phase != BurgerStagePhase.Working || (uint)ingredient >= 5 || Count(Plate, ingredient) >= 2)
+                return false;
+            Plate += (ushort)(1 << (ingredient * 3));
             return true;
         }
 
@@ -94,7 +94,7 @@ namespace JJJJ.ChapterA.StageA02
                 return BurgerSubmission.Ignored;
 
             bool correct = Plate == CurrentOrder;
-            Plate = BurgerIngredients.None;
+            Plate = 0;
             DepartureSide = station;
 
             if (!correct)
@@ -128,7 +128,7 @@ namespace JJJJ.ChapterA.StageA02
         {
             Phase = BurgerStagePhase.Working;
             DepartureSide = ServingSide.Left;
-            Plate = BurgerIngredients.None;
+            Plate = 0;
             ElapsedSeconds = 0;
             AcceptedOrders = 0;
             WrongOrders = 0;

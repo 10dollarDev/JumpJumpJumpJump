@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A-1 택배 상차 · 4점프 상차</title>
+<style>
+:root{color-scheme:light;font:16px/1.55 system-ui,sans-serif;color:#19342e;background:#f5f0e3}
+*{box-sizing:border-box}body{margin:0}main{max-width:1050px;margin:auto;padding:clamp(18px,4vw,48px)}
+header,.controls{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(30px,5vw,49px);letter-spacing:-.06em}
+p{margin:0}.instruction{margin:4px 0 19px;color:#485a49}
+canvas{display:block;width:100%;height:auto;background:#faf1d5;border-radius:14px;border:1px solid #aaad90}
+output{font-weight:750;background:#fff9e8;border:1px solid #aaad90;border-radius:8px;padding:6px 12px;font-variant-numeric:tabular-nums}
+.controls{justify-content:flex-start;margin-top:14px}button{font:inherit;font-weight:700;border:1px solid #526759;border-radius:8px;padding:8px 15px;background:#fff9e8;color:#19342e;touch-action:manipulation;cursor:pointer}
+button:first-child{background:#285b4c;color:white}button:focus-visible{outline:3px solid #ac6314;outline-offset:3px}
+#status{margin-top:12px;min-height:1.55em;color:#485a49}
+.replays{margin-top:18px;padding:12px 14px;border:1px solid #aaad90;border-radius:10px}
+.replays legend{padding:0 6px;font-weight:750}.replays .controls{margin:0;gap:8px}
+.replays button{font-size:14px;background:#fff9e8;color:#19342e}
+.replays button[aria-pressed="true"]{background:#285b4c;color:white}
+#replay-note{margin-top:9px;color:#485a49}#replay-note:empty{display:none}
+</style>
+</head>
+<body>
+<main>
+<header><h1>택배 상차</h1><div><output id="rights" aria-label="남은 팀 점프권">점프권 4 / 4</output> <output id="score" aria-label="상차 수량">0 / 4 상차</output></div></header>
+<p class="instruction">Space로 점프하고, 상승 중 한 번 더 누르면 2단 점프합니다. 내려오는 상자를 머리로 받아 트럭에 4개를 실으세요.</p>
+<div class="controls" style="margin-bottom:12px"><label><input type="checkbox" checked id="guide"> 추천 입력 표시</label><label><input type="checkbox" id="slow"> 0.6배속</label></div><p><output id="throw">다음 상자 · 기본 높이</output></p>
+<canvas id="game" width="1036" height="430" aria-label="왼쪽 발사대와 오른쪽 택배차 사이의 택배 작업장"></canvas>
+<div class="controls">
+<button id="start">직접 시작</button><button id="jump">점프 · Space</button><button id="pause">일시정지</button><button id="reset">다시 시작</button>
+</div>
+<p id="status" aria-live="polite">노란 선을 지나면 상자가 등장합니다.</p>
+<fieldset class="replays">
+<legend>공략 보기</legend>
+<div class="controls">
+<button data-replay="route" aria-pressed="false">4개 상차 → 탈출</button>
+<button data-replay="regular" aria-pressed="false">기본 · 정박</button>
+<button data-replay="low" aria-pressed="false">낮음 · 빠르게</button>
+<button data-replay="high" aria-pressed="false">높음 · 2단 점프</button>
+<button data-replay="expert">기본 · 3점프 지름길</button></div>
+<p id="replay-note" aria-live="polite"></p>
+</fieldset>
+<p style="margin:12px 0">점프 안내는 자동 공략의 입력 시각입니다. 직접 플레이 중 궤적이 달라지면 상자 그림자를 보고 조절하세요. 앞쪽으로 정확히 받으면 더 높게 뜹니다. 기본 높이에서는 3점프 지름길도 시도해 보세요.</p></main>
+<script id="simulation">
+const FIELD = { left: -56, right: 754, goal: 848, speed: 174, gravity: 1120, jump: 412 };
+const BOX = { half: 15, gravity: 520, deck: 105 };
+const CARGO = { left: 683, right: 753 };
+const REFILL_END = -30;
+const STANDARD_JUMPS = 4;
+const THROWS = {
+ regular:{name:'기본 · 정박',t:.96,h:113,inputs:[90,187,286,382]},
+ low:{name:'낮음 · 빠르게',t:.59,h:99,inputs:[54,152,249,348]},
+ high:{name:'높음 · 2단',t:1.17,h:168,inputs:[99,118,240,361]}
+};
+THROWS.expert={...THROWS.regular,name:'기본 · 앞쪽 정타',inputs:[72,212,335]};
+const ORDER=['regular','low','high','regular'];
+const TARGET=4;
+const STEP = 1 / 120;
+
+function newRun(order = ORDER) {
+  return {
+    x: FIELD.left, y: 0, vy: 0, dir: 1, box: null, count: 0,
+    time: 0, depart: null, clear: false, initial: true, event: '', order, launchFrame:0, airUsed:false,
+    jumps: STANDARD_JUMPS
+  };
+}
+
+function profileFor(run) {
+  return THROWS[run.order[Math.min(run.count, run.order.length - 1)]];
+}
+
+function supply(run) {
+  const profile = profileFor(run);
+  const t=profile.t;
+  const vy=260*t-32;
+  run.box={x:60+229*t,y:profile.h-vy*t+260*t*(t+STEP),vx:-55,vy,age:0,hits:0};
+
+  run.launchFrame = 0;
+  run.event = profile.name + ' 상자가 출발했습니다.';
+}
+
+function revisedTick(run, jump = false) {
+  if (run.clear) return;
+  run.time += STEP;
+  if (run.initial && run.dir===1 && run.x>=60-1e-6) {
+    run.initial = false;
+    supply(run);
+  }
+
+  const oldX = run.x;
+  const oldHead = run.y + 32;
+  if (run.y === 0) run.airUsed = false;
+  const canJump = run.y === 0 || (run.vy > 0 && !run.airUsed);
+  if (jump && canJump && run.jumps > 0) {
+    if (run.y > 0) run.airUsed = true;
+    run.vy = FIELD.jump;
+    run.jumps--;
+  } else if (jump && canJump) {
+    run.event = '점프권이 없습니다. 왼쪽 발사대에서 회복하세요.';
+  }
+  const headSpeed = run.vy;
+  run.vy -= FIELD.gravity * STEP;
+  run.y = Math.max(0, run.y + run.vy * STEP);
+  if (run.y === 0) run.vy = 0;
+
+  let reachedLauncher = false;
+  run.x += run.dir * FIELD.speed * STEP;
+  if (run.x >= FIELD.right && run.depart === null) {
+    run.x = FIELD.right;
+    run.dir = -1;
+  } else if (run.x <= FIELD.left) {
+    run.x = FIELD.left;
+    run.dir = 1;
+    reachedLauncher = true;
+  }
+
+  if (reachedLauncher && !run.box && run.depart === null) {
+    run.initial=true;
+    run.jumps=STANDARD_JUMPS;
+    run.launchFrame=0;
+    run.event='전원 회복 · 노란 선에서 다음 택배가 나옵니다.';
+    return;
+  }
+
+  if (run.depart !== null && run.x >= FIELD.goal) {
+    run.clear = true;
+    run.event = '상차 완료! 택배차가 출발하고 골을 통과했습니다.';
+  }
+
+  const box = run.box;
+  if (!box) return;
+  run.launchFrame++;
+  const previousX = box.x;
+  const previousBottom = box.y - BOX.half;
+  box.age += STEP;
+  box.x += box.vx * STEP;
+  box.vy -= BOX.gravity * STEP;
+  box.y += box.vy * STEP;
+  const bottom = box.y - BOX.half;
+  const nextHead = run.y + 32;
+
+  if (previousBottom >= BOX.deck && bottom <= BOX.deck && box.vy < 0) {
+    const fraction = (previousBottom - BOX.deck) / (previousBottom - bottom);
+    const crossing = previousX + (box.x - previousX) * fraction;
+    if (crossing - BOX.half >= CARGO.left && crossing + BOX.half <= CARGO.right) {
+      run.count++;
+      run.box = null;
+      run.event = '상자가 적재함에 들어갔습니다.';
+      if (run.count === TARGET) {
+        run.depart = run.time; run.dir=1;
+        run.event = '상차 목표 달성! 택배차가 출발합니다.';
+      }
+      return;
+    }
+  }
+
+  if (box.age > 0.08 && previousBottom >= oldHead && bottom <= nextHead) {
+    const before = previousBottom - oldHead;
+    const fraction = before / (before - bottom + nextHead);
+    const centered = previousX + (box.x - previousX) * fraction
+      - (oldX + (run.x - oldX) * fraction);
+    const offset = Math.abs(centered);
+    if(offset<=20 && headSpeed>0 && box.vy<0 && run.dir===1){
+      box.hits++;
+      box.age=0;
+      box.y=nextHead+BOX.half+1;
+      const finish=box.x>490;
+      const precision=Math.max(0,1-Math.abs(centered-5.5)/2);
+      const normal=profileFor(run)===THROWS.high?224:profileFor(run)===THROWS.low?211:196;
+      box.vx=FIELD.speed-centered*0.12;
+      run.kind=finish?'상차 헤딩':precision>.65?'앞쪽 정타':'운반 헤딩';
+      box.vy=finish?(profileFor(run).h===113?194:222)+centered*.6:normal+precision*99+centered*.35;
+      run.event=box.hits+'번째 · '+run.kind+' 성공 · '+(run.launchFrame/120).toFixed(2)+'초';
+    }
+  }
+  if (box.y < -34 || box.x > 960 || box.x < -15) {
+    run.box = null;
+    run.event = '상자를 놓쳤습니다. 왼쪽 벽에서 다시 공급됩니다.';
+  }
+}
+</script>
+<script>
+const guide=document.querySelector('#guide');
+const activeProfile=profileFor;
+const tick=revisedTick;
+const canvas = document.querySelector('#game');
+const ctx = canvas.getContext('2d');
+const score = document.querySelector('#score');
+const rights = document.querySelector('#rights');
+const status = document.querySelector('#status');
+const pauseButton = document.querySelector('#pause');
+const floor = 342;
+const replayNote = document.querySelector('#replay-note');
+const replayButtons = document.querySelectorAll('[data-replay]');
+const throwLabel = document.querySelector('#throw');
+let replayButton = null;
+let replayDone = false;
+let state = newRun();
+let paused = false;
+let running = false;
+let demo = false;
+let single = false;
+let queued = false;
+let accumulated = 0;
+let previous = null;
+
+function rect(x,y,w,h,color) { ctx.fillStyle=color; ctx.fillRect(x,y,w,h); }
+function circle(x,y,r,color) {
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fill();
+}
+function label(value,x,y,color = '#19342e',size = 16) {
+  ctx.fillStyle = color;
+  ctx.font = '700 '+size+'px system-ui';
+  ctx.fillText(value,x,y);
+}
+
+function render() {
+  ctx.setTransform(1,0,0,1,116,0);
+  rect(-116,0,116,430,'#f6ebce');
+  rect(-116,floor,116,88,'#a3a787');
+  rect(-116,floor,116,5,'#526d5b');
+  rect(0,0,920,430,'#f6ebce');
+  rect(0,45,920,4,'#e9d9b2');
+  rect(0,145,920,104,'#f2e3bb');
+  for (let x=55;x<900;x+=143) rect(x,48,4,201,'#e4d3aa');
+  rect(0,floor,920,88,'#a3a787');
+  rect(0,floor,920,5,'#526d5b');
+  for (let x=72;x<857;x+=43) rect(x,floor+28,24,3,'#e2dfb6');
+  rect(FIELD.left-11,floor-5,REFILL_END-FIELD.left+15,5,'#398365');
+  label('전원 회복',-89,floor+57,'#254b3c',14);
+  const profile=activeProfile(state);
+  if(state.box && !state.box.hits){
+    ctx.save();
+    ctx.setLineDash([4,6]);
+    ctx.strokeStyle='#98693988';
+    ctx.beginPath();
+    const b=state.box;
+    for(let i=0;i<180;i++){
+      const t=i*STEP;
+      const h=b.y+b.vy*t-260*t*(t+STEP);
+      if(h<15)break;
+      ctx.lineTo(b.x+b.vx*t,floor-h);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  label('A-1   택배 상차',-90,30);
+  rect(57,floor-9,6,35,'#ffcf38');
+  label('발사',43,floor+57,'#254b3c',14);
+  if(state.initial)label('발사 지점까지 →',126,303);
+
+  if(guide.checked && state.box && !replayDone){
+    const next=profile.inputs.find(n=>n>=state.launchFrame-4);
+    if(next!==undefined){
+      const remaining=(next-state.launchFrame)/120;
+      label(remaining<.06?'지금 점프!':'점프까지 '+remaining.toFixed(2)+'초',380,30,'#17614b',19);
+      rect(180,390,560,9,'#c6c9ae');
+      rect(180,390,560*Math.min(1,1-Math.min(1,remaining)),9,'#215948');
+    }
+  }
+  if(state.depart!==null)label(state.clear?'배송 완료!':state.dir<0?'출발지로 복귀 중':'출구로 이동 중',390,35,'#17614b',22);
+  const away = state.depart === null ? 0 : (state.time - state.depart) * 310;
+  if (state.depart === null) rect(FIELD.right + 12,276,5,66,'#53675a');
+  if (state.depart !== null) {
+    rect(FIELD.goal,233,47,109,'#36816a');
+    rect(FIELD.goal+8,242,31,100,'#c1dfb9');
+    label('골',FIELD.goal+13,219);
+  }
+
+  const deck=BOX.deck;
+  if(state.depart===null){
+    rect(490,floor,188,5,'#faca58');
+    label('상차 헤딩 구간',524,376,'#213f36',14);
+  }
+  ctx.save();
+  ctx.translate(away,0);
+  rect(CARGO.left,floor-deck,CARGO.right-CARGO.left,9,'#7b4a32');
+  rect(CARGO.left-4,floor-deck-14,4,23,'#7b4a32');
+  rect(751,213,99,105,'#cc702f');
+  rect(762,223,74,54,'#ed9953');
+  rect(837,275,35,43,'#cc702f');
+  rect(847,278,17,13,'#b9d3c6');
+  rect(699,floor-deck+9,14,deck-48,"#785437");
+  rect(692,303,182,17,'#805334');
+  circle(727,322,17,'#35463b');
+  circle(727,322,7,'#be925e');
+  circle(840,322,17,'#35463b');
+  circle(840,322,7,'#be925e');
+  for(let i=0;i<state.count;i++) {
+    const x = 689 + (i%2)*22;
+    rect(x,floor-deck-17-17*Math.floor(i/2),16,16,'#bc7338');
+    rect(x+7,floor-deck-17-17*Math.floor(i/2),3,16,'#edc177');
+  }
+  label('택배차',775,256,'#512e21');
+  ctx.restore();
+
+  const {x,y,dir,box} = state;
+  if (box) {
+    const top = floor-box.y-BOX.half;
+    rect(box.x-13,floor-5,26,3,'#766949');
+    rect(box.x-15,top,30,30,'#87522e');
+    rect(box.x-13,top+2,26,26,'#ce8b49');
+    rect(box.x-3,top+2,6,24,'#f2c788');
+  }
+  const bodyY = floor-y;
+  circle(x,bodyY-13,13,'#eeb53e');
+  circle(x+dir*5,bodyY-23,9,'#ffce53');
+  circle(x+dir*8,bodyY-25,2,'#2f372b');
+  rect(x+dir*13-3,bodyY-23,6,4,'#d66a30');
+  rect(x-8,bodyY-3,6,3,'#a86134');
+  rect(x+3,bodyY-3,6,3,'#a86134');
+
+  const value = state.count+' / '+(single ? 1 : TARGET)+' 상차';
+  if (score.textContent !== value) score.textContent = value;
+  const jumpCount = '점프권 '+state.jumps+' / '+STANDARD_JUMPS;
+  const throwStatus = (state.box?'현재 상자 · ':'다음 상자 · ')+profile.name;
+  if (throwLabel.textContent !== throwStatus) throwLabel.textContent = throwStatus;
+  if (rights.textContent !== jumpCount) rights.textContent = jumpCount;
+  if (state.event && status.textContent !== state.event) status.textContent = state.event;
+}
+
+function reset(selectedButton = null, play = true) {
+  document.activeElement?.blur();
+  const mode = selectedButton?.dataset.replay;
+  single = Boolean(mode && mode !== 'route');
+  state = newRun(single ? [mode] : ORDER);
+  accumulated = 0;
+  queued = false;
+  paused = false;
+  running = play;
+  replayButton?.setAttribute('aria-pressed','false');
+  replayButton = selectedButton;
+  replayButton?.setAttribute('aria-pressed','true');
+  demo = Boolean(selectedButton);
+  replayDone = false;
+  replayNote.textContent = demo
+    ? (single ? activeProfile(state).name + ' · 한 상자 공략' : '기본 → 낮음 → 높음 → 기본 순으로 상차합니다.')
+    : '';
+  status.textContent = play ? '노란 선을 지나면 상자가 등장합니다.' : '직접 시작 또는 공략을 고르세요.';
+  pauseButton.textContent = '일시정지';
+}
+
+function jump() {
+  if (!demo && running && !paused) queued = true;
+}
+document.querySelector('#jump').onclick = jump;
+document.querySelector('#start').onclick = () => reset();
+document.querySelector('#reset').onclick = () => reset(null, false);
+for (const button of replayButtons) button.onclick = () => reset(button);
+pauseButton.onclick = () => {
+  if (!running) return;
+  paused = !paused;
+  accumulated = 0;
+  pauseButton.textContent = paused ? '계속하기' : '일시정지';
+};
+document.addEventListener('keydown', event => {
+  if (!running || event.code !== 'Space') return;
+  event.preventDefault();
+  if (!event.repeat && running) jump();
+});
+
+function animate(now) {
+  if (previous === null) previous = now;
+  if (running && !paused && !state.clear && !replayDone) accumulated += (document.querySelector("#slow").checked?.6:1)*Math.min((now-previous)/1000,0.05);
+  previous = now;
+  while (accumulated >= STEP && !state.clear && !replayDone) {
+    const input = demo
+      ? (state.initial || state.box) && activeProfile(state).inputs.includes(state.launchFrame)
+      : queued;
+    const before = state.box;
+    tick(state,input);
+    queued = false;
+    accumulated -= STEP;
+    if (single && before && !state.box) {
+      replayDone = true;
+      replayNote.textContent = state.count ? '상차 성공 · 점프 '+(4-state.jumps)+'회' : '상자를 놓쳤습니다.';
+    }
+  }
+  render();
+  requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

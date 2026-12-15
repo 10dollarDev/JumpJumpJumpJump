@@ -33,6 +33,19 @@ namespace JumpJumpJumpJump.Burger
         private bool facingRight = true;
         private float runTime;
 
+        private void Awake()
+        {
+            if (layers.Length == 0 || layers.Length >= 10) return;
+            int existing = layers.Length;
+            Array.Resize(ref layers, 10);
+            for (int i = existing; i < layers.Length; i++)
+            {
+                layers[i] = Instantiate(layers[existing - 1], plate);
+                layers[i].sortingOrder += i - existing + 1;
+            }
+            topBun.sortingOrder = Mathf.Max(topBun.sortingOrder, layers[layers.Length - 1].sortingOrder + 1);
+        }
+
         private void OnEnable()
         {
             previousPosition = character.transform.position;
@@ -86,11 +99,11 @@ namespace JumpJumpJumpJump.Burger
             plate.localPosition = bounds.min + Vector3.Scale(bounds.size, frame.plateAnchor) + Vector3.up * .10f;
         }
 
-        public void ShowPlate(ushort order, bool visible, bool showBottomBun, bool showTopBun)
+        public void ShowPlate(uint order, bool visible, bool showBottomBun, bool showTopBun)
         {
             plate.gameObject.SetActive(visible);
             int shift = 0;
-            for (int remaining = order >> 3; remaining != 0; remaining >>= 3) shift += 3;
+            for (uint remaining = order >> 3; remaining != 0; remaining >>= 3) shift += 3;
 
             float height = plateHeight;
             bottomBun.enabled = showBottomBun;
@@ -98,7 +111,7 @@ namespace JumpJumpJumpJump.Burger
             if (showBottomBun) height += bottomBunHeight;
             foreach (SpriteRenderer layer in layers)
             {
-                int ingredient = shift < 0 ? -1 : ((order >> shift) & 7) - 1;
+                int ingredient = shift < 0 ? -1 : (int)((order >> shift) & 7) - 1;
                 layer.enabled = ingredient >= 0;
                 if (ingredient >= 0)
                 {
