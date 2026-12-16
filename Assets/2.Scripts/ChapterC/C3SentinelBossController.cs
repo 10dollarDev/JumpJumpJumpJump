@@ -8,19 +8,17 @@ namespace JumpJumpJumpJump.ChapterC
     [RequireComponent(typeof(SharedCharacterNetworkController))]
     public sealed class C3SentinelBossController : NetworkBehaviour
     {
-        private enum Attack : byte { Inactive, Entrance, Sweep, Defeated }
-        private enum SweepTempo : byte { Quick, Delayed }
-        private enum BarragePattern : byte { Line, Spiral, Cross, Lightning }
+        private enum Attack : byte { Inactive, Entrance, Sweep, Barrage, Counter, Defeated }
 
         private struct BossState : INetworkSerializable, IEquatable<BossState>
         {
             public Attack Attack;
             public int Hits;
-            public bool Left, DoubleSweep;
-            public SweepTempo Tempo;
-            public int Fractures;
-            public float TargetY, SweepDelay;
-            public double StartTime, BattleStart, LastHitAt, RageAt;
+            public bool Left, DoubleSweep, SweepLocked, LeadingHandLeft, Spiral, AfterBarrage, CounterReady, CounterHit;
+            public int Fractures, FractureTarget, BarrageStreak;
+            public float BossFrom, BossTo, RecoveryX, RecoveryY;
+            public float SweepAimX, BarrageDelay, BarrageSpacing, SpiralAngle, SpiralStep;
+            public double StartTime, MoveAt;
             public double PausedAt;
             public double RepairAt;
 
@@ -30,23 +28,41 @@ namespace JumpJumpJumpJump.ChapterC
                 serializer.SerializeValue(ref Hits);
                 serializer.SerializeValue(ref Left);
                 serializer.SerializeValue(ref DoubleSweep);
-                serializer.SerializeValue(ref Tempo);
+                serializer.SerializeValue(ref SweepLocked);
+                serializer.SerializeValue(ref LeadingHandLeft);
+                serializer.SerializeValue(ref Spiral);
+                serializer.SerializeValue(ref AfterBarrage);
+                serializer.SerializeValue(ref CounterReady);
+                serializer.SerializeValue(ref CounterHit);
                 serializer.SerializeValue(ref Fractures);
-                serializer.SerializeValue(ref TargetY);
-                serializer.SerializeValue(ref SweepDelay);
+                serializer.SerializeValue(ref FractureTarget);
+                serializer.SerializeValue(ref BarrageStreak);
+                serializer.SerializeValue(ref BossFrom);
+                serializer.SerializeValue(ref BossTo);
+                serializer.SerializeValue(ref RecoveryX);
+                serializer.SerializeValue(ref RecoveryY);
+                serializer.SerializeValue(ref SweepAimX);
+                serializer.SerializeValue(ref BarrageDelay);
+                serializer.SerializeValue(ref BarrageSpacing);
+                serializer.SerializeValue(ref SpiralAngle);
+                serializer.SerializeValue(ref SpiralStep);
                 serializer.SerializeValue(ref StartTime);
-                serializer.SerializeValue(ref BattleStart);
-                serializer.SerializeValue(ref LastHitAt);
-                serializer.SerializeValue(ref RageAt);
+                serializer.SerializeValue(ref MoveAt);
                 serializer.SerializeValue(ref PausedAt);
                 serializer.SerializeValue(ref RepairAt);
             }
 
             public bool Equals(BossState other) =>
                 Attack == other.Attack && Hits == other.Hits && Left == other.Left &&
-                DoubleSweep == other.DoubleSweep && Tempo == other.Tempo &&
-                Fractures == other.Fractures && TargetY == other.TargetY && SweepDelay == other.SweepDelay &&
-                BattleStart == other.BattleStart && LastHitAt == other.LastHitAt && RageAt == other.RageAt &&
+                DoubleSweep == other.DoubleSweep && SweepLocked == other.SweepLocked &&
+                LeadingHandLeft == other.LeadingHandLeft &&
+                Spiral == other.Spiral && AfterBarrage == other.AfterBarrage &&
+                CounterReady == other.CounterReady && CounterHit == other.CounterHit && Fractures == other.Fractures &&
+                FractureTarget == other.FractureTarget && BarrageStreak == other.BarrageStreak &&
+                BossFrom == other.BossFrom && BossTo == other.BossTo &&
+                RecoveryX == other.RecoveryX && RecoveryY == other.RecoveryY && MoveAt == other.MoveAt &&
+                SweepAimX == other.SweepAimX && BarrageDelay == other.BarrageDelay &&
+                BarrageSpacing == other.BarrageSpacing && SpiralAngle == other.SpiralAngle && SpiralStep == other.SpiralStep &&
                 StartTime == other.StartTime && PausedAt == other.PausedAt && RepairAt == other.RepairAt;
         }
 
@@ -56,6 +72,7 @@ namespace JumpJumpJumpJump.ChapterC
         private const int FragmentsPerSurface = 3;
         private const float ArenaEdge = 17.15f;
         private const float SweepEnd = ArenaEdge + 1.08f;
+        private const float SweepSettleTime = .68f;
         private const float SweepRecovery = .48f;
         private const float SweepHalfWidth = 1.08f;
         private const float SweepBottom = .12f;
@@ -63,18 +80,15 @@ namespace JumpJumpJumpJump.ChapterC
         private const float DoubleSweepSeam = 1.78f;
         private const float DoubleSweepTop = 3.90f;
         private const float CrownStop = 6.25f;
-        private const float CrownDwell = 3.35f;
-        private const float CrownTravel = 3.05f;
-        private const float BarrageInterval = 6.05f;
-        private const float BarrageWarning = .95f;
-        private const float BarrageSpeed = 5.40f;
-        private const float BarrageArmTime = .42f;
-        private const float RageBarrageArmTime = .56f;
+        private const float RunnerTurnEdge = 17.1f;
+        private const float CrownTravel = .65f;
+        private const float CounterDuration = 4.25f;
+        private const float BarrageDuration = 4.75f;
+        private const float BarrageSpeed = 5.00f;
+        private const float BarrageArmTime = .45f;
         private const float BarrageFaceY = 4.42f;
-        private const float RageBarrageRange = 7.6f;
         private const float BarrageRadius = .23f;
-        private const int BarrageOrbsPerWave = 22;
-        private const int BarrageOrbs = BarrageOrbsPerWave * 2;
+        private const int BarrageOrbs = 10;
         private static readonly Vector2 LeftHome = new(-5.65f, 6.65f);
         private static readonly Vector2 RightHome = new(5.65f, 6.65f);
         private static readonly Color WarningColor = new(1f, .62f, .15f, 1f);
@@ -87,6 +101,7 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField] private SpriteRenderer crownStone;
         [SerializeField] private BoxCollider2D crownSurface;
         [SerializeField] private BoxCollider2D[] oneWaySurfaces = Array.Empty<BoxCollider2D>();
+        [SerializeField] private BoxCollider2D[] floorSections = Array.Empty<BoxCollider2D>();
         [Serializable]
         private sealed class BreakableSurface
         {
@@ -100,6 +115,7 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField] private SpriteRenderer upperSweepMark;
         [SerializeField] private SpriteRenderer lowerSweepMark;
         [SerializeField] private SpriteRenderer strikeFlash;
+        [SerializeField] private Sprite landingRefillSprite;
         [SerializeField] private SpriteRenderer[] orbs = Array.Empty<SpriteRenderer>();
         [SerializeField] private Camera arenaCamera;
         [SerializeField] private AudioClip impactSound;
@@ -119,10 +135,12 @@ namespace JumpJumpJumpJump.ChapterC
             }
         }
         private SharedCharacterNetworkController character;
+        private PlayerMove movement;
         private PlayerJump jump;
         private JumpPermissionManager permissions;
         private Rigidbody2D body;
         private Rigidbody2D crownBody;
+        private CompositeCollider2D floor;
         private Vector2 guardianHome, crownStoneHome, crownSurfaceHome;
         private Collider2D playerCollider;
         private AudioSource audioSource;
@@ -136,7 +154,9 @@ namespace JumpJumpJumpJump.ChapterC
         private SpriteRenderer[] sparks = Array.Empty<SpriteRenderer>();
         private SpriteRenderer[] fragments = Array.Empty<SpriteRenderer>();
         private SpriteRenderer[] barrage = Array.Empty<SpriteRenderer>();
+        private SpriteRenderer landingRefill;
         private int presentedFractures = -1;
+        private float displayedSweepAimX;
 
         private void Awake()
         {
@@ -145,7 +165,8 @@ namespace JumpJumpJumpJump.ChapterC
             permissions = GetComponent<JumpPermissionManager>();
             body = GetComponent<Rigidbody2D>();
             playerCollider = GetComponent<Collider2D>();
-            GetComponent<PlayerMove>().RestrictWallTurns(westTurnWall, eastTurnWall);
+            movement = GetComponent<PlayerMove>();
+            movement.RestrictWallTurns(westTurnWall, eastTurnWall);
             foreach (BoxCollider2D platform in oneWaySurfaces) ConfigureOneWay(platform);
             ConfigureOneWay(crownSurface);
             guardianHome = guardian.transform.position;
@@ -153,11 +174,19 @@ namespace JumpJumpJumpJump.ChapterC
             crownSurfaceHome = crownSurface.transform.position;
             crownBody = crownSurface.gameObject.AddComponent<Rigidbody2D>();
             crownBody.bodyType = RigidbodyType2D.Kinematic;
+            if (strikeFlash && landingRefillSprite)
+            {
+                landingRefill = Instantiate(strikeFlash, strikeFlash.transform.parent);
+                landingRefill.name = "Landing Team Refill";
+                landingRefill.sprite = landingRefillSprite;
+                landingRefill.enabled = false;
+            }
             foreach (BreakableSurface surface in breakableSurfaces)
             {
                 surface.bounds = surface.collider.bounds;
                 if (surface.stone) surface.stoneTint = surface.stone.color;
             }
+            ConfigureFloor();
             ApplyArena(default, 0f);
             if (orbs.Length > 0 && orbs[0])
             {
@@ -175,6 +204,25 @@ namespace JumpJumpJumpJump.ChapterC
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
             hudFont = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 18);
+        }
+
+        private void ConfigureFloor()
+        {
+            if (floorSections.Length == 0) return;
+            var floorObject = new GameObject("Arena Floor");
+            floorObject.layer = floorSections[0].gameObject.layer;
+            floorObject.transform.SetParent(floorSections[0].transform.parent, false);
+            floorObject.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Static;
+            floor = floorObject.AddComponent<CompositeCollider2D>();
+            floor.geometryType = CompositeCollider2D.GeometryType.Polygons;
+            floor.generationType = CompositeCollider2D.GenerationType.Manual;
+            foreach (BoxCollider2D section in floorSections)
+            {
+                section.transform.SetParent(floorObject.transform, true);
+                // Overlap neighboring shapes so their union has a continuous running surface.
+                section.size += Vector2.right * .04f;
+                section.compositeOperation = Collider2D.CompositeOperation.Merge;
+            }
         }
 
         private static void ConfigureOneWay(BoxCollider2D surface)
@@ -224,16 +272,14 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (current.Attack == Attack.Inactive)
                 {
-                    current.BattleStart = now;
+                    current.BossFrom = current.BossTo = -CrownStop;
                     Begin(Attack.Entrance, current, now);
                 }
                 else if (current.PausedAt > 0d)
                 {
                     double pause = now - current.PausedAt;
                     current.StartTime += pause;
-                    current.BattleStart += pause;
-                    if (current.LastHitAt > 0d) current.LastHitAt += pause;
-                    if (current.RageAt > 0d) current.RageAt += pause;
+                    if (current.MoveAt > 0d) current.MoveAt += pause;
                     if (current.RepairAt > 0d) current.RepairAt += pause;
                     current.PausedAt = 0d;
                     CurrentState = current;
@@ -260,33 +306,20 @@ namespace JumpJumpJumpJump.ChapterC
 
         private static bool Enraged(BossState current) => current.Hits >= EnrageHits && current.Hits < MaxHits;
 
-        private static float BattleTime(BossState current, double now)
+        private static float BossX(BossState current, double now)
         {
-            if (current.Attack == Attack.Inactive) return 0f;
             double time = current.PausedAt > 0d ? current.PausedAt : now;
-            if (current.Attack == Attack.Defeated) time = current.LastHitAt;
-            return Mathf.Max(0f, (float)(time - current.BattleStart));
+            if (current.MoveAt <= 0d) return current.BossTo;
+            return Mathf.SmoothStep(current.BossFrom, current.BossTo, (float)((time - current.MoveAt) / CrownTravel));
         }
 
-        private static float BossX(float time)
-        {
-            float leg = CrownDwell + CrownTravel;
-            float phase = Mathf.Repeat(time, leg * 2f);
-            float side = phase < leg ? -1f : 1f;
-            float progress = Mathf.Repeat(phase, leg);
-            return side * CrownStop * (1f - 2f * Mathf.SmoothStep(0f, 1f, (progress - CrownDwell) / CrownTravel));
-        }
+        private static bool CrownOpen(BossState current, float time) =>
+            current.Attack == Attack.Defeated ||
+            current.Attack == Attack.Counter && current.CounterReady && !current.CounterHit && time >= CrownTravel;
 
-        private static bool CrownOpen(BossState current, float battleTime, double now)
-        {
-            if (current.Attack == Attack.Defeated) return true;
-            return current.Attack == Attack.Sweep && (current.LastHitAt <= 0d || now - current.LastHitAt >= .75d) &&
-                Mathf.Repeat(battleTime, CrownDwell + CrownTravel) < CrownDwell;
-        }
-
-        private static float SweepWarning(BossState current) =>
-            (current.Tempo == SweepTempo.Quick ? 1.15f : 1.55f) + (current.DoubleSweep ? .16f : 0f) + current.SweepDelay;
-        private static float SweepSpeed(BossState current) => current.Tempo == SweepTempo.Quick ? 17f : 13f;
+        private static float SweepWarning(BossState current) => current.DoubleSweep ? 1.95f : 1.60f;
+        private static float SweepLockTime(BossState current) => SweepWarning(current) - SweepSettleTime;
+        private static float SweepSpeed(BossState current) => current.DoubleSweep ? 15f : 13f;
         private static float SweepDirection(BossState current) => current.Left ? -1f : 1f;
         private static float SweepFinish(BossState current) =>
             SweepWarning(current) + 2f * SweepEnd / SweepSpeed(current);
@@ -294,10 +327,8 @@ namespace JumpJumpJumpJump.ChapterC
             Mathf.Min(SweepEnd, -SweepEnd + Mathf.Max(0f, time - SweepWarning(current)) * SweepSpeed(current)) *
             SweepDirection(current);
         private static bool SweepIsLive(BossState current, float time) =>
-            current.Attack == Attack.Sweep && time >= SweepWarning(current) && time < SweepFinish(current);
-
-        private static bool IsSweepTarget(BossState current, Bounds surface) =>
-            current.DoubleSweep && current.Hits < MaxHits && Mathf.Abs(surface.max.y - current.TargetY) <= .35f;
+            current.Attack == Attack.Sweep && current.SweepLocked &&
+            time >= SweepWarning(current) && time < SweepFinish(current);
 
         private static float SweepArrival(BossState current, Bounds surface)
         {
@@ -311,7 +342,6 @@ namespace JumpJumpJumpJump.ChapterC
             double now = StageTime;
             BossState current = CurrentState;
             float time = TimeInAttack(current, now);
-            float battleTime = BattleTime(current, now);
             Bounds player = playerCollider.bounds;
 
             if (current.Attack == Attack.Defeated)
@@ -320,78 +350,122 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
 
+            if (current.Attack == Attack.Sweep && !current.SweepLocked)
+                TrackSweep(ref current, player.center.x, time);
             UpdateFractures(ref current, now, time);
-            if (player.max.y < -3.2f || HitsAttack(current, time, player) || HitsBarrage(current, battleTime, player))
+            if (player.max.y < -3.2f || HitsAttack(current, time, player) || HitsBarrage(current, time, player))
             {
                 character.TryFailStage();
                 return;
             }
 
             CheckCrownLanding(ref current, now, player);
-            battleTime = BattleTime(current, now);
-            ApplyArena(current, battleTime);
-            crownBody.MovePosition(crownSurfaceHome + Vector2.right * BossX(battleTime));
+            time = TimeInAttack(current, now);
+            ApplyArena(current, time);
+            crownBody.MovePosition(crownSurfaceHome + Vector2.right * BossX(current, now));
 
-            if (current.Attack == Attack.Entrance && time >= 1.8f ||
-                current.Attack == Attack.Sweep && time >= SweepFinish(current) + SweepRecovery + 1.7f)
-                BeginSweep(current, now, battleTime);
+            switch (current.Attack)
+            {
+                case Attack.Entrance when time >= 1.45f:
+                    BeginSweep(current, now);
+                    break;
+                case Attack.Sweep when time >= SweepFinish(current) + SweepRecovery:
+                case Attack.Barrage when time >= BarrageDuration:
+                    current.AfterBarrage = current.Attack == Attack.Barrage;
+                    current.CounterReady = current.CounterHit = false;
+                    Begin(Attack.Counter, current, now);
+                    break;
+                case Attack.Counter:
+                    if (!current.CounterReady)
+                    {
+                        if (jump.IsGrounded() && CanStartCounter(player))
+                            BeginCounterFromLanding(current, now, player);
+                    }
+                    else if (time >= (current.CounterHit ? 1.15f : CounterDuration))
+                    {
+                        if (current.Hits >= 2 && !Enraged(current) && !current.AfterBarrage) BeginBarrage(current, now);
+                        else BeginSweep(current, now);
+                    }
+                    break;
+            }
         }
 
-        private void BeginSweep(BossState current, double now, float battleTime)
+        private void BeginSweep(BossState current, double now)
         {
-            bool firstDoubleSweep = Enraged(current) && !current.DoubleSweep;
             current.DoubleSweep = Enraged(current);
-            current.Tempo = UnityEngine.Random.value < .5f ? SweepTempo.Quick : SweepTempo.Delayed;
-            current.Left = !current.Left;
-            current.TargetY = 0f;
-            current.SweepDelay = 0f;
-
-            if (!firstDoubleSweep)
+            current.SweepLocked = false;
+            current.SweepAimX = body.position.x;
+            current.LeadingHandLeft = !SweepFromRight(current.SweepAimX);
+            current.FractureTarget = 0;
+            if (current.DoubleSweep)
             {
-                float feet = playerCollider.bounds.min.y;
-                float nearest = Mathf.Abs(feet);
-                foreach (BreakableSurface surface in breakableSurfaces)
+                float targetHeight = current.Hits == EnrageHits ? 0f : 2.65f;
+                bool breakOnRight = current.SweepAimX <= 0f;
+                for (int i = 0; i < breakableSurfaces.Length; i++)
                 {
-                    if (!surface.collider.enabled) continue;
-                    float distance = Mathf.Abs(feet - surface.bounds.max.y);
-                    if (distance >= nearest) continue;
-                    nearest = distance;
-                    current.TargetY = surface.bounds.max.y;
+                    Bounds surface = breakableSurfaces[i].bounds;
+                    if ((surface.center.x > 0f) != breakOnRight || (current.Fractures & (1 << i)) != 0 ||
+                        Mathf.Abs(surface.max.y - targetHeight) > .2f) continue;
+                    current.FractureTarget = 1 << i;
+                    break;
                 }
             }
 
-            if (BlocksSweepJump(current, battleTime))
-            {
-                current.SweepDelay = .65f;
-                if (BlocksSweepJump(current, battleTime)) current.SweepDelay = 1.20f;
-            }
+            int stock = 0;
+            for (int i = 0; i < permissions.PlayerCount; i++) stock += permissions.GetRemainingCount(i);
+            if (stock < (current.DoubleSweep ? 2 : 1)) permissions.TryRecover(true, default);
             Begin(Attack.Sweep, current, now);
         }
 
-        private bool BlocksSweepJump(BossState current, float battleTime)
+        private void TrackSweep(ref BossState current, float playerX, float time)
         {
-            const float turnEdge = 17.1f;
-            float direction = body.linearVelocity.x < 0f ? -1f : 1f;
-            float runPhase = turnEdge + direction * body.position.x;
-            float clearHeight = current.TargetY + (current.DoubleSweep ? DoubleSweepTop : SingleSweepTop);
-            float finish = SweepFinish(current);
-            for (float time = SweepWarning(current); time < finish; time += .10f)
+            current.SweepAimX = Mathf.Round(Mathf.Clamp(playerX, -ArenaEdge, ArenaEdge) * 4f) * .25f;
+            if (time >= SweepLockTime(current))
             {
-                float handX = SweepX(current, time);
-                float runnerX = (Mathf.PingPong(runPhase + 4f * time, 2f * turnEdge) - turnEdge) * direction;
-                if (Mathf.Abs(handX - runnerX) > 2.7f) continue;
-
-                for (int i = 0; i < BarrageOrbs; i++)
-                {
-                    if (!TryGetBarrageOrb(current, battleTime + time, i, false, out Vector2 orb, out bool armed) || !armed)
-                        continue;
-                    if (Mathf.Abs(orb.x - runnerX) < 2f &&
-                        orb.y + BarrageRadius >= clearHeight && orb.y - BarrageRadius < clearHeight + 1.28f)
-                        return true;
-                }
+                current.SweepLocked = true;
+                current.Left = SweepFromRight(current.SweepAimX);
             }
-            return false;
+            CurrentState = current;
         }
+
+        private bool SweepFromRight(float playerX) => Mathf.Abs(playerX) < .75f ? movement.IsMovingRight : playerX > 0f;
+
+        private void BeginBarrage(BossState current, double now)
+        {
+            bool spiral = current.BarrageStreak >= 2 ? !current.Spiral : UnityEngine.Random.value < .5f;
+            current.BarrageStreak = spiral == current.Spiral ? current.BarrageStreak + 1 : 1;
+            current.Spiral = spiral;
+            current.BarrageDelay = UnityEngine.Random.Range(1.02f, 1.26f);
+            current.BarrageSpacing = spiral ? UnityEngine.Random.Range(.46f, .57f) : UnityEngine.Random.Range(.51f, .60f);
+            if (spiral)
+            {
+                current.SpiralAngle = UnityEngine.Random.Range(-.55f, .55f);
+                current.SpiralStep = UnityEngine.Random.Range(.75f, .89f) * (UnityEngine.Random.value < .5f ? -1f : 1f);
+            }
+            Begin(Attack.Barrage, current, now);
+        }
+
+        private void BeginCounterFromLanding(BossState current, double now, Bounds player)
+        {
+            float direction = movement.IsMovingRight ? 1f : -1f;
+            float target = body.position.x + direction * 4f * CounterLead(player);
+            current.BossFrom = BossX(current, now);
+            current.BossTo = Mathf.Clamp(target, -14.35f, 14.35f);
+            current.MoveAt = now;
+            current.RecoveryX = player.center.x;
+            current.RecoveryY = player.min.y;
+            current.CounterReady = true;
+            permissions.TryRecover(true, default);
+            Begin(Attack.Counter, current, now);
+        }
+
+        private bool CanStartCounter(Bounds player)
+        {
+            float towardWall = body.position.x * (movement.IsMovingRight ? 1f : -1f);
+            return RunnerTurnEdge - towardWall > 4f * (CounterLead(player) + .16f);
+        }
+
+        private static float CounterLead(Bounds player) => player.min.y > 1f ? 1.63f : 2.04f;
 
         private void UpdateFractures(ref BossState current, double now, float time)
         {
@@ -401,7 +475,7 @@ namespace JumpJumpJumpJump.ChapterC
                 for (int i = 0; i < breakableSurfaces.Length; i++)
                 {
                     Bounds bounds = breakableSurfaces[i].bounds;
-                    if (IsSweepTarget(current, bounds) && time >= SweepArrival(current, bounds)) fractures |= 1 << i;
+                    if ((current.FractureTarget & (1 << i)) != 0 && time >= SweepArrival(current, bounds)) fractures |= 1 << i;
                 }
                 if (fractures != current.Fractures) current.RepairAt = now + 5.8d;
             }
@@ -410,9 +484,9 @@ namespace JumpJumpJumpJump.ChapterC
             CurrentState = current;
         }
 
-        private void ApplyArena(BossState current, float battleTime)
+        private void ApplyArena(BossState current, float time)
         {
-            if (crownSurface) crownSurface.enabled = CrownOpen(current, battleTime, current.BattleStart + battleTime);
+            if (crownSurface) crownSurface.enabled = CrownOpen(current, time);
             if (presentedFractures == current.Fractures) return;
             presentedFractures = current.Fractures;
             for (int i = 0; i < breakableSurfaces.Length; i++)
@@ -423,11 +497,12 @@ namespace JumpJumpJumpJump.ChapterC
                 if (surface.stone) surface.stone.enabled = intact;
                 if (surface.light) surface.light.enabled = intact;
             }
+            if (floor) floor.GenerateGeometry();
         }
 
         private void CheckCrownLanding(ref BossState current, double now, Bounds player)
         {
-            if (!crownSurface.enabled)
+            if (!CrownOpen(current, TimeInAttack(current, now)) || !crownSurface.enabled)
             {
                 descendingAboveCrown = false;
                 return;
@@ -450,8 +525,8 @@ namespace JumpJumpJumpJump.ChapterC
         private static void ApplyCrownHit(ref BossState current, double now)
         {
             current.Hits++;
-            current.LastHitAt = now;
-            if (current.Hits == EnrageHits) current.RageAt = now;
+            current.CounterHit = true;
+            current.StartTime = now;
             if (current.Hits < MaxHits) return;
             current.Attack = Attack.Defeated;
             current.StartTime = now;
@@ -463,90 +538,41 @@ namespace JumpJumpJumpJump.ChapterC
         {
             if (!SweepIsLive(current, time)) return false;
             float x = SweepX(current, time);
-            float top = current.TargetY + (current.DoubleSweep ? DoubleSweepTop : SingleSweepTop);
+            float top = (current.DoubleSweep ? DoubleSweepTop : SingleSweepTop);
             return player.max.x > x - SweepHalfWidth && player.min.x < x + SweepHalfWidth &&
-                player.min.y < top && player.max.y > current.TargetY + SweepBottom;
+                player.min.y < top && player.max.y > SweepBottom;
         }
 
-        private static BarragePattern BarrageForWave(int wave) => (BarragePattern)(Mathf.Max(0, wave) % 4);
-
-        private static bool TryGetBarrageHeading(BarragePattern pattern, int wave, int index,
-            out float angle, out float delay, out bool shortBranch)
-        {
-            angle = delay = 0f;
-            shortBranch = false;
-            if (pattern is BarragePattern.Line or BarragePattern.Spiral)
-            {
-                int step = index / 2;
-                if (step >= (pattern == BarragePattern.Line ? 5 : 11)) return false;
-                angle = index % 2 * Mathf.PI;
-                if (pattern == BarragePattern.Spiral)
-                    angle += .20f + step * .47f * ((wave / 4) % 2 == 0 ? 1f : -1f);
-                delay = step * (pattern == BarragePattern.Line ? .24f : .15f);
-                return true;
-            }
-
-            int ray = index % 4;
-            int trail = index / 4;
-            if (trail >= (pattern == BarragePattern.Cross ? 4 : 5)) return false;
-            angle = Mathf.PI * (.25f + ray * .5f);
-            shortBranch = pattern == BarragePattern.Lightning && ray % 2 == 0;
-            delay = trail * (pattern == BarragePattern.Cross ? .28f : .23f);
-            return true;
-        }
-
-        private static bool TryGetBarrageOrb(BossState current, float battleTime, int index, bool preview,
+        private static bool TryGetBarrageOrb(BossState current, float time, int index, bool preview,
             out Vector2 orb, out bool armed)
         {
             orb = default;
             armed = false;
-            if (current.Attack is Attack.Inactive or Attack.Defeated) return false;
-            int wave = Mathf.FloorToInt(battleTime / BarrageInterval) - index / BarrageOrbsPerWave;
-            if (wave < 0) return false;
-
-            int shot = index % BarrageOrbsPerWave;
-            BarragePattern pattern = BarrageForWave(wave);
-            if (!TryGetBarrageHeading(pattern, wave, shot, out float angle, out float delay, out bool shortBranch))
-                return false;
-
-            float waveStart = wave * BarrageInterval + BarrageWarning;
+            if (current.Attack != Attack.Barrage) return false;
+            int shot = index / 2;
+            float angle = index % 2 * Mathf.PI + (current.Spiral ? current.SpiralAngle + shot * current.SpiralStep : 0f);
             Vector2 heading = new(Mathf.Cos(angle), Mathf.Sin(angle));
+            Vector2 face = new(current.BossTo, BarrageFaceY);
             if (preview)
             {
-                int rays = pattern is BarragePattern.Cross or BarragePattern.Lightning ? 4 : 2;
-                if (index >= rays || battleTime >= waveStart) return false;
-                orb = new Vector2(BossX(battleTime), BarrageFaceY) + heading * .45f;
+                if (index >= 2 || time >= current.BarrageDelay) return false;
+                orb = face + heading * .5f;
                 return true;
             }
 
-            float launchTime = waveStart + delay;
-            float travel = battleTime - launchTime;
-            if (travel < 0f || travel > 5.15f) return false;
-            bool ragePacket = current.RageAt > 0d && current.BattleStart + waveStart >= current.RageAt;
-            float distance = travel * BarrageSpeed;
-            if (ragePacket && distance > RageBarrageRange || shortBranch && distance > 6.2f) return false;
-            Vector2 offset;
-            if (pattern == BarragePattern.Lightning)
-            {
-                const float bendLength = 1.05f, bendWidth = 1.34f;
-                const float slope = bendWidth / bendLength;
-                float forward = distance / Mathf.Sqrt(1f + slope * slope);
-                float bend = Mathf.PingPong(.5f + forward / bendLength, 1f) - .5f;
-                offset = heading * forward + new Vector2(-heading.y, heading.x) * (bend * bendWidth);
-            }
-            else offset = heading * distance;
-
-            // Once fired, a projectile keeps its own launch position as the guardian moves.
-            orb = new Vector2(BossX(launchTime), BarrageFaceY) + offset;
-            armed = travel >= (ragePacket ? RageBarrageArmTime : BarrageArmTime);
+            float travel = time - current.BarrageDelay - shot * current.BarrageSpacing;
+            if (travel < 0f || travel * BarrageSpeed > 12.5f || time >= BarrageDuration - .33f) return false;
+            orb = face + heading * (travel * BarrageSpeed);
+            armed = travel >= BarrageArmTime;
             return Mathf.Abs(orb.x) <= ArenaEdge + .55f && orb.y >= -1.25f && orb.y < 15.7f;
         }
 
-        private static bool HitsBarrage(BossState current, float battleTime, Bounds player)
+        private static bool HitsBarrage(BossState current, float time, Bounds player)
         {
+            if (current.Attack != Attack.Barrage) return false;
             for (int i = 0; i < BarrageOrbs; i++)
             {
-                if (!TryGetBarrageOrb(current, battleTime, i, false, out Vector2 orb, out bool armed) || !armed) continue;
+                if (!TryGetBarrageOrb(current, time, i, false, out Vector2 orb, out bool armed) || !armed) continue;
                 Vector2 closest = new(Mathf.Clamp(orb.x, player.min.x, player.max.x),
                     Mathf.Clamp(orb.y, player.min.y, player.max.y));
                 if ((closest - orb).sqrMagnitude < BarrageRadius * BarrageRadius) return true;
@@ -554,21 +580,15 @@ namespace JumpJumpJumpJump.ChapterC
             return false;
         }
 
-        private void DrawBarrage(BossState current, float battleTime)
+        private void DrawBarrage(BossState current, float time)
         {
-            int wave = Mathf.FloorToInt(battleTime / BarrageInterval);
+            Color color = current.Spiral ? new Color(.53f, .93f, 1f) : new Color(1f, .69f, .32f);
             for (int i = 0; i < barrage.Length; i++)
             {
-                Color tint = BarrageForWave(wave - i / BarrageOrbsPerWave) switch
-                {
-                    BarragePattern.Cross => new Color(1f, .57f, .78f),
-                    BarragePattern.Spiral => new Color(.52f, .91f, 1f),
-                    BarragePattern.Line => new Color(1f, .69f, .28f),
-                    _ => new Color(.85f, .69f, 1f)
-                };
-                bool live = TryGetBarrageOrb(current, battleTime, i, false, out Vector2 orb, out bool armed);
-                bool preview = !live && TryGetBarrageOrb(current, battleTime, i, true, out orb, out _);
-                if (!armed) tint.a = preview ? .30f : .48f;
+                bool live = TryGetBarrageOrb(current, time, i, false, out Vector2 orb, out bool armed);
+                bool preview = !live && TryGetBarrageOrb(current, time, i, true, out orb, out _);
+                Color tint = color;
+                tint.a = armed ? 1f : .43f;
                 SetMark(barrage[i], live || preview, orb, Vector2.one * (live ? .55f : .42f), tint);
             }
         }
@@ -577,12 +597,11 @@ namespace JumpJumpJumpJump.ChapterC
         {
             BossState current = IsStageActive ? CurrentState : default;
             float time = IsStageActive ? TimeInAttack(current, StageTime) : 0f;
-            float battleTime = BattleTime(current, IsStageActive ? StageTime : 0d);
-            float bossX = BossX(battleTime);
+            float bossX = BossX(current, IsStageActive ? StageTime : 0d);
             if (!OwnsStage)
             {
                 crownBody.position = crownSurfaceHome + Vector2.right * bossX;
-                ApplyArena(current, battleTime);
+                ApplyArena(current, time);
             }
 
             guardian.transform.position = guardianHome + Vector2.right * bossX;
@@ -593,20 +612,27 @@ namespace JumpJumpJumpJump.ChapterC
             bool hurt = current.Attack == Attack.Defeated;
             float pulse = .5f + .5f * Mathf.Sin(time * 19f);
 
-            DrawHand(leftFist, LeftHome + Vector2.right * bossX, current, time, current.Left, hurt);
-            DrawHand(rightFist, RightHome + Vector2.right * bossX, current, time, !current.Left, hurt);
+            displayedSweepAimX = sweep
+                ? Mathf.MoveTowards(displayedSweepAimX, current.SweepAimX, Time.deltaTime * 12f)
+                : playerCollider.bounds.center.x;
+            DrawHand(leftFist, LeftHome + Vector2.right * bossX, current, time, displayedSweepAimX, current.LeadingHandLeft, hurt);
+            DrawHand(rightFist, RightHome + Vector2.right * bossX, current, time, displayedSweepAimX, !current.LeadingHandLeft, hurt);
             DrawSweepEffects(current, time, pulse, charging, live);
-            DrawBarrage(current, battleTime);
-            foreach (BreakableSurface surface in breakableSurfaces)
+            DrawBarrage(current, time);
+            bool showRefill = current.Attack == Attack.Counter && current.CounterReady && !current.CounterHit && time < 1.05f;
+            SetMark(landingRefill, showRefill, new Vector2(current.RecoveryX, current.RecoveryY + .5f + time * .85f),
+                Vector2.one * .82f, new Color(.53f, 1f, .94f, 1f - Mathf.Clamp01(time) * .8f));
+            for (int i = 0; i < breakableSurfaces.Length; i++)
             {
+                BreakableSurface surface = breakableSurfaces[i];
                 if (!surface.stone) continue;
-                surface.stone.color = charging && IsSweepTarget(current, surface.bounds)
+                surface.stone.color = charging && (current.FractureTarget & (1 << i)) != 0
                     ? Color.Lerp(surface.stoneTint, EnrageColor, .32f + .50f * pulse) : surface.stoneTint;
             }
 
             if (guardian)
                 guardian.color = current.Attack == Attack.Defeated ? new Color(.44f, .39f, .44f) :
-                    current.LastHitAt > 0d && current.BattleStart + battleTime - current.LastHitAt < .18d ? new Color(1f, .77f, .52f) :
+                    current.CounterHit && time < .18f ? new Color(1f, .77f, .52f) :
                     Enraged(current) ? Color.Lerp(Color.white, EnrageColor, .37f + .22f * pulse) : Color.white;
             if (crownStone)
                 crownStone.color = crownSurface.enabled ? Color.Lerp(WeakColor, Color.white, pulse) :
@@ -617,7 +643,7 @@ namespace JumpJumpJumpJump.ChapterC
         }
 
         private static void DrawHand(SpriteRenderer fist, Vector2 home, BossState current, float time,
-            bool leadingHand, bool hurt)
+            float displayedAimX, bool leadingHand, bool hurt)
         {
             if (!fist) return;
             Vector2 size = new(2.39f, 2.12f);
@@ -628,9 +654,13 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 float bottom = leadingHand ? SweepBottom : DoubleSweepSeam;
                 float top = leadingHand ? (doubleSweep ? DoubleSweepSeam : SingleSweepTop) : DoubleSweepTop;
-                Vector2 target = new(SweepX(current, time), current.TargetY + bottom);
+                float lockTime = SweepLockTime(current);
+                float drawX = current.SweepLocked ? SweepX(current, time) : displayedAimX;
+                if (current.SweepLocked && time < SweepWarning(current))
+                    drawX = Mathf.SmoothStep(current.SweepAimX, drawX, (time - lockTime) / SweepSettleTime);
+                Vector2 target = new(drawX, bottom + (current.SweepLocked ? 0f : .55f));
                 Vector2 attackSize = new(SweepHalfWidth * 2f, top - bottom);
-                float windup = Mathf.SmoothStep(0f, 1f, time / SweepWarning(current));
+                float windup = Mathf.SmoothStep(0f, 1f, time / (lockTime * .55f));
                 float recovery = Mathf.SmoothStep(0f, 1f, (time - SweepFinish(current)) / SweepRecovery);
                 float amount = windup * (1f - recovery);
                 position = Vector2.Lerp(home, target, amount);
@@ -644,19 +674,20 @@ namespace JumpJumpJumpJump.ChapterC
         {
             bool doubleSweep = current.DoubleSweep;
             float direction = SweepDirection(current);
-            float x = live ? SweepX(current, time) : 0f;
+            bool tracking = charging && !current.SweepLocked;
+            float x = live ? SweepX(current, time) : tracking ? displayedSweepAimX : 0f;
             float width = live ? SweepHalfWidth * 2f : 2f * ArenaEdge;
             Color low = doubleSweep ? EnrageColor : WarningColor;
             float lowerTop = doubleSweep ? DoubleSweepSeam : SingleSweepTop;
-            DrawBand(lowerSweepMark, charging || live, x, current.TargetY, width,
+            DrawBand(lowerSweepMark, live || charging && !tracking, x, 0f, width,
                 SweepBottom, lowerTop, low, live ? .55f : .13f + .13f * pulse);
-            DrawBand(upperSweepMark, doubleSweep && (charging || live), x, current.TargetY, width,
+            DrawBand(upperSweepMark, doubleSweep && (live || charging && !tracking), x, 0f, width,
                 DoubleSweepSeam, DoubleSweepTop, new Color(1f, .56f, .22f), live ? .48f : .14f + .16f * pulse);
 
             bool open = crownSurface.enabled && pulse > .62f;
-            Vector2 flash = live ? new Vector2(x, current.TargetY + lowerTop * .64f) : (Vector2)crownStone.transform.position;
-            SetMark(strikeFlash, live || open, flash, Vector2.one * (live ? 2.3f : 1.3f),
-                live ? (doubleSweep ? EnrageColor : WarningColor) : WeakColor);
+            Vector2 flash = live || tracking ? new Vector2(x, lowerTop * .64f) : (Vector2)crownStone.transform.position;
+            SetMark(strikeFlash, live || tracking || open, flash, Vector2.one * (live ? 2.3f : 1.3f),
+                live || tracking ? low : WeakColor);
 
             for (int i = 0; i < sparks.Length; i++)
             {
@@ -667,7 +698,7 @@ namespace JumpJumpJumpJump.ChapterC
                 bool visible = live && sparkX * direction >= -SweepEnd;
                 Color tint = i % 3 == 0 ? new Color(1f, .89f, .47f) : low;
                 tint.a = (.65f + .35f * pulse) * (1f - i * .062f);
-                SetMark(sparks[i], visible, new Vector2(sparkX, current.TargetY + height),
+                SetMark(sparks[i], visible, new Vector2(sparkX, height),
                     new Vector2(1.12f - i * .054f, .19f + i % 3 * .045f), tint);
             }
 
@@ -693,7 +724,7 @@ namespace JumpJumpJumpJump.ChapterC
             chip = default;
             if ((current.Fractures & (1 << surfaceIndex)) == 0) return false;
             Bounds surface = breakableSurfaces[surfaceIndex].bounds;
-            if (!IsSweepTarget(current, surface)) return false;
+            if ((current.FractureTarget & (1 << surfaceIndex)) == 0) return false;
             float fall = time - SweepArrival(current, surface);
             float scatter = index % FragmentsPerSurface - 1f;
             chip = new Vector2(surface.center.x + scatter * (.42f + fall * 1.85f),
@@ -755,12 +786,15 @@ namespace JumpJumpJumpJump.ChapterC
             }
             string message = current.Attack switch
             {
-                Attack.Entrance => "보스가 멈추면 빛나는 왕관을 위에서 밟으세요",
-                Attack.Sweep when current.DoubleSweep && TimeInAttack(current, StageTime) < SweepFinish(current)
-                    => "벽에서 벽까지 두 손 휩쓸기 · 공중에서 한 번 더 뛰세요",
-                _ when crownSurface.enabled && current.Attack != Attack.Defeated
-                    => "왕관이 열렸어요 · 멈춘 쪽 왕관을 밟으세요",
-                Attack.Sweep when Enraged(current) => "광폭화 · 다음 휩쓸기부터 두 손이 나옵니다",
+                Attack.Entrance => "주먹의 움직임을 보고, 휩쓸기가 오면 뛰세요",
+                Attack.Sweep when !current.SweepLocked => "주먹이 따라옵니다 · 공격이 시작되면 점프하세요",
+                Attack.Sweep when current.DoubleSweep => "두 손 휩쓸기 · 공중에서 한 번 더 뛰세요",
+                Attack.Sweep => "한 손 휩쓸기 · 점프로 넘으세요",
+                Attack.Barrage when current.Spiral => "회오리 탄막 · 탄 사이가 벌어질 때 지나가세요",
+                Attack.Barrage => "일자 탄막 · 탄 사이의 빈 곳을 이용하세요",
+                Attack.Counter when current.CounterHit => null,
+                Attack.Counter when !current.CounterReady => "착지해서 안쪽으로 달리면 팀 점프권이 회복됩니다",
+                Attack.Counter => "왕관을 밟으세요 · 발판에서 두 번, 바닥에서 세 번",
                 _ => null
             };
             if (message != null)
