@@ -4129,7 +4129,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.NgoRoomConnection
   stageCatalog: {fileID: 11400000, guid: a034bbb93378457d8337325cc5bb97e2, type: 2}
-  useDirectIpForTesting: 1
+  useDirectIpForTesting: 0
   hostPort: 7777
   lobbySceneName: 01_Room
   stageSelectionSceneName: 02_StageSelect
