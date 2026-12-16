@@ -1,0 +1,255 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A-2 버거 키친</title>
+<style>
+*{box-sizing:border-box}body{background:#fff5e4;color:#322523;font:16px/1.5 system-ui;margin:0}main{width:min(1500px,97%);margin:2vh auto}header,nav,section{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}h1{margin:0;font-size:26px}b{color:#a53822}canvas{width:100%;border-radius:20px;display:block;margin:12px 0;background:#ffe3c8}button{font:inherit;font-weight:700;cursor:pointer;border:1px solid #d9bda6;background:#fffdf7;color:inherit;border-radius:12px;padding:10px 16px;touch-action:none;user-select:none}#play,#jump{background:#146453;color:white}section{margin:10px 0;padding:14px;background:white;border-radius:14px;justify-content:space-between}#clock{font-size:22px;font-weight:800}p{margin:8px 0}small{color:#70594b}#msg{font-weight:700}button:disabled{opacity:.45}
+select{border:1px solid #ead4bb;border-radius:10px;background:#fffaf2;color:#493829}body{background:#fbf5e9}h1{color:#205146}summary{cursor:pointer;font-weight:700}details{padding:14px;background:white;border-radius:14px}tr{cursor:pointer}td{padding:4px}button:hover{filter:brightness(.93)}</style><main><header><h1>A–2　버거 키친　/　통과 발판 연습</h1><b id="dir"></b></header>
+<section><select id="recipe" style="font:inherit;padding:9px;max-width:100%"></select><select id="direction" style="font:inherit;padding:9px"><option value="1">왼쪽 출발 →</option><option value="-1">오른쪽 출발 ←</option></select><b id="info"></b></section>
+<section><strong id="plate"></strong><span id="keys"></span></section>
+<canvas id="game" width="1500" height="505"></canvas>
+<nav><button id="play">직접 시작</button><button id="jump">점프 · Space</button><button id="auto">경로 재생</button><button id="pause">일시정지</button><button id="reset">처음으로</button><label><input type="checkbox" id="slow"> 0.65배속</label></nav>
+<p id="msg"></p><small>Space는 출발 쪽 회복권 색을 우선 사용합니다. 길게 누르면 높이 뛰고, 상승 중 다시 누르면 연속 점프합니다. R은 재시작, P는 일시정지입니다. 숫자 1~4로 권한을 선택할 수 있습니다. 빨강은 1번, 파랑은 2번을 회복합니다.</small>
+<p><small>아래와 옆은 통과합니다. 내려오면서 윗면을 밟으면 발판당 한 번씩 재료를 얻습니다. 서빙대에서 자동 제출 후 방향이 바뀌면 접시와 권한이 초기화됩니다.</small></p>
+<details><summary>HTML 모의 입력 · 12개 레시피별 검증 결과 · 행을 누르면 해당 조합 선택</summary><p>여유 확인은 각 점프의 시작만 하나씩 ±0.05초 이동한 두 경우 모두 성공한 경로입니다. 정밀 입력은 이 검사에서 일부가 실패한 경로입니다. 같은 재료 2개는 서로 다른 발판에서 획득합니다.</p><div id="report"></div></details></main><script>
+
+const names=['토마토','양상추','패티','치즈','양파']
+const shelves=[[270, 94, 1], [588, 94, 3], [888, 94, 0], [1230, 94, 4], [405, 174, 2], [716, 174, 1], [1040, 174, 3], [530, 254, 4], [844, 254, 2], [1160, 254, 0]]
+const badges=[[213,145],[1287,145]]
+function fresh(dir){
+ return {x:dir>0?35:1465,y:0,v:0,dir,owner:-1,ground:true,stack:[],used:[false,false],rights:[1,1,1,1],touch:new Set()}
+}
+function move(s,key,mask){
+ if(key>=0&&s.rights[key]&&(s.ground||s.v>0)){
+  s.v=515
+  s.rights[key]=0
+  s.owner=key
+ }
+ if(s.v>0&&s.owner>=0&&!(mask&1<<s.owner)){
+  s.v*=.55
+  s.owner=-1
+ }
+ const dx=s.dir*180/120
+ let x=s.x+dx
+ s.x=x
+ s.v-=6
+ let y=s.y+s.v/120
+ s.ground=false
+ if(y<=0){y=0;s.v=0;s.ground=true}
+ if(y>423){y=423;s.v=0}
+ for(const [i,[cx,h,item]] of shelves.entries()){
+  if(Math.abs(x-cx)>=55)continue
+  if(s.y>=h&&y<=h){
+   y=h;s.v=0;s.ground=true
+   if(!s.touch.has(i)){
+    s.touch.add(i)
+    s.stack.push(item)
+    s.landed=i
+   }
+  }
+ }
+ s.y=y
+ badges.forEach(([bx,by],i)=>{
+  if(!s.used[i]&&Math.abs(x-bx)<28&&Math.abs(y+21-by)<36){
+   s.used[i]=true
+   s.rights[i]=1
+  }
+ })
+ return x>=1465||x<=35
+}
+
+const $=id=>document.getElementById(id)
+const c=$('game').getContext('2d')
+const colors=['#eb5540','#6cb84d','#8b472e','#ffb915','#a75ac4']
+const icons=['🍅','🥬','🥩','🧀','🧅']
+const slots=['#cb3937','#317acd','#cd911a','#338449']
+let s,frameNo,playing,paused,demo,message
+const held=new Map(),pending=[]
+function clearKeys(){held.clear();pending.length=0}
+function start(mode){
+ clearKeys()
+ frameNo=0
+ 
+ s=fresh(Number($("direction").value))
+ playing=mode!==0
+ paused=false
+ demo=mode===2
+ message=demo?'경로 재생':playing?'재료를 모아 보세요':'직접 시작 또는 경로 재생을 선택하세요.'
+ $('pause').textContent='일시정지'
+}
+function press(id,key){
+ if(!playing||paused||demo||held.has(id))return
+ if(key===-1)key=s.dir<0&&!s.used[1]&&s.rights[1]?1:s.rights.indexOf(1)
+ if(key<0)return
+ held.set(id,key)
+ pending.push(key)
+}
+function toggle(){
+ if(!playing)return
+ paused=!paused
+ clearKeys()
+ $('pause').textContent=paused?'계속하기':'일시정지'
+}
+$('play').onclick=()=>start(1)
+$('auto').onclick=()=>start(2)
+$('reset').onclick=()=>start(0)
+$('pause').onclick=toggle
+onkeydown=e=>{
+ if(e.code==='KeyR'&&!e.repeat)start(1)
+ if(e.code==='KeyP'&&!e.repeat)toggle()
+ if(e.code!=='Space'&&!/^[1-4]$/.test(e.key))return
+ e.preventDefault()
+ if(!e.repeat)press(e.code,e.code==='Space'?-1:Number(e.key)-1)
+}
+onkeyup=e=>held.delete(e.code)
+onblur=()=>{if(playing&&!paused)toggle()}
+function bind(button,key){
+ button.onpointerdown=e=>{
+  button.setPointerCapture(e.pointerId)
+  press(e.pointerId,key)
+ }
+ button.onlostpointercapture=e=>held.delete(e.pointerId)
+}
+bind($('jump'),-1)
+const buttons=slots.map((color,i)=>{
+ const b=document.createElement('button')
+ b.textContent=i+1
+ b.style.cssText='color:white;background:'+color+';margin:2px'
+ bind(b,i)
+ $('keys').append(b)
+ return b
+})
+
+const routes={"1":{"123":{"a":[[96,112,0],[193,209,0],[946,1018,1]],"score":0.6516666666666666,"robust":false},"234":{"a":[[176,192,0],[201,217,1],[714,722,2],[723,749,3],[950,1022,1]],"score":0.475,"robust":false},"2334":{"a":[[176,192,0],[201,217,1],[610,626,2],[635,651,3],[948,1020,1]],"score":0.475,"robust":false},"12234":{"a":[[96,112,0],[193,209,0],[402,474,1],[707,715,2],[716,742,3],[951,1023,1]],"score":0.6366666666666666,"robust":false},"013":{"a":[[96,112,0],[193,209,0],[226,234,1],[403,439,2],[952,1024,3]],"score":0.475,"robust":false},"014":{"a":[[104,112,0],[113,121,1],[474,482,0],[483,509,2],[598,670,3],[951,1023,1]],"score":0.3866666666666667,"robust":false},"0123":{"a":[[96,112,0],[193,209,0],[474,482,1],[483,509,2],[950,1022,3]],"score":0.6749999999999999,"robust":false},"0124":{"a":[[96,112,0],[193,209,0],[282,290,1],[443,479,2],[600,672,3],[953,1025,1]],"score":0.5533333333333333,"robust":false},"0113":{"a":[[96,112,0],[193,209,0],[226,234,1],[403,419,2],[948,1020,3]],"score":0.475,"robust":false},"0334":{"a":[[280,288,0],[289,315,1],[404,440,2],[601,617,3],[946,1018,1]],"score":0.575,"robust":false},"01244":{"a":[[96,112,0],[193,209,0],[282,298,1],[363,399,2],[600,672,3],[953,1025,1]],"score":0.3866666666666667,"robust":false},"01144":{"a":[[96,112,0],[193,265,0],[714,722,1],[723,749,2],[950,1022,1]],"score":0.475,"robust":false}},"-1":{"123":{"a":[[488,496,1],[497,523,0],[620,656,2],[953,1025,0]],"score":0.73,"robust":false},"234":{"a":[[96,112,1],[425,441,0],[450,502,1],[615,651,2],[740,748,3],[949,1021,0]],"score":0.8033333333333333,"robust":false},"2334":{"a":[[96,112,1],[193,229,0],[318,354,1],[443,479,2],[952,1024,3]],"score":0.6749999999999999,"robust":false},"12234":{"a":[[96,112,1],[193,265,0],[266,338,1],[447,483,2],[620,656,3],[953,1025,0]],"score":0.47,"robust":false},"013":{"a":[[288,296,1],[297,323,0],[420,492,2],[621,693,3],[950,1022,0]],"score":0.6749999999999999,"robust":false},"014":{"a":[[96,112,1],[193,265,0],[714,722,1],[723,749,2],[950,1022,0]],"score":0.475,"robust":false},"0123":{"a":[[288,296,1],[297,323,0],[420,492,2],[621,657,3],[946,1018,0]],"score":0.6749999999999999,"robust":false},"0124":{"a":[[96,112,1],[193,265,0],[650,666,1],[675,691,2],[948,1020,0]],"score":0.475,"robust":false},"0113":{"a":[[288,296,1],[297,323,0],[420,456,2],[617,689,3],[946,1018,0]],"score":0.6749999999999999,"robust":false},"0334":{"a":[[40,112,1],[193,209,0],[538,554,2],[979,1051,3]],"score":0.73,"robust":false},"01244":{"a":[[96,112,1],[193,265,0],[418,490,1],[491,563,2],[952,1024,0]],"score":0.575,"robust":false},"01144":{"a":[[96,112,1],[193,265,0],[418,454,1],[535,571,2],[652,724,3],[950,1022,0]],"score":0.3866666666666667,"robust":false}}}
+const original=["013", "014", "123", "234", "0123", "0124", "0113", "0334", "2334", "01244", "12234", "01144"]
+const describe=m=>Array.from(m,i=>names[Number(i)]).join(' · ')
+const picker=$('recipe')
+function result(d,m){
+ const path=routes[d][m]
+ return path?path.a.length+'점프 '+(path.robust?'여유 확인':'정밀 입력'):'경로 미확인'
+}
+const table=document.createElement('table')
+table.style.cssText='width:100%;text-align:left;line-height:2;border-spacing:0 4px'
+table.innerHTML='<tr><th>재료</th><th>왼쪽 출발</th><th>오른쪽 출발</th></tr>'
+for(const m of original){
+ const title=String(original.indexOf(m)+1).padStart(2,'0')+'　'+describe(m)
+ picker.add(new Option(title,m))
+ const row=table.insertRow()
+ row.style.background='#fffdf6'
+ for(const value of [title,result(1,m),result(-1,m)])row.insertCell().textContent=value
+ row.onclick=()=>{picker.value=m;refresh();picker.scrollIntoView()}
+}
+$('report').append(table)
+function refresh(){
+ start(0)
+ const d=s.dir,m=picker.value
+ $('auto').disabled=!routes[d][m]
+ $('info').textContent=result(d,m)
+}
+picker.onchange=$('direction').onchange=refresh
+function tick(){
+
+ if(!playing||paused)return
+ let mask=0,key=-1
+ if(demo){
+  for(const [at,end,slot] of routes[s.dir][picker.value].a){
+   if(frameNo===at)key=slot
+   if(frameNo>=at&&frameNo<end)mask|=1<<slot
+  }
+ }else{
+  key=pending.shift()??-1
+  for(const k of held.values())mask|=1<<k
+ }
+ frameNo++
+ const count=s.stack.length
+ if(move(s,key,mask)){
+  const matched=s.stack.slice().sort().join('')===picker.value
+  message=(matched?'일치 ✓ ':'불일치 · ')+'지난 접시　'+(s.stack.map(i=>names[i]).join(' · ')||'비어 있음')
+  if(demo){playing=false;return}
+  s=fresh(-s.dir)
+  $('direction').value=s.dir
+  $('auto').disabled=!routes[s.dir][picker.value]
+  $('info').textContent=result(s.dir,picker.value)
+  frameNo=0
+  clearKeys()
+ }else if(s.stack.length>count)message=names[s.stack.at(-1)]+' 획득'
+}
+function box(x,y,w,h,color,r=8){
+ c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
+}
+function label(t,x,y,size=18,color='#50352b'){
+ c.fillStyle=color;c.font='bold '+size+'px system-ui';c.textAlign='center';c.fillText(t,x,y)
+}
+function draw(){
+ box(0,0,1500,505,'#ffe6cd',0)
+ for(let x=0;x<1500;x+=70)box(x,0,2,350,'#f5d6bb')
+ for(let y=0;y<460;y+=70)box(0,y,1500,2,'#f5d6bb')
+ for(let x=0;x<1500;x+=120){
+  box(x,357,118,106,'#c4d8bf')
+  box(x+42,373,34,5,'#90ad9b')
+ }
+ box(0,351,1500,11,'#deb99d')
+ for(let x=0;x<1500;x+=60)box(x,-15,60,46,x%120?'#fff9e6':'#f38768',15)
+
+ box(0,465,1500,40,'#a15e37',0)
+ box(0,465,1500,7,'#e9ab68',0)
+ for(const x of [35,1465]){
+ box(x-33,402,66,63,'#ba5036')
+ box(x-29,412,58,28,'#ffefd0')
+ label('서빙',x,432,15)
+ for(let a=-3;a<=3;a++)box(x+a*10-5,395,10,15,a%2?'#fff6de':'#ef6442',3)
+ label('🍔',x+(x<100?64:-64),462,30)
+}
+ for(const [i,[x,h,j]] of shelves.entries()){
+  const y=465-h
+  box(x-40,y,80,29,colors[j])
+  box(x-37,y+4,74,23,'#fff3d8')
+  box(x-40,y,80,6,'#643920')
+  label(icons[j],x-23,y+24,16)
+  label(names[j],x+10,y+22,13)
+  if(s.touch.has(i)){
+   box(x-40,y,80,29,'#fff8e998')
+   label('✓',x+25,y+24,20,'#125942')
+  }
+ }
+ badges.forEach(([x,y],i)=>{
+  if(s.used[i])return
+  box(x-16,449-y,32,32,slots[i])
+  label('+',x,473-y,24,'white')
+ })
+ const x=s.x,y=465-s.y,d=s.dir
+ c.save()
+ c.translate(x,y)
+ c.scale(.63,.63)
+ c.translate(-x,-y)
+ box(x-18,y-7,10,7,'#994720');box(x+6,y-7,10,7,'#994720')
+ box(x-24,y-49,48,45,'#ffbf12',23)
+ box(x+18*d-6,y-34,12,7,'#d96019')
+ box(x+9*d-3,y-41,7,7,'#42302c')
+ box(x-19,y-59,34,15,'white')
+ for(let a=-13;a<=9;a+=11)box(x+a-8,y-67,19,19,'white')
+ const plate=x+d*30
+ box(plate-27,y-14,54,5,'white')
+ box(plate-21,y-21,42,7,'#c97b33')
+ s.stack.forEach((item,i)=>box(plate-21,y-27-i*6,42,6,colors[item]))
+
+ c.restore()
+ if(demo&&playing&&!paused){
+  const plan=routes[s.dir][picker.value].a
+  const next=plan.find(j=>j[1]>frameNo)
+  if(next)label((next[2]+1)+'번 '+(frameNo>=next[0]?'누르는 중':((next[0]-frameNo)/120).toFixed(2)+'초 후 점프'),750,69,20,slots[next[2]])
+ }
+ if(paused)label('일시정지',600,74,24)
+ $('dir').textContent=(demo?'시범  ':'')+(d>0?'오른쪽 →':'← 왼쪽')
+ $('plate').textContent='접시  '+s.stack.length+'개　'+s.stack.map(i=>names[i]).join(' · ')
+ $('msg').textContent=message
+ buttons.forEach((b,i)=>b.style.opacity=s.rights[i]?1:.23)
+}
+refresh()
+let last=0,credit=0
+function frame(now){
+ credit+=Math.min(50,now-last)*.12*($('slow').checked?.65:1)
+ last=now
+ while(credit>=1){tick();credit--}
+ draw()
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
