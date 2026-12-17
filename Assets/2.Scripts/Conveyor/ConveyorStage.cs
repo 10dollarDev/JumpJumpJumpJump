@@ -82,6 +82,7 @@ namespace JJJJ.ChapterA.StageA04
         public bool BadgeTaken { get; private set; }
         public bool Failed { get; private set; }
         public bool Cleared { get; private set; }
+        public bool PerfectClear => Cleared && Score == SortableParcelCount;
 
         public event Action<Stomp> ParcelStomped;
         public event Action<Stomp> ParcelRejected;
@@ -246,8 +247,8 @@ namespace JJJJ.ChapterA.StageA04
 
             if (ElapsedTicks >= totalTicks)
             {
-                Cleared = Wave == WaveCount - 1;
-                Failed = !Cleared;
+                // Exit-line failure has priority, even on the last tick.
+                Cleared = true;
             }
             else if (Frame >= Layout.Length && Wave < WaveCount - 1 && BadgeTaken && X == Center)
             {
