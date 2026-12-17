@@ -15,6 +15,7 @@ namespace JJJJ.ChapterA.StageA02
         All = Tomato | Lettuce | Patty | Cheese | Onion
     }
 
+    public enum BurgerOrderSet { A, B }
     public enum ServingSide { Left, Right }
     public enum BurgerStagePhase { Working, ExitOpen, Cleared, FailedTimeLimit }
     public enum BurgerSubmission { Ignored, Rejected, Accepted, ExitOpened }
@@ -29,7 +30,11 @@ namespace JJJJ.ChapterA.StageA02
         public const int OrderTarget = 5;
 
         // Ingredient indices: tomato, lettuce, patty, cheese, onion.
-        private static readonly string[] Recipes = { "013", "014", "123", "234", "0123", "0124", "0113", "0334", "2334", "01244", "12234", "1144" };
+        private static readonly string[][] Recipes =
+        {
+            new[] { "012", "123", "0124", "1344", "01234" },
+            new[] { "034", "124", "1234", "1244", "12344" }
+        };
         private readonly ushort[] orders = new ushort[OrderTarget];
 
         public IReadOnlyList<ushort> Orders { get; }
@@ -43,23 +48,13 @@ namespace JJJJ.ChapterA.StageA02
         public ushort CurrentOrder => AcceptedOrders < OrderTarget
             ? orders[AcceptedOrders] : (ushort)0;
 
-        public BurgerStageRules(Random random)
+        public BurgerStageRules(BurgerOrderSet set = BurgerOrderSet.A)
         {
-            if (random == null) throw new ArgumentNullException(nameof(random));
             Orders = Array.AsReadOnly(orders);
-            StartShift(random);
-        }
-
-        public void StartShift(Random random)
-        {
-            if (random == null) throw new ArgumentNullException(nameof(random));
-            var candidates = (string[])Recipes.Clone();
+            var recipes = Recipes[(int)set];
             for (int i = 0; i < orders.Length; i++)
             {
-                int selected = random.Next(i, candidates.Length);
-                string recipe = candidates[selected];
-                candidates[selected] = candidates[i];
-                candidates[i] = recipe;
+                string recipe = recipes[i];
                 ushort counts = 0;
                 foreach (char ingredient in recipe) counts += (ushort)(1 << (3 * (ingredient - '0')));
                 orders[i] = counts;

@@ -923,7 +923,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -933,7 +933,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text:
+  m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -3458,9 +3458,9 @@ MonoBehaviour:
   finishLine: {fileID: 1293177109}
   deliveryText: {fileID: 2141579219}
   throwHeightText: {fileID: 572255263}
-  lowThrow: {x: 3.15, y: 2.12, z: 3.5}
-  regularThrow: {x: 4.55, y: 2.4, z: 4.8}
-  highThrow: {x: 5.45, y: 4.1, z: 5.8}
+  lowThrow: {x: 1.15, y: 2.12, z: 3.5}
+  regularThrow: {x: 2.55, y: 2.4, z: 4.8}
+  highThrow: {x: 2.45, y: 4.1, z: 5.8}
   launchRunup: 2.68
   returnSpeedMultiplier: 2.5
   incomingSpeed: 1.2

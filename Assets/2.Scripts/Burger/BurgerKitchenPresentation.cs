@@ -48,18 +48,31 @@ namespace JumpJumpJumpJump.Burger
 
         private void OnEnable()
         {
+            restingArtPosition = chick.transform.localPosition;
             previousPosition = character.transform.position;
             ApplyFrame(right[0]);
             FollowCamera(previousPosition.x, true);
         }
 
+        private bool waitingForOrder;
+        private Vector2 waitPosition;
+        private Vector3 restingArtPosition;
+
+        public void SetOrderWait(bool waiting, bool faceRight, Vector2 position)
+        {
+            if (waitingForOrder && !waiting) chick.transform.localPosition = restingArtPosition;
+            waitPosition = position;
+            waitingForOrder = waiting;
+            if (waiting) facingRight = faceRight;
+        }
+
         private void LateUpdate()
         {
-            var position = (Vector2)character.transform.position;
+            var position = waitingForOrder ? waitPosition : (Vector2)character.transform.position;
             Vector2 displacement = position - previousPosition;
             previousPosition = position;
             float elapsed = Time.deltaTime;
-            if (character.Phase != SharedGamePhase.Playing || displacement.sqrMagnitude > 4f)
+            if (waitingForOrder || character.Phase != SharedGamePhase.Playing || displacement.sqrMagnitude > 4f)
             {
                 displayedVelocity = Vector2.zero;
                 runTime = 0f;
@@ -84,6 +97,11 @@ namespace JumpJumpJumpJump.Burger
             else runTime = 0f;
 
             if (chick.sprite != direction[index].chick) ApplyFrame(direction[index]);
+            // Network interpolation can still be finishing the previous leg on a client.
+            // Anchor only the artwork to the host's stop point during the wait.
+            if (waitingForOrder && !character.IsServer)
+                chick.transform.localPosition = restingArtPosition +
+                    character.transform.InverseTransformVector((Vector3)waitPosition - character.transform.position);
             FollowCamera(position.x, Mathf.Abs(displacement.x) > 4f);
         }
 
@@ -93,8 +111,9 @@ namespace JumpJumpJumpJump.Burger
             hat.sprite = frame.hat;
             apron.sprite = frame.apron;
             Bounds bounds = frame.chick.bounds;
-            Vector3 position = chick.transform.localPosition;
+            Vector3 position = waitingForOrder ? restingArtPosition : chick.transform.localPosition;
             position.y = standingFootY - (bounds.min.y + frame.footY * bounds.size.y) * chick.transform.localScale.y;
+            restingArtPosition = position;
             chick.transform.localPosition = position;
             plate.localPosition = bounds.min + Vector3.Scale(bounds.size, frame.plateAnchor) + Vector3.up * .10f;
         }

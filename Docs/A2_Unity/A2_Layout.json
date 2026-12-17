@@ -1,0 +1,1017 @@
+{
+  "origin": "left serving trigger at floor height",
+  "rightServingX": 26,
+  "tickSeconds": 0.02,
+  "speed": 4,
+  "jumpBudget": 4,
+  "platforms": [
+    {
+      "id": 0,
+      "ingredient": "양상추",
+      "tier": 1,
+      "centerX": 3.727272727272727,
+      "topY": 1.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 1,
+      "ingredient": "치즈",
+      "tier": 1,
+      "centerX": 7.545454545454546,
+      "topY": 1.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 2,
+      "ingredient": "토마토",
+      "tier": 1,
+      "centerX": 13,
+      "topY": 1.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 3,
+      "ingredient": "양파",
+      "tier": 1,
+      "centerX": 17.545454545454547,
+      "topY": 1.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 4,
+      "ingredient": "패티",
+      "tier": 1,
+      "centerX": 22.272727272727273,
+      "topY": 1.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 5,
+      "ingredient": "패티",
+      "tier": 2,
+      "centerX": 6.2727272727272725,
+      "topY": 2.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 6,
+      "ingredient": "양상추",
+      "tier": 2,
+      "centerX": 10.454545454545455,
+      "topY": 2.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 7,
+      "ingredient": "치즈",
+      "tier": 2,
+      "centerX": 15.545454545454545,
+      "topY": 2.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 8,
+      "ingredient": "토마토",
+      "tier": 2,
+      "centerX": 19.727272727272727,
+      "topY": 2.2,
+      "width": 1.709090909090909
+    },
+    {
+      "id": 9,
+      "ingredient": "양파",
+      "tier": 3,
+      "centerX": 13,
+      "topY": 3.2,
+      "width": 1.709090909090909
+    }
+  ],
+  "orders": [
+    {
+      "stage": 1,
+      "set": "A",
+      "ingredients": [
+        "토마토",
+        "양상추",
+        "패티"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 14,
+              "holdTicks": 17
+            },
+            {
+              "tick": 135,
+              "holdTicks": 13
+            },
+            {
+              "tick": 246,
+              "holdTicks": 20
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 0,
+              "tick": 56,
+              "walkOff": false
+            },
+            {
+              "platformId": 2,
+              "tick": 170,
+              "walkOff": false
+            },
+            {
+              "platformId": 4,
+              "tick": 288,
+              "walkOff": false
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 10,
+              "holdTicks": 19
+            },
+            {
+              "tick": 122,
+              "holdTicks": 19
+            },
+            {
+              "tick": 237,
+              "holdTicks": 20
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 4,
+              "tick": 52,
+              "walkOff": false
+            },
+            {
+              "platformId": 2,
+              "tick": 164,
+              "walkOff": false
+            },
+            {
+              "platformId": 0,
+              "tick": 279,
+              "walkOff": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "set": "B",
+      "ingredients": [
+        "토마토",
+        "치즈",
+        "양파"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 70,
+              "holdTicks": 10
+            },
+            {
+              "tick": 131,
+              "holdTicks": 13
+            },
+            {
+              "tick": 197,
+              "holdTicks": 11
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 1,
+              "tick": 99,
+              "walkOff": false
+            },
+            {
+              "platformId": 2,
+              "tick": 166,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 228,
+              "walkOff": false
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 68,
+              "holdTicks": 16
+            },
+            {
+              "tick": 141,
+              "holdTicks": 10
+            },
+            {
+              "tick": 199,
+              "holdTicks": 10
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 3,
+              "tick": 108,
+              "walkOff": false
+            },
+            {
+              "platformId": 2,
+              "tick": 170,
+              "walkOff": false
+            },
+            {
+              "platformId": 1,
+              "tick": 228,
+              "walkOff": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "set": "A",
+      "ingredients": [
+        "양상추",
+        "패티",
+        "치즈"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 6,
+              "holdTicks": 17
+            },
+            {
+              "tick": 56,
+              "holdTicks": 19
+            },
+            {
+              "tick": 242,
+              "holdTicks": 17
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 0,
+              "tick": 48,
+              "walkOff": false
+            },
+            {
+              "platformId": 1,
+              "tick": 104,
+              "walkOff": false
+            },
+            {
+              "platformId": 4,
+              "tick": 284,
+              "walkOff": false
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 17,
+              "holdTicks": 15
+            },
+            {
+              "tick": 189,
+              "holdTicks": 15
+            },
+            {
+              "tick": 233,
+              "holdTicks": 19
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 4,
+              "tick": 56,
+              "walkOff": false
+            },
+            {
+              "platformId": 1,
+              "tick": 228,
+              "walkOff": false
+            },
+            {
+              "platformId": 0,
+              "tick": 281,
+              "walkOff": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "set": "B",
+      "ingredients": [
+        "양상추",
+        "패티",
+        "양파"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 22,
+              "holdTicks": 10
+            },
+            {
+              "tick": 182,
+              "holdTicks": 17
+            },
+            {
+              "tick": 229,
+              "holdTicks": 18
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 0,
+              "tick": 51,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 224,
+              "walkOff": false
+            },
+            {
+              "platformId": 4,
+              "tick": 277,
+              "walkOff": false
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 16,
+              "holdTicks": 10
+            },
+            {
+              "tick": 56,
+              "holdTicks": 21
+            },
+            {
+              "tick": 244,
+              "holdTicks": 19
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 4,
+              "tick": 45,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 104,
+              "walkOff": false
+            },
+            {
+              "platformId": 0,
+              "tick": 286,
+              "walkOff": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "set": "A",
+      "ingredients": [
+        "토마토",
+        "양상추",
+        "패티",
+        "양파"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 12,
+              "holdTicks": 21
+            },
+            {
+              "tick": 43,
+              "holdTicks": 6
+            },
+            {
+              "tick": 87,
+              "holdTicks": 15
+            },
+            {
+              "tick": 172,
+              "holdTicks": 19
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 5,
+              "tick": 74,
+              "walkOff": false
+            },
+            {
+              "platformId": 6,
+              "tick": 132,
+              "walkOff": false
+            },
+            {
+              "platformId": 2,
+              "tick": 159,
+              "walkOff": true
+            },
+            {
+              "platformId": 3,
+              "tick": 220,
+              "walkOff": false
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 67,
+              "holdTicks": 14
+            },
+            {
+              "tick": 109,
+              "holdTicks": 19
+            },
+            {
+              "tick": 168,
+              "holdTicks": 21
+            },
+            {
+              "tick": 199,
+              "holdTicks": 20
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 3,
+              "tick": 104,
+              "walkOff": false
+            },
+            {
+              "platformId": 2,
+              "tick": 157,
+              "walkOff": false
+            },
+            {
+              "platformId": 5,
+              "tick": 252,
+              "walkOff": false
+            },
+            {
+              "platformId": 0,
+              "tick": 275,
+              "walkOff": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "set": "B",
+      "ingredients": [
+        "양상추",
+        "패티",
+        "치즈",
+        "양파"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 35,
+              "holdTicks": 21
+            },
+            {
+              "tick": 74,
+              "holdTicks": 20
+            },
+            {
+              "tick": 130,
+              "holdTicks": 16
+            },
+            {
+              "tick": 152,
+              "holdTicks": 10
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 5,
+              "tick": 69,
+              "walkOff": false
+            },
+            {
+              "platformId": 6,
+              "tick": 122,
+              "walkOff": false
+            },
+            {
+              "platformId": 7,
+              "tick": 199,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 223,
+              "walkOff": true
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 8,
+              "holdTicks": 18
+            },
+            {
+              "tick": 56,
+              "holdTicks": 21
+            },
+            {
+              "tick": 114,
+              "holdTicks": 18
+            },
+            {
+              "tick": 144,
+              "holdTicks": 15
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 4,
+              "tick": 50,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 104,
+              "walkOff": false
+            },
+            {
+              "platformId": 6,
+              "tick": 195,
+              "walkOff": false
+            },
+            {
+              "platformId": 1,
+              "tick": 223,
+              "walkOff": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "set": "A",
+      "ingredients": [
+        "양상추",
+        "치즈",
+        "양파",
+        "양파"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 5,
+              "holdTicks": 16
+            },
+            {
+              "tick": 106,
+              "holdTicks": 12
+            },
+            {
+              "tick": 126,
+              "holdTicks": 13
+            },
+            {
+              "tick": 166,
+              "holdTicks": 6
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 0,
+              "tick": 45,
+              "walkOff": false
+            },
+            {
+              "platformId": 9,
+              "tick": 160,
+              "walkOff": false
+            },
+            {
+              "platformId": 7,
+              "tick": 201,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 223,
+              "walkOff": true
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 48,
+              "holdTicks": 6
+            },
+            {
+              "tick": 64,
+              "holdTicks": 18
+            },
+            {
+              "tick": 117,
+              "holdTicks": 24
+            },
+            {
+              "tick": 156,
+              "holdTicks": 13
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 3,
+              "tick": 112,
+              "walkOff": false
+            },
+            {
+              "platformId": 9,
+              "tick": 153,
+              "walkOff": false
+            },
+            {
+              "platformId": 6,
+              "tick": 202,
+              "walkOff": false
+            },
+            {
+              "platformId": 1,
+              "tick": 223,
+              "walkOff": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 4,
+      "set": "B",
+      "ingredients": [
+        "양상추",
+        "패티",
+        "양파",
+        "양파"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 37,
+              "holdTicks": 21
+            },
+            {
+              "tick": 81,
+              "holdTicks": 14
+            },
+            {
+              "tick": 131,
+              "holdTicks": 11
+            },
+            {
+              "tick": 173,
+              "holdTicks": 15
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 5,
+              "tick": 71,
+              "walkOff": false
+            },
+            {
+              "platformId": 6,
+              "tick": 124,
+              "walkOff": false
+            },
+            {
+              "platformId": 9,
+              "tick": 164,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 225,
+              "walkOff": false
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 68,
+              "holdTicks": 20
+            },
+            {
+              "tick": 117,
+              "holdTicks": 22
+            },
+            {
+              "tick": 158,
+              "holdTicks": 19
+            },
+            {
+              "tick": 197,
+              "holdTicks": 14
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 3,
+              "tick": 110,
+              "walkOff": false
+            },
+            {
+              "platformId": 9,
+              "tick": 153,
+              "walkOff": false
+            },
+            {
+              "platformId": 5,
+              "tick": 250,
+              "walkOff": false
+            },
+            {
+              "platformId": 0,
+              "tick": 275,
+              "walkOff": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "set": "A",
+      "ingredients": [
+        "토마토",
+        "양상추",
+        "패티",
+        "치즈",
+        "양파"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 70,
+              "holdTicks": 14
+            },
+            {
+              "tick": 91,
+              "holdTicks": 21
+            },
+            {
+              "tick": 166,
+              "holdTicks": 14
+            },
+            {
+              "tick": 254,
+              "holdTicks": 10
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 6,
+              "tick": 139,
+              "walkOff": false
+            },
+            {
+              "platformId": 2,
+              "tick": 159,
+              "walkOff": true
+            },
+            {
+              "platformId": 7,
+              "tick": 204,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 223,
+              "walkOff": true
+            },
+            {
+              "platformId": 4,
+              "tick": 283,
+              "walkOff": false
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 12,
+              "holdTicks": 9
+            },
+            {
+              "tick": 46,
+              "holdTicks": 15
+            },
+            {
+              "tick": 113,
+              "holdTicks": 14
+            },
+            {
+              "tick": 148,
+              "holdTicks": 18
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 4,
+              "tick": 38,
+              "walkOff": false
+            },
+            {
+              "platformId": 8,
+              "tick": 86,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 107,
+              "walkOff": true
+            },
+            {
+              "platformId": 6,
+              "tick": 197,
+              "walkOff": false
+            },
+            {
+              "platformId": 1,
+              "tick": 223,
+              "walkOff": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "stage": 5,
+      "set": "B",
+      "ingredients": [
+        "양상추",
+        "패티",
+        "치즈",
+        "양파",
+        "양파"
+      ],
+      "routes": [
+        {
+          "from": "left",
+          "inputs": [
+            {
+              "tick": 13,
+              "holdTicks": 9
+            },
+            {
+              "tick": 50,
+              "holdTicks": 12
+            },
+            {
+              "tick": 90,
+              "holdTicks": 6
+            },
+            {
+              "tick": 112,
+              "holdTicks": 17
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 0,
+              "tick": 39,
+              "walkOff": false
+            },
+            {
+              "platformId": 5,
+              "tick": 84,
+              "walkOff": false
+            },
+            {
+              "platformId": 9,
+              "tick": 159,
+              "walkOff": false
+            },
+            {
+              "platformId": 7,
+              "tick": 191,
+              "walkOff": true
+            },
+            {
+              "platformId": 3,
+              "tick": 223,
+              "walkOff": true
+            }
+          ]
+        },
+        {
+          "from": "right",
+          "inputs": [
+            {
+              "tick": 11,
+              "holdTicks": 14
+            },
+            {
+              "tick": 55,
+              "holdTicks": 22
+            },
+            {
+              "tick": 108,
+              "holdTicks": 9
+            },
+            {
+              "tick": 127,
+              "holdTicks": 13
+            }
+          ],
+          "landings": [
+            {
+              "platformId": 4,
+              "tick": 48,
+              "walkOff": false
+            },
+            {
+              "platformId": 3,
+              "tick": 103,
+              "walkOff": false
+            },
+            {
+              "platformId": 9,
+              "tick": 166,
+              "walkOff": false
+            },
+            {
+              "platformId": 6,
+              "tick": 191,
+              "walkOff": true
+            },
+            {
+              "platformId": 1,
+              "tick": 223,
+              "walkOff": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
