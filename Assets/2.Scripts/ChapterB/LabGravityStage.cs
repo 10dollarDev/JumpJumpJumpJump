@@ -92,6 +92,7 @@ namespace JumpJumpJumpJump.ChapterB
         [SerializeField, Min(0.1f), Tooltip("한 발사기가 같은 줄에 다시 발사할 때까지의 시간")]
         private float projectilePeriod = 1.8f;
         [SerializeField] private Shooter[] shooters;
+        [SerializeField] private Transform projectileStopBoundary;
         [SerializeField] private Transform leftWall, rightWall;
         [SerializeField, Min(0f)] private float moveSpeed = 7.936f;
         [SerializeField] private BoxCollider2D exit;
@@ -109,6 +110,7 @@ namespace JumpJumpJumpJump.ChapterB
         private LabJumpPermissionManager permissions;
         private Rigidbody2D body;
         private BoxCollider2D bodyCollider;
+        private float[] projectileRadii;
         private double elapsed;
         private float runTime;
         private string retryStatus;
@@ -147,8 +149,14 @@ namespace JumpJumpJumpJump.ChapterB
             foreach (BoxCollider2D spike in spikes) hazards.Add(spike, "Spike contact. Retrying...");
             foreach (Laser laser in lasers) hazards.Add(laser.Span, "Laser contact. Retrying...");
             foreach (Saw saw in saws) hazards.Add(saw.Body, "Saw contact. Retrying...");
+            projectileRadii = new float[shooters.Length];
             for (int i = 0; i < shooters.Length; i++)
-                projectileIndices.Add(shooters[i].Projectile.GetComponent<CircleCollider2D>(), i);
+            {
+                CircleCollider2D collider = shooters[i].Projectile.GetComponent<CircleCollider2D>();
+                projectileIndices.Add(collider, i);
+                Vector3 scale = collider.transform.lossyScale;
+                projectileRadii[i] = collider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+            }
         }
 
         public override void OnNetworkSpawn()
@@ -448,7 +456,8 @@ namespace JumpJumpJumpJump.ChapterB
             {
                 var gun = shooters[i];
                 float x = leftWall.position.x + (float)((time - gun.Offset) % projectilePeriod) * ProjectileSpeed;
-                bool fired = time >= gun.Offset && x <= rightWall.position.x + .512f
+                float endX = projectileStopBoundary.position.x - projectileRadii[i];
+                bool fired = time >= gun.Offset && x <= endX
                     && (state.HitProjectiles & (1 << i)) == 0;
                 gun.Projectile.gameObject.SetActive(fired);
                 if (fired) gun.Projectile.position = new Vector3(x, gun.Emitter.position.y, 0f);
