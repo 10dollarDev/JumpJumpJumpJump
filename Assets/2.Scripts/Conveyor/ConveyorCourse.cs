@@ -15,7 +15,7 @@ namespace JumpJumpJumpJump.Conveyor
         {
             public int Wave, Frame, Score, Faults, RemainingTicks, ElapsedTicks;
             public ulong Pending, FirstColors, LaterColors;
-            public bool Ready, Badge;
+            public bool Ready, Badge, PerfectClear;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
@@ -30,9 +30,11 @@ namespace JumpJumpJumpJump.Conveyor
                 serializer.SerializeValue(ref LaterColors);
                 serializer.SerializeValue(ref Ready);
                 serializer.SerializeValue(ref Badge);
+                serializer.SerializeValue(ref PerfectClear);
             }
 
             public bool Equals(ViewState other) => Ready == other.Ready && Wave == other.Wave
+                && PerfectClear == other.PerfectClear
                 && Frame == other.Frame && ElapsedTicks == other.ElapsedTicks && Score == other.Score && Faults == other.Faults
                 && RemainingTicks == other.RemainingTicks && Pending == other.Pending
                 && FirstColors == other.FirstColors && LaterColors == other.LaterColors && Badge == other.Badge;
@@ -64,13 +66,15 @@ namespace JumpJumpJumpJump.Conveyor
         [SerializeField] private Transform upperSurface, lowerSurface;
         [SerializeField] private float surfaceTileWidth;
         [SerializeField] private Material spriteMaterial;
-        [SerializeField] private GameObject shelf;
         [SerializeField] private SpriteRenderer teamBadge;
         [SerializeField] private SpriteRenderer chick;
         [SerializeField] private Sprite jumper, standing;
         [SerializeField] private TMP_Text scoreLabel, waveLabel, hintLabel;
 
         private readonly NetworkVariable<ViewState> state = new();
+        public int SortableParcelCount => ConveyorStage.SortableParcelCount;
+        public int SortedParcelCount => state.Value.Score;
+        public bool PerfectClear => state.Value.PerfectClear;
         private readonly Queue<(int slot, bool pressed)> commands = new();
         private SharedCharacterNetworkController character;
         private JumpPermissionManager permissions;
@@ -216,7 +220,7 @@ namespace JumpJumpJumpJump.Conveyor
             var view = new ViewState
             {
                 Ready = true, Wave = run.Wave, Frame = run.Frame, ElapsedTicks = run.ElapsedTicks, Score = run.Score, Faults = run.Faults,
-                RemainingTicks = run.RemainingTicks, Badge = run.BadgeVisible
+                RemainingTicks = run.RemainingTicks, Badge = run.BadgeVisible, PerfectClear = run.PerfectClear
             };
             for (int i = 0; i < run.ParcelCount; i++)
             {
@@ -243,11 +247,9 @@ namespace JumpJumpJumpJump.Conveyor
             else visualFrame = Mathf.MoveTowards(visualFrame, view.Frame, Time.deltaTime * 180f);
 
             ConveyorWave wave = view.Ready ? ConveyorLayout.Waves[view.Wave] : null;
-            bool showShelf = false;
             for (int i = 0; i < boxes.Length; i++)
             {
                 bool exists = wave != null && i < wave.Boxes.Length;
-                if (exists && wave.Boxes[i].Base > 0) showShelf = true;
                 bool visible = exists && (view.Pending & (1UL << i)) != 0;
                 boxes[i].enabled = visible;
                 colors[i].enabled = false;
@@ -265,14 +267,14 @@ namespace JumpJumpJumpJump.Conveyor
                 int slot = view.GetColor(i);
                 if (slot < 0) continue;
                 var label = recoverySprites[slot];
-                float scale = Mathf.Min(width * .22f / label.bounds.size.x, height * .32f / label.bounds.size.y);
+                float scale = Mathf.Min(width * .72f / label.bounds.size.x, height * .72f / label.bounds.size.y);
                 colors[i].enabled = true;
                 colors[i].sprite = label;
                 colors[i].transform.localScale = new Vector3(scale, scale, 1f);
-                colors[i].transform.position = WorldPoint(x + parcel.Width * .36, parcel.Base + (parcel.Top - parcel.Base) * .18);
+                colors[i].transform.position = WorldPoint(x, (parcel.Base + parcel.Top) * .5) -
+                    (Vector3)(Vector2)label.bounds.center * scale;
             }
 
-            shelf.SetActive(showShelf);
             teamBadge.enabled = view.Ready && view.Badge;
             if (teamBadge.enabled)
                 teamBadge.transform.position = WorldPoint(Math.Max(ConveyorStage.Center + 12,

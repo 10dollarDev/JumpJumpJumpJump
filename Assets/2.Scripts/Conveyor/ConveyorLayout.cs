@@ -2,6 +2,35 @@ namespace JJJJ.ChapterA.StageA04
 {
     internal static class ConveyorLayout
     {
+        // One slot per recovery box in arrival order, grouped by player count and wave.
+        internal static readonly int[][][] RecoverySlots =
+        {
+            new[]
+            {
+                new[] { 0, 1, 0, 1, 0 },
+                new[] { 0, 1, 0, 1, 0, 1 },
+                new[] { 1, 0, 1, 0, 1, 0 },
+                new[] { 0, 1, 0, 1, 0, 1, 0, 1, 0, 1 },
+                new[] { 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0 },
+            },
+            new[]
+            {
+                new[] { 2, 1, 0, 1, 2 },
+                new[] { 2, 1, 0, 2, 1, 0 },
+                new[] { 2, 1, 0, 1, 0, 2 },
+                new[] { 2, 0, 1, 0, 1, 2, 1, 2, 0, 0 },
+                new[] { 0, 1, 2, 1, 0, 0, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 1, 2, 0 },
+            },
+            new[]
+            {
+                new[] { 0, 1, 3, 2, 1 },
+                new[] { 3, 2, 0, 3, 1, 0 },
+                new[] { 0, 3, 1, 2, 3, 2 },
+                new[] { 2, 1, 0, 3, 0, 1, 2, 1, 3, 0 },
+                new[] { 0, 2, 3, 2, 3, 2, 1, 2, 1, 0, 2, 3, 1, 0, 3, 1, 3, 0, 1 },
+            },
+        };
+
         internal static readonly ConveyorWave[] Waves =
         {
             new ConveyorWave(275, 1500,
@@ -97,15 +126,15 @@ namespace JJJJ.ChapterA.StageA04
                 new Parcel[]
                 {
                     new Parcel(1.00155401325, 65, 80, 2, 0, ParcelKind.Cushioned),
-                    new Parcel(2.4730502296666668, 185, 89, -1, 140, ParcelKind.Elastic),
+                    new Parcel(2.4730502296666668, 95, 89, -1, 0, ParcelKind.Elastic),
                     new Parcel(2.725, 68, 69, -1, 0, ParcelKind.Restricted),
-                    new Parcel(3.0078140214166664, 226, 83, 0, 140),
+                    new Parcel(3.0078140214166664, 122, 83, 0),
                     new Parcel(4.45300925925, 69, 68, 1),
                     new Parcel(5.341666666666667, 46, 57, -1, 0, ParcelKind.Elastic),
                     new Parcel(5.616326895583333, 96, 72, 2),
                     new Parcel(6.315188247416667, 169, 82, -1),
                     new Parcel(7.732341001333333, 56, 73, 3, 0, ParcelKind.Elastic),
-                    new Parcel(8.713074846916667, 189, 93, 3, 140),
+                    new Parcel(8.713074846916667, 110, 93, 3),
                     new Parcel(10.255846325166667, 92, 83, 0),
                     new Parcel(11.518220679916668, 65, 69, 0),
                     new Parcel(12.354226907666666, 145, 82, 1),
@@ -115,14 +144,14 @@ namespace JJJJ.ChapterA.StageA04
                 new JumpTiming[]
                 {
                     new JumpTiming(48, 5),
-                    new JumpTiming(181, 12),
-                    new JumpTiming(216, 21),
+                    new JumpTiming(192, 20),
+                    new JumpTiming(203, 17),
                     new JumpTiming(464, 5),
                     new JumpTiming(609, 12),
                     new JumpTiming(683, 5),
                     new JumpTiming(852, 5),
-                    new JumpTiming(930, 12),
-                    new JumpTiming(966, 21),
+                    new JumpTiming(931, 18),
+                    new JumpTiming(946, 16),
                     new JumpTiming(1163, 12),
                     new JumpTiming(1310, 5),
                     new JumpTiming(1400, 12),
@@ -150,8 +179,8 @@ namespace JJJJ.ChapterA.StageA04
                     new Parcel(15.271306974166665, 141, 83, 0),
                     new Parcel(16.605264661083332, 87, 79, 1, 0, ParcelKind.Elastic),
                     new Parcel(16.791666666666668, 57, 64, -1, 0, ParcelKind.Restricted),
-                    new Parcel(17.039515093166663, 148, 78, 2, 140),
-                    new Parcel(18.73106007066667, 195, 91, 3, 140),
+                    new Parcel(17.039515093166663, 110, 78, 2),
+                    new Parcel(18.73106007066667, 110, 91, 3),
                     new Parcel(20.13238152066667, 70, 72, 0, 0, ParcelKind.Cushioned),
                     new Parcel(20.516666666666666, 58, 59, -1, 0, ParcelKind.Restricted),
                     new Parcel(20.885001392, 162, 88, 1),
@@ -177,9 +206,9 @@ namespace JJJJ.ChapterA.StageA04
                     new JumpTiming(1503, 12),
                     new JumpTiming(1674, 5),
                     new JumpTiming(1754, 12),
-                    new JumpTiming(1922, 12),
-                    new JumpTiming(2135, 12),
-                    new JumpTiming(2171, 21),
+                    new JumpTiming(1934, 3),
+                    new JumpTiming(2155, 12),
+                    new JumpTiming(2169, 19),
                     new JumpTiming(2346, 5),
                     new JumpTiming(2424, 21),
                     new JumpTiming(2600, 5),

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using JumpJumpJumpJump.Networking;
 using TMPro;
 using Unity.Netcode;
@@ -47,7 +47,7 @@ namespace JumpJumpJumpJump.Parcel
     {
         public const int Target = 4;
 
-        [SerializeField] private Transform launcher;
+        [SerializeField, Tooltip("Parcel spawn 월드 좌표. X를 늘리면 오른쪽, Y를 늘리면 모든 발사점이 위로 이동합니다.")] private Transform launcher;
         [SerializeField] private Transform bedLeft;
         [SerializeField] private Transform bedRight;
         [SerializeField] private Transform returnPoint;
@@ -59,12 +59,46 @@ namespace JumpJumpJumpJump.Parcel
         [SerializeField] private Transform finishLine;
         [SerializeField] private TMP_Text deliveryText;
         [SerializeField] private TMP_Text throwHeightText;
-        [SerializeField] private float lowLaunchOffset = -.22f;
-        [SerializeField] private float lowLaunchVelocityY = 2.5f;
-        [SerializeField] private float highLaunchOffset = 6.43f;
-        [SerializeField, Min(.1f)] private float lowWarningSeconds = .7f;
-        [SerializeField, Min(.01f)] private float halfBox = .30f;
-        [SerializeField] private Vector2 launchVelocity = new(5.61f, .85f);
+        [Serializable]
+        private class ThrowProfile
+        {
+            [Tooltip("발사 원점에 더하는 높이입니다. 음수는 아래, 양수는 위입니다.")]
+            public float heightOffset;
+            [Min(4.01f), Tooltip("오른쪽 속도입니다. 높이면 더 빨리 따라잡고 낮추면 늦게 만납니다.")]
+            public float horizontalSpeed;
+            [Tooltip("초기 수직 속도입니다. 높이면 더 높이, 오래 떠 있고 낮추면 일찍 내려옵니다.")]
+            public float verticalSpeed;
+
+            public ThrowProfile(float height, float horizontal, float vertical)
+            {
+                heightOffset = height;
+                horizontalSpeed = horizontal;
+                verticalSpeed = vertical;
+            }
+
+            public Vector2 Velocity => new(horizontalSpeed, verticalSpeed);
+            public Vector2 Origin(Transform anchor) => (Vector2)anchor.position + Vector2.up * heightOffset;
+        }
+
+        [Header("Supply")]
+        [SerializeField, Min(0f), Tooltip("출발 후 오른쪽으로 이동할 거리입니다. 늘리면 발사가 늦어집니다.")]
+        private float launchRunup = 2.68f;
+        [SerializeField] private ThrowProfile lowThrow = new(-.32f, 8.25f, 6.25f);
+        [SerializeField] private ThrowProfile regularThrow = new(.38f, 9.4f, 5.25f);
+        [SerializeField] private ThrowProfile highThrow = new(1.83f, 9.8f, 3.9f);
+        [SerializeField, Min(1f), Tooltip("왼쪽 복귀 전용 배율입니다. 높일수록 빨리 돌아옵니다.")]
+        private float returnSpeedMultiplier = 2.5f;
+
+        [Header("After heading")]
+        [SerializeField, Min(.01f), Tooltip("반동 이후 오른쪽 속도입니다. 높이면 더 멀리 갑니다.")] private float reboundSpeed = 4.05f;
+        [SerializeField, Min(.01f), Tooltip("Regular 반동입니다. 높이면 더 높게 뜹니다.")] private float reboundLift = 4.75f;
+        [SerializeField, Min(.01f), Tooltip("Low 반동입니다. 높이면 더 높게 뜹니다.")] private float lowLift = 4.1f;
+        [SerializeField, Min(.01f), Tooltip("Low 정타 보너스입니다. 높이면 정타 때 더 높게 뜹니다.")] private float lowPrecisionBonus = 2.25f;
+        [SerializeField, Min(.01f), Tooltip("Low 전용입니다. 늘리면 더 먼 거리부터 적재 반동을 씁니다.")] private float lowApproach = 3.2f;
+        [SerializeField, Min(.01f), Tooltip("High 반동입니다. 높이면 더 높게 뜹니다.")] private float highReboundLift = 5.65f;
+        [SerializeField, Min(.01f), Tooltip("적재 반동입니다. 높이면 더 늦게 내려옵니다.")] private float loadingLift = 5f;
+        [SerializeField, Min(.01f), Tooltip("늘리면 Regular와 High가 트럭에서 더 먼 거리부터 적재 반동을 씁니다.")] private float loadingApproach = 3.6f;
+        [SerializeField, Min(.01f), Tooltip("상자 반폭입니다. 늘리면 접촉 범위가 커집니다.")] private float halfBox = .38f;
         [SerializeField, Min(.1f)] private float gravity = 12f;
         [SerializeField] private float floorY;
 
@@ -80,14 +114,13 @@ namespace JumpJumpJumpJump.Parcel
         private Vector2 velocity;
         private float drift;
         private float contactCooldown;
-        private bool hadWalkingBounce;
         private bool initialized;
-        private bool leftReturnPoint;
+        private bool returning;
         private uint displayedAttempt;
         private bool displayedActive;
         private int displayedLoads = -1;
         private readonly ParcelThrowHeight[] throwOrder = new ParcelThrowHeight[Target];
-        private float preparationRemaining;
+        private float launchAt;
         private int jumpsSinceLaunch;
         private bool highOpeningCompleted;
         private bool risingDoubleJump;
@@ -130,8 +163,7 @@ namespace JumpJumpJumpJump.Parcel
                 case SharedGamePhase.Retrying:
                 case SharedGamePhase.WaitingForPlayers:
                     initialized = false;
-                    leftReturnPoint = false;
-                    preparationRemaining = 0f;
+                    returning = false;
                     synchronized.Value = default;
                     SetGate(false);
                     break;
@@ -140,26 +172,24 @@ namespace JumpJumpJumpJump.Parcel
 
         private void FixedUpdate()
         {
-            if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing) return;
+            if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing ||
+                character.IsMenuPaused) return;
 
             float step = Time.fixedDeltaTime;
             Vector2 head = ReadHead();
             ParcelState state = synchronized.Value;
+            if (!character.IsStageGameplayRunning) return;
+
             if (!initialized)
             {
                 initialized = true;
                 ShuffleThrows();
-                BeginSupply(ref state);
                 previousHead = head;
             }
-            else if (state.Preparing)
+
+            if (state.Preparing)
             {
-                preparationRemaining -= step;
-                if (preparationRemaining <= 0)
-                {
-                    character.SetStageSectionPaused(false);
-                    Launch(ref state);
-                }
+                if (movement.IsMovingRight && body.position.x >= launchAt) Launch(ref state);
             }
             else if (state.Loaded == Target)
             {
@@ -168,11 +198,11 @@ namespace JumpJumpJumpJump.Parcel
             }
             else
             {
-                bool inReturn = head.x <= returnPoint.position.x;
-                if (!inReturn) leftReturnPoint = true;
                 if (state.Active) AdvanceBox(ref state, head, step);
-                else if (leftReturnPoint && inReturn && movement.IsMovingRight)
+                else if (movement.IsMovingRight && body.position.x <= returnPoint.position.x)
                     BeginSupply(ref state);
+                else if (!movement.IsMovingRight && !returning)
+                    BeginReturn();
             }
 
             synchronized.Value = state;
@@ -185,28 +215,28 @@ namespace JumpJumpJumpJump.Parcel
             throwOrder[1] = ParcelThrowHeight.Low;
             throwOrder[2] = ParcelThrowHeight.High;
             throwOrder[3] = (ParcelThrowHeight)UnityEngine.Random.Range(0, 3);
-            for (int i = Target - 1; i > 0; i--)
+            // Start each run with the visible, unannounced regular throw.
+            for (int i = Target - 1; i > 1; i--)
             {
-                int other = UnityEngine.Random.Range(0, i + 1);
+                int other = UnityEngine.Random.Range(1, i + 1);
                 (throwOrder[i], throwOrder[other]) = (throwOrder[other], throwOrder[i]);
             }
         }
 
         private void BeginSupply(ref ParcelState state)
         {
-            leftReturnPoint = false;
+            returning = false;
+            movement.SetCourseTravel(true);
+            permissions.TryRecover(true, default);
             state.Height = throwOrder[state.Loaded];
             state.Preparing = true;
-            if (state.Height == ParcelThrowHeight.Low)
-            {
-                preparationRemaining = lowWarningSeconds;
-                character.SetStageSectionPaused(true);
-            }
-            else
-            {
-                preparationRemaining = 0f;
-                Launch(ref state);
-            }
+            launchAt = body.position.x + launchRunup;
+        }
+
+        private void BeginReturn()
+        {
+            returning = true;
+            movement.SetCourseTravel(false, returnSpeedMultiplier);
         }
 
         private void OnJumpStarted(bool chainedWhileRising)
@@ -217,26 +247,50 @@ namespace JumpJumpJumpJump.Parcel
 
         private void Launch(ref ParcelState state)
         {
-            if (!permissions.TryRecover(true, default)) return;
             state.Preparing = false;
             state.Attempt++;
-            state.Position = launcher.position;
-            state.Position.y += state.Height switch
+            ThrowProfile profile = state.Height switch
             {
-                ParcelThrowHeight.Low => lowLaunchOffset,
-                ParcelThrowHeight.High => highLaunchOffset,
-                _ => 0f
+                ParcelThrowHeight.Low => lowThrow,
+                ParcelThrowHeight.High => highThrow,
+                _ => regularThrow
             };
+            state.Position = profile.Origin(launcher);
             state.Active = true;
             state.Cue = ParcelCue.Launched;
-            velocity = launchVelocity;
-            if (state.Height == ParcelThrowHeight.Low) velocity.y = lowLaunchVelocityY;
+            velocity = profile.Velocity;
             drift = velocity.x;
             contactCooldown = .08f;
-            hadWalkingBounce = false;
             jumpsSinceLaunch = 0;
             highOpeningCompleted = false;
             risingDoubleJump = false;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (!launcher || Time.fixedDeltaTime <= 0f) return;
+            Color original = Gizmos.color;
+            DrawFlight(lowThrow, Color.green);
+            DrawFlight(regularThrow, Color.yellow);
+            DrawFlight(highThrow, Color.cyan);
+            Gizmos.color = original;
+        }
+
+        private void DrawFlight(ThrowProfile profile, Color color)
+        {
+            if (profile == null) return;
+            Gizmos.color = color;
+            Vector2 point = profile.Origin(launcher);
+            Vector2 speed = profile.Velocity;
+            Gizmos.DrawWireCube(point, Vector3.one * (2f * halfBox));
+            float dt = Time.fixedDeltaTime;
+            for (int tick = 0; tick < 500 && point.y >= floorY; tick++)
+            {
+                speed.y -= gravity * dt;
+                Vector2 next = point + speed * dt;
+                Gizmos.DrawLine(point, next);
+                point = next;
+            }
         }
 
         private Vector2 ReadHead()
@@ -266,7 +320,12 @@ namespace JumpJumpJumpJump.Parcel
                     state.Active = false;
                     state.Cue = state.Loaded == Target ? ParcelCue.Departed : ParcelCue.Loaded;
                     if (state.Loaded < Target) state.Height = throwOrder[state.Loaded];
-                    if (state.Loaded == Target) SetGate(true);
+                    if (state.Loaded == Target)
+                    {
+                        movement.SetCourseTravel(true);
+                        SetGate(true);
+                    }
+                    else BeginReturn();
                     return;
                 }
             }
@@ -274,7 +333,8 @@ namespace JumpJumpJumpJump.Parcel
             contactCooldown -= step;
             bool canHead = state.Height != ParcelThrowHeight.High || highOpeningCompleted ||
                 (jumpsSinceLaunch == 2 && risingDoubleJump);
-            if (canHead && !hadWalkingBounce && contactCooldown <= 0f &&
+            if (canHead && movement.IsMovingRight && body.linearVelocity.y > .01f &&
+                velocity.y < 0f && contactCooldown <= 0f &&
                 Crosses(oldBottom - previousHead.y, bottom - head.y, out crossing))
             {
                 float offset = Mathf.Lerp(from.x - previousHead.x, to.x - head.x, crossing);
@@ -282,7 +342,7 @@ namespace JumpJumpJumpJump.Parcel
                 if (Mathf.Abs(offset) <= reach)
                 {
                     highOpeningCompleted = true;
-                    Bounce(ref state, offset, reach, (head.y - previousHead.y) / step);
+                    Bounce(ref state, offset, reach, to.x);
                     to.y = head.y + halfBox + .025f;
                 }
             }
@@ -301,30 +361,22 @@ namespace JumpJumpJumpJump.Parcel
             return from >= 0f && to <= 0f && from > to;
         }
 
-        private void Bounce(ref ParcelState state, float offset, float reach, float headSpeed)
+        private void Bounce(ref ParcelState state, float offset, float reach, float x)
         {
             contactCooldown = .08f;
-            float heading = movement.IsMovingRight ? 1f : -1f;
-            float distance = Mathf.Abs(offset);
-            float centerWidth = reach * .16f;
-            float edge = Mathf.InverseLerp(centerWidth, reach, distance);
-            bool front = offset * heading > 0f;
-            float lift = Mathf.InverseLerp(.6f, 3.6f, headSpeed);
-            if (headSpeed <= .6f && jump.IsGrounded())
-            {
-                hadWalkingBounce = true;
-                float away = distance < .01f ? -heading : Mathf.Sign(offset);
-                velocity = new Vector2(body.linearVelocity.x + away * 2.8f, 1.55f);
-                drift = velocity.x;
-                state.Cue = ParcelCue.SoftBounce;
-                return;
-            }
-
-            float strongLift = 5.85f - edge * (front ? 1.95f : 3.2f);
-            velocity.y = Mathf.Lerp(1.8f, strongLift, lift);
-            velocity.x = heading * (5.75f + edge * (front ? 2.65f : -3.4f));
-            drift = heading * (3.65f + edge * (front ? -1.22f : 1.73f));
-            state.Cue = distance <= centerWidth ? ParcelCue.Center : front ? ParcelCue.Front : ParcelCue.Back;
+            float edge = Mathf.Clamp(offset / reach, -1f, 1f);
+            float precision = Mathf.Clamp01(1f - Mathf.Abs(edge - .30f) / .22f);
+            bool low = state.Height == ParcelThrowHeight.Low;
+            float lift = low ? lowLift :
+                state.Height == ParcelThrowHeight.High ? highReboundLift : reboundLift;
+            float precisionBonus = low ? lowPrecisionBonus : 1.65f;
+            float approach = low ? lowApproach : loadingApproach;
+            velocity.y = x >= bedLeft.position.x - approach
+                ? loadingLift + edge * .32f
+                : lift + precision * precisionBonus + edge * .24f;
+            velocity.x = reboundSpeed + edge * .28f;
+            drift = velocity.x;
+            state.Cue = Mathf.Abs(edge) <= .2f ? ParcelCue.Center : edge > 0 ? ParcelCue.Front : ParcelCue.Back;
         }
 
         private void SetGate(bool open)

@@ -64,11 +64,11 @@ public sealed class FarmFourFloorsCourse : NetworkBehaviour
         jump = GetComponent<PlayerJump>();
         permissions = GetComponent<JumpPermissionManager>();
         body = GetComponent<Rigidbody2D>();
-        shape = GetComponent<Collider2D>();
     }
 
     public override void OnNetworkSpawn()
     {
+        shape = jump.BodyCollider;
         if (!IsServer) return;
         character.StageStateChanged += SyncClock;
         SyncClock();
@@ -141,7 +141,7 @@ public sealed class FarmFourFloorsCourse : NetworkBehaviour
         }
         previousFoot = foot;
         UpdateFloor(foot);
-        CheckProjectiles(bounds);
+        CheckProjectiles(jump.InteractionCollider.bounds);
     }
 
     private void FollowDrop(float foot)

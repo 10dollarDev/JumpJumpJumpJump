@@ -1,4 +1,5 @@
 using System;
+using JumpJumpJumpJump.Networking;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -24,6 +25,9 @@ public class PlayerJump : NetworkBehaviour
     [SerializeField]
     private LayerMask groundLayers = ~0;
 
+    [SerializeField] private CircleCollider2D hitCollider;
+    [SerializeField] private CircleCollider2D terrainCollider;
+
     private Rigidbody2D body;
     private Collider2D bodyCollider;
     private readonly ContactPoint2D[] groundContacts = new ContactPoint2D[16];
@@ -37,13 +41,30 @@ public class PlayerJump : NetworkBehaviour
     private bool HasJumpAuthority => localPlaytest || (IsSpawned && IsServer);
     internal void EnableLocalPlaytest() => localPlaytest = true;
     public event Action<bool> JumpStarted;
+    internal Collider2D BodyCollider => bodyCollider;
+    internal Collider2D InteractionCollider => terrainCollider && terrainCollider.enabled ? hitCollider : bodyCollider;
+    internal bool AcceptsStageTrigger(Collider2D other) => InteractionCollider == bodyCollider || other == hitCollider;
 
     // 공유 캐릭터의 물리와 충돌 컴포넌트를 확보합니다.
     private void Awake()
     {
         body = GetComponent<Rigidbody2D>();
-        bodyCollider = GetComponent<Collider2D>();
         baseGravityScale = body.gravityScale;
+        // Scenes with their own body shape or network controller keep that shape.
+        if (hitCollider && hitCollider.enabled && terrainCollider &&
+            TryGetComponent<SharedCharacterNetworkController>(out _))
+        {
+            hitCollider.isTrigger = true;
+            terrainCollider.enabled = true;
+            bodyCollider = terrainCollider;
+            return;
+        }
+        foreach (var shape in GetComponents<Collider2D>())
+        {
+            if (!shape.enabled || shape.isTrigger) continue;
+            bodyCollider = shape;
+            break;
+        }
     }
 
     // 실제 착지는 공중 연속 점프 상태만 끝냅니다. 보유량은 그대로 둡니다.

@@ -1,0 +1,155 @@
+<!doctype html><html lang="ko"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>A-2 버거 키친 · 네 번의 점프</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f1e4;color:#183d36;font:16px/1.5 system-ui}main{width:min(1450px,96%);margin:2vh auto}header,section,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,section{justify-content:space-between}h1{margin:0;font-size:25px}section{background:white;padding:12px 18px;border-radius:15px;margin:12px 0}small{display:block;color:#686e60;font-weight:600}strong{font-size:20px}button,select{font:inherit;font-weight:700;padding:9px 14px;border-radius:10px;border:1px solid #d5cabb;background:#fffcf7;color:inherit;cursor:pointer;touch-action:none;user-select:none}button:hover{filter:brightness(.94)}#go,#jump{background:#12604c;color:white}#jump{min-width:175px;background:#b4422c}canvas{width:100%;display:block;border-radius:16px;margin-bottom:12px;border:1px solid #dfc8a6}footer{margin:14px 0}#msg{font-weight:800;color:#994122}#hint{background:#e1eddf;border-radius:10px;padding:10px;margin-top:10px}p{margin:6px 0}label{cursor:pointer}input{accent-color:#12604c}#slots button{padding:6px 13px;color:white;margin-left:4px} @media(max-width:760px){body{font-size:13px}strong{font-size:15px}button,select{padding:6px}h1{font-size:20px}}
+</style><main><header><h1>A-2　버거 키친</h1><nav><select id="level"></select><select id="dir"><option value="1">왼쪽 출발 →</option><option value="-1">오른쪽 출발 ←</option></select><select id="mode"><option>5단계 이어서</option><option>같은 주문 반복</option></select></nav></header>
+<section><div><small id="number"></small><strong id="order"></strong></div><div><small>현재 접시</small><strong id="plate"></strong></div><div id="slots"></div></section>
+<canvas width="1500" height="470" id="game"></canvas>
+<nav><button id="go">시작</button><button id="jump">점프　Space</button><button id="pause">일시정지</button><button id="retry">다시 도전 R</button><button id="auto">공략 재생</button><label><input type=checkbox id="show">동선 보기</label><label><input type=checkbox id="slow">0.65배속</label></nav>
+<div id="hint" hidden></div><footer><span id="msg"></span></footer>
+<small>Space를 길게 누르면 높이 뛰고 점프로 뜨면 하강 중에도 추가 점프가 가능합니다. 걸어 떨어지면 착지까지 점프할 수 없습니다. 1~4키로 점프권을 직접 선택할 수 있습니다. P는 일시정지입니다.</small>
+<small>발판을 아래에서 통과한 뒤 윗면에 착지하면 한 번 획득합니다. 재료 순서는 자유입니다. 서빙대에서 제출하면 4회가 충전되고 오제출 시 같은 주문으로 방향만 바뀝니다. 제한 시간은 없습니다.</small><details style="margin-top:12px"><summary>발판 좌표와 모의 입력 보기 · Unity 실측표 기반</summary><p>왼쪽 서빙대 X=0 · 바닥 Y=0 · 오른쪽 서빙대 X=26 · 발판 폭 1.71 · 좌표는 윗면 중앙 기준</p><div id="data"></div><p>이동 4유닛/초 · 물리 간격 0.02초 · 충돌체 폭 0.65 · 점프 최대 높이 2.566. 발판 충돌은 발끝의 하강 교차와 가로 겹침으로 근사합니다. Unity 접지 보정과 네트워크 지연은 포함하지 않았습니다.</p></details></main><script>
+const names=['토마토','양상추','패티','치즈','양파']
+const pads=[[240,66,1],[450,66,3],[750,66,0],[1000,66,4],[1260,66,2],[380,121,2],[610,121,1],[890,121,3],[1120,121,0],[750,176,4]]
+function fresh(d){return {x:d==1?35:1465,d,y:0,v:0,g:true,n:0,t:0,stack:[],order:[],land:[],air:0,fall:0,same:0,prev:-1,last:-1}}
+function step(s,press,hold){
+ if(press&&s.n<4&&(s.g||s.fromJump)){
+ if(!s.g)s.air++
+ s.n++;s.v=7;s.fromJump=true;s.age=0;s.cut=false;s.last=s.n
+ }
+ let boost=s.fromJump&&!s.cut&&hold&&s.age<17
+ if(s.fromJump&&!s.cut&&!boost){if(s.v>0)s.v*=.55;s.cut=true}
+ if(s.fromJump)s.age++
+ s.x+=4.4*s.d;s.t++
+ s.v-=(boost?1.62:s.v>=0?19.62:27.468)*.02
+ let y=s.y+s.v*1.1
+ s.g=false
+ if(y<=0){s.g=true;s.fromJump=false;y=s.v=0;s.prev=-1}
+ 
+ if(s.v<0)for(let i=0;i<pads.length;i++){
+ let [x,h,m]=pads[i]
+ if(s.y>=h&&y<=h&&Math.abs(s.x-x)<64.875){
+ if(!s.order.includes(i)){
+ let drop=s.last<0
+ if(drop)s.fall++
+ if(s.prev>=0&&pads[s.prev][1]==h)s.same++
+ s.stack.push(m);s.order.push(i);s.land.push([s.t,drop])
+ }
+ s.prev=i;s.last=-1;s.g=true;s.fromJump=false;y=h;s.v=0;break
+ }}
+ s.y=y
+ return s.t>=325
+}
+function run(d,a,trace){
+ let s=fresh(d),j=0,end=0
+ while(s.t<325){
+ let k=a[j]?.[0]===s.t
+ if(k){end=s.t+a[j++][1]}
+ if(trace)trace.push([s.x,s.y,k])
+ step(s,k,s.t<end)
+ }
+ s.id=s.stack.slice().sort().join('')
+ return s
+}
+
+const plans=[{"1":[[14,17],[135,13],[246,20]],"id":"012","-1":[[10,19],[122,19],[237,20]]},{"1":[[70,10],[131,13],[197,11]],"id":"034","-1":[[68,16],[141,10],[199,10]]},{"1":[[6,17],[56,19],[242,17]],"id":"123","-1":[[17,15],[189,15],[233,19]]},{"1":[[22,10],[182,17],[229,18]],"id":"124","-1":[[16,10],[56,21],[244,19]]},{"1":[[12,21],[43,6],[87,15],[172,19]],"id":"0124","-1":[[67,14],[109,19],[168,21],[199,20]]},{"1":[[35,21],[74,20],[130,16],[152,10]],"id":"1234","-1":[[8,18],[56,21],[114,18],[144,15]]},{"1":[[5,16],[106,12],[126,13],[166,6]],"id":"1344","-1":[[48,6],[64,18],[117,24],[156,13]]},{"1":[[37,21],[81,14],[131,11],[173,15]],"id":"1244","-1":[[68,20],[117,22],[158,19],[197,14]]},{"1":[[70,14],[91,21],[166,14],[254,10]],"id":"01234","-1":[[12,9],[46,15],[113,14],[148,18]]},{"1":[[13,9],[50,12],[90,6],[112,17]],"id":"12344","-1":[[11,14],[55,22],[108,9],[127,13]]}]
+const $=id=>document.getElementById(id),c=$('game').getContext('2d'),color=['#e65240','#70ab42','#8d5037','#f6b320','#965aba'],icons=['🍅','🥬','🥩','🧀','🧅'],keys=['#c54337','#3374b3','#b57d0a','#297c52']
+const desc=id=>[...id].map(v=>names[v]).join(' · ')
+const title=i=>Math.floor(i/2+1)+'단계 '+(i%2?'B':'A')
+plans.forEach((p,i)=>$('level').add(new Option(title(i)+'　'+p.id.length+'개',i)))
+let s,i,d,path,trace,answer,play,auto,wait,paused,held=new Set(),pending=[],owner,used,won
+function clear(){pending=[];held.clear()}
+function reset(start=false,demo=false,msg='주문과 출발 방향을 선택한 뒤 시작하세요.'){
+ i=+$('level').value;d=+$('dir').value;s=fresh(d);path=plans[i][d];trace=[];answer=run(d,path,trace)
+ play=start;auto=demo;wait=start?100:0;paused=false;won=false;clear();owner=-1;used=new Set()
+ $('msg').textContent=msg;$('pause').textContent='일시정지'
+ $('number').textContent=title(i)+'　주문  /  '+(d>0?'오른쪽으로 →':'← 왼쪽으로')
+ $('order').textContent=desc(plans[i].id)
+ $('data').innerHTML='<p>출발 후 입력 시각 / 홀드 길이 (초)</p>'+path.map(([t,l],j)=>'<b>'+(j+1)+'</b>　'+(t*.02).toFixed(2)+' / '+(l*.02).toFixed(2)).join('　　 ')+[66,121,176].map((h,j)=>'<p>'+(j+1)+'층　Y '+(h/55).toFixed(2)+'　│　'+pads.filter(p=>p[1]==h).map(([x,y,m])=>names[m]+' '+((x-35)/55).toFixed(2)).join('　·　')+'</p>').join('')
+ $('hint').textContent='추천 경로　'+answer.order.map((k,j)=>(answer.land[j][1]?'낙하 ↘ ':'')+names[pads[k][2]]+' ('+(pads[k][1]-11)/55+'층)').join(' → ')+'　│　숫자는 점프 시작점 · 주황 점선은 자연 낙하'
+}
+function begin(){reset(true,false,'재료를 모아 반대편에 제출하세요.')}
+$('go').onclick=()=>{if(won)$('level').value=i%2;begin()}
+$('retry').onclick=begin
+$('auto').onclick=()=>reset(true,true,'추천 경로를 재생합니다.')
+for(let id of ['level','mode','dir'])$(id).onchange=()=>reset()
+function pause(){if(play){paused=!paused;$('pause').textContent=paused?'계속하기':'일시정지';clear()}}
+$('pause').onclick=pause
+onblur=()=>{if(play&&!paused)pause()}
+function down(code,k){
+ if(!play||auto||paused||wait||held.has(code))return
+ held.add(code);pending.push([code,k])
+}
+onkeydown=e=>{
+ if(e.repeat)return
+ if(e.code=='KeyR')begin()
+ if(e.code=='KeyP')pause()
+ if(e.code=='Space'||/^[1-4]$/.test(e.key)){e.preventDefault();down(e.code,e.code=='Space'?-1:+e.key-1)}
+}
+onkeyup=e=>held.delete(e.code)
+function bind(b,k){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);down(e.pointerId,k)};b.onlostpointercapture=e=>held.delete(e.pointerId)}
+bind($('jump'),-1)
+let buttons=keys.map((v,j)=>{let b=document.createElement('button');b.style.background=v;b.textContent=j+1;bind(b,j);$('slots').append(b);return b})
+function tick(){
+ if(!play||paused)return
+ if(wait){wait--;return}
+ let press=false,hold=false,k=-1
+ if(auto){
+ press=path.some(([t])=>s.t==t);hold=path.some(([t,l])=>s.t>=t&&s.t<t+l)
+ k=s.n
+ }else{
+ if(pending.length){
+ let [id,v]=pending.shift();k=v<0?keys.findIndex((_,j)=>!used.has(j)):v
+ if(k>=0&&!used.has(k)&&(s.g||s.fromJump)){press=true;owner=id}
+ }
+ hold=held.has(owner)
+ }
+ let before=s.n,done=step(s,press,hold)
+ if(before<s.n)used.add(k)
+ if(!done)return
+ let ok=s.stack.slice().sort().join('')==plans[i].id
+ play=false
+ if(auto){$('msg').textContent=ok?'시범 제출 성공 · '+s.n+'회 점프':'시범 실패';return}
+ if(ok&&i>=8&&!$('mode').selectedIndex){won=true;$('msg').textContent='마지막 주문 성공! 시작을 누르면 1단계로 돌아갑니다.';return}
+ let msg=(ok?'제출 성공':'오제출')+'　'+(desc(s.stack)||'빈 접시')
+ if(ok&&!$('mode').selectedIndex)$('level').value=i+2
+ $('dir').value=-d
+ reset(true,false,msg)
+}
+function box(x,y,w,h,col,r=8){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function label(t,x,y,z=18,col='#233e36'){c.fillStyle=col;c.font='bold '+z+'px system-ui';c.textAlign='center';c.fillText(t,x,y)}
+function draw(){
+ box(0,0,1500,470,'#fff4df',0)
+ for(let x=0;x<1500;x+=60){box(x,0,1,430,'#f4e7d3');box(x,-10,60,38,x%120?'#fffcf0':'#ed785d',12)}
+ for(let y=60;y<430;y+=60)box(0,y,1500,1,'#f4e7d3')
+ box(0,430,1500,40,'#b77446',0);box(0,430,1500,8,'#efb670',0)
+ for(let x of [43,1457]){box(x-40,372,80,58,'#236855');label('서빙',x,408,22,'white');for(let j=-2;j<=2;j++)box(x+j*16-8,357,16,22,j%2?'white':'#e34f38')}
+ for(let [j,[x,h,m]] of pads.entries()){
+ let y=430-h
+ box(x-47,y,94,43,color[m]);box(x-47,y,94,5,'#402e21',2)
+ label(icons[m],x-26,y+32,23);label(names[m],x+14,y+29,17,m===3?'#543405':'white')
+ if(s.order.includes(j)){box(x-47,y,94,43,'#fffee2c9');label('✓',x,y+32,28)}
+ }
+ let guide=auto||$('show').checked
+ $('hint').hidden=!guide
+ if(guide){
+ for(let j=1;j<trace.length;j++){
+ let [x,y]=trace[j],p=trace[j-1]
+ let fall=answer.land.some(([t,f],a)=>f&&j<=t&&j>answer.land[a-1][0]&&p[1]>y)
+ if(fall&&j%8>4)continue
+ c.strokeStyle=fall?'#db5819':'#137d77';c.lineWidth=3;c.beginPath();c.moveTo(p[0],430-p[1]);c.lineTo(x,430-y);c.stroke()
+ }
+ path.forEach(([t,l],j)=>{let [x,h]=trace[t];box(x-13,402-h,26,26,'#153f39',13);label(j+1,x,421-h,17,'white')})
+ }
+ const x=s.x,y=430-s.y
+ box(x-11,y-5,22,5,'#c4671c');box(x-16,y-35,32,32,'#ffbf14',16);box(x+9*d-3,y-27,6,6,'#513220');box(x+17*d-5,y-19,10,6,'#e87819');box(x-12,y-44,24,12,'white')
+ s.stack.forEach((m,j)=>box(x+d*24-12,y-11-j*5,24,5,color[m]))
+ let status=paused?'일시정지':wait?'출발까지 '+(wait/50).toFixed(1)+'초':won?'주문 완료':auto?'경로 재생':play?'점프 '+(4-s.n)+'회 남음':'시작 대기'
+ box(610,39,280,39,'#fffdf6');label(status,750,66,21)
+ $('plate').textContent=desc(s.stack)||'비어 있음'
+ buttons.forEach((b,j)=>b.style.opacity=used.has(j)?.22:1)
+}
+reset()
+let last=0,credit=0
+function frame(t){credit+=Math.min(60,t-last)*.05*($('slow').checked?.65:1);last=t;while(credit>=1){tick();credit--}draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame)
+</script></html>

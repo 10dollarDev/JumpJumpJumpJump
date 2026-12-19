@@ -23,7 +23,8 @@ namespace JumpJumpJumpJump.Networking
             Rigidbody2D body = other.attachedRigidbody;
             if (!body) return;
 
-            if (!body.TryGetComponent(out SharedCharacterNetworkController character)) return;
+            if (!body.TryGetComponent(out SharedCharacterNetworkController character) ||
+                !character.AcceptsStageTrigger(other)) return;
 
             if (outcome == Outcome.Failure)
                 character.TryFailStage();

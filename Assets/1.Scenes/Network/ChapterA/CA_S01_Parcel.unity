@@ -923,7 +923,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -933,7 +933,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text:
+  m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
   m_sharedMaterial: {fileID: 2164040, guid: 5302535af1044152a457ed104f1f4b91, type: 2}
@@ -1434,7 +1434,7 @@ Transform:
   m_GameObject: {fileID: 680644510}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 17.330605, y: 1.6500001, z: 0}
+  m_LocalPosition: {x: 20.530605, y: 1.9, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1450,7 +1450,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Size.x
-      value: 20.3
+      value: 23.5
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_Size.y
@@ -1490,7 +1490,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_SpriteTilingProperty.newSize.x
-      value: 20.3
+      value: 23.5
       objectReference: {fileID: 0}
     - target: {fileID: 729298704136019186, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_SpriteTilingProperty.newSize.y
@@ -1514,7 +1514,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7295714805981922582, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 10.46
+      value: 12.06
       objectReference: {fileID: 0}
     - target: {fileID: 7295714805981922582, guid: d07c8ee9b87c5b740a82e58ef2ff8be9, type: 3}
       propertyPath: m_LocalPosition.y
@@ -1627,7 +1627,7 @@ SpriteRenderer:
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 1
-  m_Size: {x: 20.3, y: 0.8}
+  m_Size: {x: 23.5, y: 0.8}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -1737,7 +1737,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5767284679940793565, guid: e5c9a233b42d9c147b70c4e525deecdd, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 20.5
+      value: 23.7
       objectReference: {fileID: 0}
     - target: {fileID: 5767284679940793565, guid: e5c9a233b42d9c147b70c4e525deecdd, type: 3}
       propertyPath: m_LocalPosition.y
@@ -1977,7 +1977,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 6.6
+  orthographic size: 7.5
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -2002,7 +2002,7 @@ Transform:
   m_GameObject: {fileID: 850691265}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 9.5, y: 2.35, z: -10}
+  m_LocalPosition: {x: 11.1, y: 2.35, z: -10}
   m_LocalScale: {x: 1.5384616, y: 1.5384616, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2562,7 +2562,7 @@ Transform:
   m_GameObject: {fileID: 1197647721}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 14.920856, y: 1.6500001, z: 0}
+  m_LocalPosition: {x: 18.120856, y: 1.9, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2593,7 +2593,7 @@ Transform:
   m_GameObject: {fileID: 1293177108}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 19.05, y: 0, z: 0}
+  m_LocalPosition: {x: 22.25, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -3060,7 +3060,7 @@ SpriteRenderer:
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 2
-  m_Size: {x: 20.3, y: 0.8}
+  m_Size: {x: 23.5, y: 0.8}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -3079,7 +3079,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5767284679940793565, guid: e5c9a233b42d9c147b70c4e525deecdd, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 16.98
+      value: 20.18
       objectReference: {fileID: 0}
     - target: {fileID: 5767284679940793565, guid: e5c9a233b42d9c147b70c4e525deecdd, type: 3}
       propertyPath: m_LocalPosition.y
@@ -3458,12 +3458,29 @@ MonoBehaviour:
   finishLine: {fileID: 1293177109}
   deliveryText: {fileID: 2141579219}
   throwHeightText: {fileID: 572255263}
-  lowLaunchOffset: -0.22
-  lowLaunchVelocityY: 2.5
-  highLaunchOffset: 6.43
-  lowWarningSeconds: 0.7
+  lowThrow:
+    heightOffset: -0.32
+    horizontalSpeed: 8.25
+    verticalSpeed: 6.25
+  regularThrow:
+    heightOffset: 0.38
+    horizontalSpeed: 9.4
+    verticalSpeed: 5.25
+  highThrow:
+    heightOffset: 1.83
+    horizontalSpeed: 9.8
+    verticalSpeed: 3.9
+  launchRunup: 2.68
+  returnSpeedMultiplier: 2.5
+  reboundSpeed: 4.05
+  reboundLift: 4.75
+  lowLift: 4.1
+  lowPrecisionBonus: 2.25
+  lowApproach: 3.2
+  highReboundLift: 5.65
+  loadingLift: 5
+  loadingApproach: 3.6
   halfBox: 0.38
-  launchVelocity: {x: 5.61, y: 0.85}
   gravity: 12
   floorY: 0
 --- !u!61 &1590877476
@@ -3864,7 +3881,7 @@ Transform:
   m_GameObject: {fileID: 1716537793}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.145, y: 0, z: 0}
+  m_LocalPosition: {x: 1.3, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -4430,8 +4447,8 @@ Transform:
   m_GameObject: {fileID: 2114993392}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalPosition: {x: 3.2, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1.151515, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1359520778}

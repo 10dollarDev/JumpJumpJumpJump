@@ -82,6 +82,7 @@ namespace JJJJ.ChapterA.StageA04
         public bool BadgeTaken { get; private set; }
         public bool Failed { get; private set; }
         public bool Cleared { get; private set; }
+        public bool PerfectClear => Cleared && Score == SortableParcelCount;
 
         public event Action<Stomp> ParcelStomped;
         public event Action<Stomp> ParcelRejected;
@@ -108,10 +109,10 @@ namespace JJJJ.ChapterA.StageA04
             return total;
         }
 
-        public ConveyorStage(int players, int startWave = 0, int? seed = null)
-            : this(players, startWave, seed, null) { }
+        public ConveyorStage(int players, int startWave = 0)
+            : this(players, startWave, null) { }
 
-        internal ConveyorStage(int players, int startWave, int? seed, int[][] assignedColors)
+        internal ConveyorStage(int players, int startWave, int[][] assignedColors)
         {
             if (players < 2 || players > 4) throw new ArgumentOutOfRangeException(nameof(players));
             if (startWave < 0 || startWave >= WaveCount) throw new ArgumentOutOfRangeException(nameof(startWave));
@@ -122,7 +123,7 @@ namespace JJJJ.ChapterA.StageA04
             for (int i = 0; i < players; i++) capacity[i] = 4 / players + (i < 4 % players ? 1 : 0);
             rights = (int[])capacity.Clone();
             results = new ParcelResult[Layout.Boxes.Length];
-            colors = assignedColors ?? GenerateColors(seed.HasValue ? new Random(seed.Value) : new Random());
+            colors = assignedColors ?? BuildFixedColors();
         }
 
         public int GetRights(int slot) => rights[slot];
@@ -151,58 +152,82 @@ namespace JJJJ.ChapterA.StageA04
             double previousX = X;
             if (gap && Wave < WaveCount - 1) X = Math.Min(Center, X + 225 * TickSeconds);
             Pushing = false;
+            int landing = -1;
+            double impactTime = double.PositiveInfinity;
+            double impactX = 0;
 
+            // Compare contacts along this tick before applying a bounce or push.
             for (int i = 0; i < ParcelCount; i++)
             {
                 if (results[i] != ParcelResult.Pending) continue;
                 Parcel box = GetParcel(i);
                 double x = ParcelX(i), nextX = x - Speed * TickSeconds, half = box.Width / 2;
-                if (nextX + half < X - PlayerHalf)
+                if (nextY < Y && Y >= box.Top && nextY <= box.Top)
                 {
-                    results[i] = ParcelResult.Passed;
-                    handled++;
-                    continue;
-                }
-
-                if (VerticalSpeed <= 0 && Y >= box.Top && nextY <= box.Top)
-                {
-                    double difference = Y - nextY;
-                    double fraction = (Y - box.Top) / (difference == 0 ? 1 : difference);
+                    double fraction = (Y - box.Top) / (Y - nextY);
                     double contact = x + (nextX - x) * fraction;
-                    if (Math.Abs(X - contact) <= half + PlayerHalf - 4)
+                    if (fraction < impactTime && Math.Abs(X - contact) <= half + PlayerHalf - 4)
                     {
-                        nextY = box.Top;
-                        nextV = Bounce[(int)box.Kind];
-                        hold = 0;
-                        handled++;
-                        if (box.Kind == ParcelKind.Restricted)
-                        {
-                            results[i] = ParcelResult.Rejected;
-                            Faults++;
-                            X -= Wave == WaveCount - 1 ? 100 : 76;
-                            ParcelRejected?.Invoke(new Stomp(Wave, i, contact, -1, false));
-                            continue;
-                        }
-                        results[i] = ParcelResult.Stomped;
-                        stompChain = true;
-                        Score++;
-                        int color = GetColor(i);
-                        bool refill = color >= 0 && rights[color] < capacity[color];
-                        if (refill) rights[color]++;
-                        ParcelStomped?.Invoke(new Stomp(Wave, i, contact, color, refill));
+                        landing = i;
+                        impactTime = fraction;
+                        impactX = contact;
                         continue;
                     }
                 }
 
-                if (box.Base == 0 && nextY < box.Top - .1 && nextX - half < X + PlayerHalf &&
-                    x - half >= previousX + PlayerHalf - Speed * TickSeconds - .1 &&
-                    nextX + half > previousX - PlayerHalf)
+                double startGap = x - half - (previousX + PlayerHalf);
+                double endGap = nextX - half - (X + PlayerHalf);
+                if (box.Base == 0 && endGap < 0 && startGap >= -.1 && nextX + half > previousX - PlayerHalf)
                 {
-                    X = nextX - half - PlayerHalf;
-                    Pushing = true;
+                    double fraction = Math.Max(0, startGap) / (Math.Max(0, startGap) - endGap);
+                    double sideY = Y + (nextY - Y) * fraction;
+                    if (fraction < impactTime && sideY < box.Top - .1)
+                    {
+                        landing = -1;
+                        impactTime = fraction;
+                        impactX = nextX - half - PlayerHalf;
+                    }
                 }
             }
 
+            if (landing >= 0)
+            {
+                Parcel box = GetParcel(landing);
+                nextY = box.Top;
+                nextV = Bounce[(int)box.Kind];
+                hold = 0;
+                handled++;
+                if (box.Kind == ParcelKind.Restricted)
+                {
+                    results[landing] = ParcelResult.Rejected;
+                    Faults++;
+                    X -= Wave == WaveCount - 1 ? 100 : 76;
+                    ParcelRejected?.Invoke(new Stomp(Wave, landing, impactX, -1, false));
+                }
+                else
+                {
+                    results[landing] = ParcelResult.Stomped;
+                    stompChain = true;
+                    Score++;
+                    int color = GetColor(landing);
+                    bool refill = color >= 0 && rights[color] < capacity[color];
+                    if (refill) rights[color]++;
+                    ParcelStomped?.Invoke(new Stomp(Wave, landing, impactX, color, refill));
+                }
+            }
+            else if (impactTime < double.PositiveInfinity)
+            {
+                X = impactX;
+                Pushing = true;
+            }
+
+            for (int i = 0; i < ParcelCount; i++)
+            {
+                if (results[i] != ParcelResult.Pending || ParcelX(i) - Speed * TickSeconds +
+                    GetParcel(i).Width / 2 >= X - PlayerHalf) continue;
+                results[i] = ParcelResult.Passed;
+                handled++;
+            }
             Y = nextY;
             if (Y == 0) stompChain = false;
             VerticalSpeed = nextV;
@@ -222,8 +247,8 @@ namespace JJJJ.ChapterA.StageA04
 
             if (ElapsedTicks >= totalTicks)
             {
-                Cleared = Wave == WaveCount - 1;
-                Failed = !Cleared;
+                // Exit-line failure has priority, even on the last tick.
+                Cleared = true;
             }
             else if (Frame >= Layout.Length && Wave < WaveCount - 1 && BadgeTaken && X == Center)
             {
@@ -244,28 +269,18 @@ namespace JJJJ.ChapterA.StageA04
             return true;
         }
 
-        private int[][] GenerateColors(Random random)
+        private int[][] BuildFixedColors()
         {
             var result = new int[WaveCount][];
             for (int wave = 0; wave < WaveCount; wave++)
             {
                 Parcel[] boxes = ConveyorLayout.Waves[wave].Boxes;
-                var candidates = new int[boxes.Length];
-                bool accepted = false;
-                int offset = random.Next(Players);
-                for (int attempt = 0; attempt < 24 + Players && !accepted; attempt++)
-                {
-                    for (int i = 0; i < boxes.Length; i++)
-                    {
-                        int role = boxes[i].RecoveryRole;
-                        candidates[i] = role < 0 ? -1 : attempt < 24 ? random.Next(Players) :
-                            (role + offset + attempt - 24) % Players;
-                    }
-                    accepted = PlanGuide(wave, candidates, false) != null &&
-                        (ConveyorLayout.Waves[wave].Alternate == null || PlanGuide(wave, candidates, true) != null);
-                }
-                if (!accepted) throw new InvalidOperationException("No playable color layout for wave " + (wave + 1));
-                result[wave] = candidates;
+                int[] slots = ConveyorLayout.RecoverySlots[Players - 2][wave];
+                var assigned = new int[boxes.Length];
+                int nextSlot = 0;
+                for (int i = 0; i < boxes.Length; i++)
+                    assigned[i] = boxes[i].RecoveryRole < 0 ? -1 : slots[nextSlot++];
+                result[wave] = assigned;
             }
             return result;
         }

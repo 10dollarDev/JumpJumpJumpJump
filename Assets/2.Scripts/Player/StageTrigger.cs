@@ -13,7 +13,8 @@ public sealed class StageTrigger : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D other)
     {
         var sharedCharacter = other.GetComponentInParent<SharedCharacterNetworkController>();
-        if (sharedCharacter && sharedCharacter.gameObject.scene == gameObject.scene)
+        if (sharedCharacter && sharedCharacter.gameObject.scene == gameObject.scene &&
+            sharedCharacter.AcceptsStageTrigger(other))
             sharedCharacter.ResolveStageTrigger(reachedGoal);
     }
 }

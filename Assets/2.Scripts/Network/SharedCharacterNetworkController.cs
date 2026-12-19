@@ -278,6 +278,8 @@ namespace JumpJumpJumpJump.Networking
         }
 
         // 호스트에서 공유 캐릭터가 위험물이나 골에 닿았을 때만 진행 상태를 확정합니다.
+        internal bool AcceptsStageTrigger(Collider2D other) => !jump || jump.AcceptsStageTrigger(other);
+
         public void ResolveStageTrigger(bool reachedGoal)
         {
             if (reachedGoal) TryClearStage();
