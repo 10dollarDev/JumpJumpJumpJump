@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using JumpJumpJumpJump.Networking;
 using TMPro;
 using Unity.Netcode;
@@ -47,7 +47,7 @@ namespace JumpJumpJumpJump.Parcel
     {
         public const int Target = 4;
 
-        [SerializeField] private Transform launcher;
+        [SerializeField, Tooltip("Parcel spawn 월드 좌표. X를 늘리면 오른쪽, Y를 늘리면 모든 발사점이 위로 이동합니다.")] private Transform launcher;
         [SerializeField] private Transform bedLeft;
         [SerializeField] private Transform bedRight;
         [SerializeField] private Transform returnPoint;
@@ -59,21 +59,46 @@ namespace JumpJumpJumpJump.Parcel
         [SerializeField] private Transform finishLine;
         [SerializeField] private TMP_Text deliveryText;
         [SerializeField] private TMP_Text throwHeightText;
-        // Each vector is the forward distance, launch height above the floor, and upward speed.
-        [SerializeField] private Vector3 lowThrow = new(3.15f, 2.12f, 3.5f);
-        [SerializeField] private Vector3 regularThrow = new(4.55f, 2.4f, 4.8f);
-        [SerializeField] private Vector3 highThrow = new(5.45f, 4.1f, 5.8f);
-        [SerializeField, Min(0f)] private float launchRunup = 2.68f;
-        [SerializeField, Min(1f)] private float returnSpeedMultiplier = 2.5f;
-        [SerializeField, Min(.01f)] private float incomingSpeed = 1.2f;
-        [SerializeField, Min(.01f)] private float reboundSpeed = 4.05f;
-        [SerializeField, Min(.01f)] private float reboundLift = 4.75f;
-        [SerializeField, Tooltip("Low throw: rebound lift, precision bonus, and distance before the loading rebound.")]
-        private Vector3 lowRebound = new(4.1f, 2.25f, 3.2f);
-        [SerializeField, Min(.01f)] private float highReboundLift = 5.65f;
-        [SerializeField, Min(.01f)] private float loadingLift = 5.0f;
-        [SerializeField, Min(0f)] private float loadingApproach = 3.6f;
-        [SerializeField, Min(.01f)] private float halfBox = .30f;
+        [Serializable]
+        private class ThrowProfile
+        {
+            [Tooltip("발사 원점에 더하는 높이입니다. 음수는 아래, 양수는 위입니다.")]
+            public float heightOffset;
+            [Min(4.01f), Tooltip("오른쪽 속도입니다. 높이면 더 빨리 따라잡고 낮추면 늦게 만납니다.")]
+            public float horizontalSpeed;
+            [Tooltip("초기 수직 속도입니다. 높이면 더 높이, 오래 떠 있고 낮추면 일찍 내려옵니다.")]
+            public float verticalSpeed;
+
+            public ThrowProfile(float height, float horizontal, float vertical)
+            {
+                heightOffset = height;
+                horizontalSpeed = horizontal;
+                verticalSpeed = vertical;
+            }
+
+            public Vector2 Velocity => new(horizontalSpeed, verticalSpeed);
+            public Vector2 Origin(Transform anchor) => (Vector2)anchor.position + Vector2.up * heightOffset;
+        }
+
+        [Header("Supply")]
+        [SerializeField, Min(0f), Tooltip("출발 후 오른쪽으로 이동할 거리입니다. 늘리면 발사가 늦어집니다.")]
+        private float launchRunup = 2.68f;
+        [SerializeField] private ThrowProfile lowThrow = new(-.32f, 8.25f, 6.25f);
+        [SerializeField] private ThrowProfile regularThrow = new(.38f, 9.4f, 5.25f);
+        [SerializeField] private ThrowProfile highThrow = new(1.83f, 9.8f, 3.9f);
+        [SerializeField, Min(1f), Tooltip("왼쪽 복귀 전용 배율입니다. 높일수록 빨리 돌아옵니다.")]
+        private float returnSpeedMultiplier = 2.5f;
+
+        [Header("After heading")]
+        [SerializeField, Min(.01f), Tooltip("반동 이후 오른쪽 속도입니다. 높이면 더 멀리 갑니다.")] private float reboundSpeed = 4.05f;
+        [SerializeField, Min(.01f), Tooltip("Regular 반동입니다. 높이면 더 높게 뜹니다.")] private float reboundLift = 4.75f;
+        [SerializeField, Min(.01f), Tooltip("Low 반동입니다. 높이면 더 높게 뜹니다.")] private float lowLift = 4.1f;
+        [SerializeField, Min(.01f), Tooltip("Low 정타 보너스입니다. 높이면 정타 때 더 높게 뜹니다.")] private float lowPrecisionBonus = 2.25f;
+        [SerializeField, Min(.01f), Tooltip("Low 전용입니다. 늘리면 더 먼 거리부터 적재 반동을 씁니다.")] private float lowApproach = 3.2f;
+        [SerializeField, Min(.01f), Tooltip("High 반동입니다. 높이면 더 높게 뜹니다.")] private float highReboundLift = 5.65f;
+        [SerializeField, Min(.01f), Tooltip("적재 반동입니다. 높이면 더 늦게 내려옵니다.")] private float loadingLift = 5f;
+        [SerializeField, Min(.01f), Tooltip("늘리면 Regular와 High가 트럭에서 더 먼 거리부터 적재 반동을 씁니다.")] private float loadingApproach = 3.6f;
+        [SerializeField, Min(.01f), Tooltip("상자 반폭입니다. 늘리면 접촉 범위가 커집니다.")] private float halfBox = .38f;
         [SerializeField, Min(.1f)] private float gravity = 12f;
         [SerializeField] private float floorY;
 
@@ -224,21 +249,48 @@ namespace JumpJumpJumpJump.Parcel
         {
             state.Preparing = false;
             state.Attempt++;
-            Vector3 profile = state.Height switch
+            ThrowProfile profile = state.Height switch
             {
                 ParcelThrowHeight.Low => lowThrow,
                 ParcelThrowHeight.High => highThrow,
                 _ => regularThrow
             };
-            state.Position = new Vector2(body.position.x + profile.x, floorY + profile.y);
+            state.Position = profile.Origin(launcher);
             state.Active = true;
             state.Cue = ParcelCue.Launched;
-            velocity = new Vector2(-incomingSpeed, profile.z);
+            velocity = profile.Velocity;
             drift = velocity.x;
             contactCooldown = .08f;
             jumpsSinceLaunch = 0;
             highOpeningCompleted = false;
             risingDoubleJump = false;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (!launcher || Time.fixedDeltaTime <= 0f) return;
+            Color original = Gizmos.color;
+            DrawFlight(lowThrow, Color.green);
+            DrawFlight(regularThrow, Color.yellow);
+            DrawFlight(highThrow, Color.cyan);
+            Gizmos.color = original;
+        }
+
+        private void DrawFlight(ThrowProfile profile, Color color)
+        {
+            if (profile == null) return;
+            Gizmos.color = color;
+            Vector2 point = profile.Origin(launcher);
+            Vector2 speed = profile.Velocity;
+            Gizmos.DrawWireCube(point, Vector3.one * (2f * halfBox));
+            float dt = Time.fixedDeltaTime;
+            for (int tick = 0; tick < 500 && point.y >= floorY; tick++)
+            {
+                speed.y -= gravity * dt;
+                Vector2 next = point + speed * dt;
+                Gizmos.DrawLine(point, next);
+                point = next;
+            }
         }
 
         private Vector2 ReadHead()
@@ -315,10 +367,10 @@ namespace JumpJumpJumpJump.Parcel
             float edge = Mathf.Clamp(offset / reach, -1f, 1f);
             float precision = Mathf.Clamp01(1f - Mathf.Abs(edge - .30f) / .22f);
             bool low = state.Height == ParcelThrowHeight.Low;
-            float lift = low ? lowRebound.x :
+            float lift = low ? lowLift :
                 state.Height == ParcelThrowHeight.High ? highReboundLift : reboundLift;
-            float precisionBonus = low ? lowRebound.y : 1.65f;
-            float approach = low ? lowRebound.z : loadingApproach;
+            float precisionBonus = low ? lowPrecisionBonus : 1.65f;
+            float approach = low ? lowApproach : loadingApproach;
             velocity.y = x >= bedLeft.position.x - approach
                 ? loadingLift + edge * .32f
                 : lift + precision * precisionBonus + edge * .24f;

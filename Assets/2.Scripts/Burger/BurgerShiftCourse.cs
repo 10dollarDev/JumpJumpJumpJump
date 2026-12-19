@@ -189,24 +189,7 @@ namespace JumpJumpJumpJump.Burger
                 return;
             }
 
-            if (servingUntil == 0f && jump.IsGrounded())
-            {
-                int count = jump.BodyCollider.GetContacts(contacts);
-                for (int i = 0; i < count; i++)
-                {
-                    ContactPoint2D contact = contacts[i];
-                    if (contact.normal.y <= .7f) continue;
-                    for (int index = 0; index < pads.Length; index++)
-                    {
-                        IngredientPad pad = pads[index];
-                        if ((collectedPads & (1 << index)) != 0 ||
-                            (contact.collider != pad.platform && contact.otherCollider != pad.platform) ||
-                            !rules.Collect(pad.ingredient)) continue;
-                        collectedPads |= (ushort)(1 << index);
-                        plateOrder = (plateOrder << 3) | (uint)(pad.ingredient + 1);
-                    }
-                }
-            }
+            if (servingUntil == 0f) CollectLandedIngredients();
 
             bool arrivedLeft = rules.DepartureSide == ServingSide.Right && x <= leftService.position.x;
             bool arrivedRight = rules.DepartureSide == ServingSide.Left && x >= rightService.position.x;
@@ -224,6 +207,45 @@ namespace JumpJumpJumpJump.Burger
             Publish();
             if (rules.Phase == BurgerStagePhase.FailedTimeLimit)
                 character.TryFailStage();
+        }
+
+        private void CollectLandedIngredients()
+        {
+            Collider2D feet = jump.BodyCollider;
+            if (feet == null || Mathf.Abs(body.linearVelocity.y) > .05f || !jump.IsGrounded())
+                return;
+
+            Bounds bodyBounds = feet.bounds;
+            // Box2D keeps a small contact skin even after the solver has settled.
+            // Test the current geometry as well as the contact manifold, which
+            // may still contain points from a previous position or a corner.
+            float skin = 2f * Physics2D.defaultContactOffset + .005f;
+            int count = feet.GetContacts(contacts);
+            for (int i = 0; i < count; i++)
+            {
+                ContactPoint2D contact = contacts[i];
+                if (contact.normal.y < .95f || contact.separation > skin) continue;
+
+                for (int index = 0; index < pads.Length; index++)
+                {
+                    IngredientPad pad = pads[index];
+                    if ((collectedPads & (1 << index)) != 0 || pad.platform == null ||
+                        (contact.collider != pad.platform && contact.otherCollider != pad.platform))
+                        continue;
+
+                    Bounds surface = pad.platform.bounds;
+                    float overlap = Mathf.Min(bodyBounds.max.x, surface.max.x) -
+                                    Mathf.Max(bodyBounds.min.x, surface.min.x);
+                    if (overlap <= Physics2D.defaultContactOffset ||
+                        Mathf.Abs(bodyBounds.min.y - surface.max.y) > skin ||
+                        bodyBounds.center.y <= surface.max.y)
+                        continue;
+
+                    if (!rules.Collect(pad.ingredient)) continue;
+                    collectedPads |= (ushort)(1 << index);
+                    plateOrder = (plateOrder << 3) | (uint)(pad.ingredient + 1);
+                }
+            }
         }
 
         private void EmptyPlate()
