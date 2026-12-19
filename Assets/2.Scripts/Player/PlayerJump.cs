@@ -98,7 +98,11 @@ public class PlayerJump : NetworkBehaviour
         filter.SetLayerMask(groundLayers);
         int count = bodyCollider.GetContacts(filter, groundContacts);
         for (int i = 0; i < count; i++)
-            if (groundContacts[i].normal.y > 0.5f) return true;
+        {
+            ContactPoint2D contact = groundContacts[i];
+            // 일방통행 발판을 통과하는 동안 비활성화된 접점은 착지로 보지 않습니다.
+            if (contact.enabled && contact.normal.y > 0.5f) return true;
+        }
 
         return false;
     }
