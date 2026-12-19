@@ -35,8 +35,8 @@ namespace JumpJumpJumpJump.ChapterC
             internal float X, Y, Speed, CartAngle, Wave, RelayX;
             internal int Tick, Board, ShaftRock, ShaftRefillReady, RockA, LowerRock, RecoveryRock, VentA, VentB, Presses, RelayLand, RelayJump;
             internal int EarlyStalactite, LateStalactite;
-            internal int FirstSurge, MergeSurge, LastSurge, Launches;
-            internal byte Direction, Floor, Failed, Shelf, RelayPlayer;
+            internal int FirstSurge, MergeSurge, LastSurge, Launches, LastCartJump;
+            internal byte Direction, Floor, Failed, Shelf, CartAirJumps;
             internal uint CollectedRefills;
             internal bool Looping, LoopMissed, LoopReturning, LoopBoosted;
 
@@ -63,6 +63,7 @@ namespace JumpJumpJumpJump.ChapterC
                 serializer.SerializeValue(ref MergeSurge);
                 serializer.SerializeValue(ref LastSurge);
                 serializer.SerializeValue(ref Launches);
+                serializer.SerializeValue(ref LastCartJump);
                 serializer.SerializeValue(ref Presses);
                 serializer.SerializeValue(ref RelayLand);
                 serializer.SerializeValue(ref RelayJump);
@@ -71,7 +72,7 @@ namespace JumpJumpJumpJump.ChapterC
                 serializer.SerializeValue(ref CollectedRefills);
                 serializer.SerializeValue(ref Failed);
                 serializer.SerializeValue(ref Shelf);
-                serializer.SerializeValue(ref RelayPlayer);
+                serializer.SerializeValue(ref CartAirJumps);
                 serializer.SerializeValue(ref Looping);
                 serializer.SerializeValue(ref LoopMissed);
                 serializer.SerializeValue(ref LoopReturning);
@@ -86,7 +87,8 @@ namespace JumpJumpJumpJump.ChapterC
                 && VentB == other.VentB && FirstSurge == other.FirstSurge && MergeSurge == other.MergeSurge && LastSurge == other.LastSurge
                 && Presses == other.Presses && Launches == other.Launches && Direction == other.Direction && Floor == other.Floor
                 && CollectedRefills == other.CollectedRefills && Failed == other.Failed && Shelf == other.Shelf
-                && RelayLand == other.RelayLand && RelayJump == other.RelayJump && RelayPlayer == other.RelayPlayer
+                && RelayLand == other.RelayLand && RelayJump == other.RelayJump
+                && CartAirJumps == other.CartAirJumps && LastCartJump == other.LastCartJump
                 && RelayX == other.RelayX && Looping == other.Looping && LoopMissed == other.LoopMissed
                 && LoopReturning == other.LoopReturning && LoopBoosted == other.LoopBoosted;
         }
@@ -112,26 +114,30 @@ namespace JumpJumpJumpJump.ChapterC
         private Sprite chickIdle;
         private Vector3 chickOffset;
         private Vector3[] trestleOrigins, refillOrigins;
-        private readonly SpriteRenderer[,] railRefillArt = new SpriteRenderer[RailRefills.Length, 4];
+        private readonly SpriteRenderer[,] railRefillArt = new SpriteRenderer[RefillRowCount, 4];
         private readonly Transform[] lowerRocks = new Transform[2];
-        private readonly SpriteRenderer[] stalactites = new SpriteRenderer[2], stalactiteWarnings = new SpriteRenderer[2];
+        private readonly SpriteRenderer[] stalactites = new SpriteRenderer[2];
+        private readonly Transform[] stalactiteTrackWarnings = new Transform[2];
         private SpriteRenderer upperBranchCue, lowerBranchCue;
         private Vector3 crestScale, wakeScale, liftOrigin, liftSignalOrigin;
         private SpriteRenderer crestArt, wakeArt;
-        private SpriteRenderer surgeArt, surgeFlow;
-        private Sprite roofCap, stalactiteSprite;
+        private C4LavaSurgeVisual surgeVisual;
+        private Sprite roofCap, stalactiteSprite, warningStripe;
+        private Texture2D warningTriangle, warningArrow;
         private Vector2 renderedPosition;
         private float renderedWaveX;
         private int lastTick, lastFloor, lastLaunches, lastRelay = -1, nextRumbleTick;
-        private float impact, rockRumble, cartTilt;
+        private float impact, rockRumble, cartTilt, surgeImpactAge;
         private Vector3 cameraCenter;
         private bool snap = true;
         private double carry;
         private AudioSource audioSource, lavaAudio;
-        private GUIStyle textStyle, surgeStyle, hazardStyle, dialNumberStyle, dialLabelStyle;
+        private GUIStyle textStyle, surgeStyle, lavaWarningStyle, dialNumberStyle, dialLabelStyle;
         private Font hudFont;
         private static readonly string[] SlotNames = { "빨강", "파랑", "노랑", "초록" };
         private static readonly Color BoardGold = new(1f, .78f, .32f);
+        private static readonly Color32 WarningYellow = new(255, 226, 100, 255);
+        private static readonly Color32 WarningInk = new(23, 18, 30, 255);
         private static readonly Color RelayReady = new(.46f, .89f, 1f);
 
         bool IStageJumpInput.CanAcceptJump => run?.CanJump == true;
@@ -157,33 +163,25 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 crestArt = wave.GetComponent<SpriteRenderer>();
                 crestScale = wave.localScale;
-                if (crestArt)
-                {
-                    surgeArt = Instantiate(crestArt, wave.parent);
-                    surgeArt.name = "Breaking lava crest";
-                    surgeArt.gameObject.SetActive(false);
-                }
+                Shader surgeShader = Resources.Load<Shader>("ChapterC/MinecartEscape/LavaSurge");
+                if (crestArt && surgeShader) surgeVisual = new C4LavaSurgeVisual(crestArt, surgeShader);
             }
             if (wake)
             {
                 wakeArt = wake.GetComponent<SpriteRenderer>();
                 wakeScale = wake.localScale;
-                if (wakeArt)
-                {
-                    surgeFlow = Instantiate(wakeArt, wake.parent);
-                    surgeFlow.name = "Lava feeding the surge";
-                    surgeFlow.sortingOrder = surgeArt ? surgeArt.sortingOrder - 1 : wakeArt.sortingOrder;
-                    surgeFlow.gameObject.SetActive(false);
-                }
             }
             if (liftRail) liftOrigin = liftRail.position;
-            if (relayRailSignal) liftSignalOrigin = relayRailSignal.transform.position;
             BuildShaftCrates();
             BuildLoopRail();
             BuildBranchRails();
+            BuildFinalTracks();
+            if (relayRailSignal) liftSignalOrigin = relayRailSignal.transform.position;
             BuildSecondRoof();
             BuildStalactiteCourse();
             BuildRailRefills();
+            warningTriangle = CreateEdgeWarningGlyph(true);
+            warningArrow = CreateEdgeWarningGlyph(false);
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
             lavaAudio = gameObject.AddComponent<AudioSource>();
@@ -247,26 +245,71 @@ namespace JumpJumpJumpJump.ChapterC
                     if (strip.name == "Rail" && strip.position.x > StalactiteTrackStart && strip.position.x < StalactiteTrackEnd)
                         SetVisible(strip, false);
                 BuildBranch(viaduct, rail, 1, StalactiteTrackStart, StalactiteTrackEnd);
-                if (relayRailSignal) CreateBranchCue(viaduct, 1, RockStart(LateStalactite)).color = BoardGold;
             }
             if (boulders.Length > 1) SetVisible(boulders[1], false);
             if (rockWarnings.Length > 1 && rockWarnings[1]) rockWarnings[1].enabled = false;
 
             stalactiteSprite = CreateStalactiteSprite();
-            Sprite warningSprite = Resources.Load<Sprite>("ChapterC/MinecartEscape/RockWarning");
+            warningStripe = CreateWarningStripe();
             for (int i = 0; i < stalactites.Length; i++)
             {
                 stalactites[i] = new GameObject("Hanging stalactite").AddComponent<SpriteRenderer>();
                 stalactites[i].transform.SetParent(viaduct, false);
                 stalactites[i].sprite = stalactiteSprite;
                 stalactites[i].sortingOrder = 6;
-                if (!warningSprite) continue;
-                stalactiteWarnings[i] = new GameObject("Stalactite landing warning").AddComponent<SpriteRenderer>();
-                stalactiteWarnings[i].transform.SetParent(viaduct, false);
-                stalactiteWarnings[i].sprite = warningSprite;
-                stalactiteWarnings[i].sortingOrder = 7;
-                stalactiteWarnings[i].transform.localScale = Vector3.one * (.65f / warningSprite.bounds.size.x);
+                stalactiteTrackWarnings[i] = BuildStalactiteTrackWarning(viaduct, i == 0 ? EarlyStalactite : LateStalactite);
             }
+        }
+
+        private Transform BuildStalactiteTrackWarning(Transform parent, Trap trap)
+        {
+            var warning = new GameObject("Stalactite track hatching").transform;
+            warning.SetParent(parent, false);
+            float halfWidth = StalactiteTrackHalfWidth(trap);
+            float start = trap.X - halfWidth;
+            float end = trap.X + halfWidth;
+            Vector2[] points = Rails[1];
+            for (int i = 1; i < points.Length; i++)
+            {
+                float left = Mathf.Max(start, points[i - 1].x);
+                float right = Mathf.Min(end, points[i].x);
+                if (right <= left) continue;
+                Vector2 from = new(left, RailHeight(1, left, out _));
+                Vector2 to = new(right, RailHeight(1, right, out _));
+                Vector2 tangent = to - from;
+                var segment = new GameObject("Hazard stripes").AddComponent<SpriteRenderer>();
+                segment.transform.SetParent(warning, false);
+                segment.sprite = warningStripe;
+                segment.sortingOrder = 7;
+                segment.transform.SetPositionAndRotation((from + to) * .5f + Vector2.up * .09f,
+                    Quaternion.Euler(0, 0, Mathf.Atan2(tangent.y, tangent.x) * Mathf.Rad2Deg));
+                segment.transform.localScale = new Vector3((tangent.magnitude + .015f) / warningStripe.bounds.size.x,
+                    .23f / warningStripe.bounds.size.y, 1f);
+            }
+            warning.gameObject.SetActive(false);
+            return warning;
+        }
+
+        private static Sprite CreateWarningStripe()
+        {
+            const int width = 128, height = 24;
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    bool outline = x < 3 || x >= width - 3 || y < 3 || y >= height - 3;
+                    pixels[y * width + x] = outline || (x + y) % 28 < 14 ? WarningYellow : WarningInk;
+                }
+            Texture2D texture = CreateWarningTexture(width, height, pixels);
+            return Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(.5f, .5f), 100f, 0, SpriteMeshType.FullRect);
+        }
+
+        private static Texture2D CreateWarningTexture(int width, int height, Color32[] pixels)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         private static Sprite CreateStalactiteSprite()
@@ -376,6 +419,54 @@ namespace JumpJumpJumpJump.ChapterC
             return cue;
         }
 
+        private void BuildFinalTracks()
+        {
+            Sprite rail = Resources.Load<Sprite>("ChapterC/MinecartEscape/Rail");
+            if (!liftRail || !rail) return;
+            Transform trackRoot = liftRail.parent;
+            Rebuild(RelayRail, liftRail, 209.25f, 213.9f);
+            Rebuild(RelayRail + 1, trackRoot.Find("07 Exit ramp"), 217.35f, 241f);
+
+            foreach (string name in new[] { "Daylight exit", "Exit stone cornice" })
+            {
+                Transform decoration = trackRoot.Find(name);
+                if (decoration) decoration.position += Vector3.right * (ExitX - 239f);
+            }
+
+            if (!relayRailSignal) return;
+            float landingCue = DoubleGapLanding + 1.5f;
+            relayRailSignal.transform.position = new Vector3(landingCue, RailHeight(RelayRail, landingCue, out _) + .35f);
+            CreateBranchCue(trackRoot, RelayRail - 1, DoubleGapTakeoff - 1f).color = RelayReady;
+            CreateBranchCue(liftRail, RelayRail, TripleGapTakeoff - 1f).color = RelayReady;
+
+            void Rebuild(int id, Transform group, float oldFirst, float oldLast)
+            {
+                if (!group) return;
+                Vector2[] points = Rails[id];
+                foreach (Transform decoration in group)
+                {
+                    if (decoration.name == "Rail") SetVisible(decoration, false);
+                    else if (decoration.name == "Trestle")
+                    {
+                        Vector3 pose = decoration.position;
+                        pose.x = Mathf.Lerp(points[0].x, points[^1].x, Mathf.InverseLerp(oldFirst, oldLast, pose.x));
+                        float depth = decoration.GetComponent<SpriteRenderer>().bounds.extents.y;
+                        pose.y = RailHeight(id, pose.x, out _) - depth - .22f;
+                        decoration.position = pose;
+                    }
+                }
+
+                for (int i = 1; i < points.Length; i++)
+                {
+                    Vector2 from = points[i - 1], to = points[i];
+                    int pieces = Mathf.CeilToInt((to.x - from.x) / 1.5f);
+                    for (int piece = 0; piece < pieces; piece++)
+                        AddRailStrip(group, "Final rail", rail, Vector2.Lerp(from, to, (float)piece / pieces),
+                            Vector2.Lerp(from, to, (piece + 1f) / pieces), id == RelayRail ? RelayReady : Color.white);
+                }
+            }
+        }
+
         private static void BuildBranch(Transform parent, Sprite rail, int id, float left, float right)
         {
             int pieces = Mathf.CeilToInt((right - left) / 1.2f);
@@ -427,7 +518,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 inputs.Clear();
                 carry = 0;
-                run?.ClearInput();
+                run?.ReleaseHold();
             }
             if (character.Phase != SharedGamePhase.Loading) return;
             snap = true;
@@ -472,7 +563,8 @@ namespace JumpJumpJumpJump.ChapterC
                 MergeSurge = run.MergeSurgeTick, LastSurge = run.LastSurgeTick,
                 Presses = run.Presses, Launches = run.Launches, Direction = (byte)(run.Direction < 0 ? 1 : 0), Floor = (byte)(run.Ground + 1),
                 CollectedRefills = run.CollectedRefills, Failed = (byte)run.Failed, Shelf = (byte)run.ShelfReached,
-                RelayLand = run.RelayLandingTick, RelayX = run.RelayLandingX, RelayJump = run.RelayJumpTick, RelayPlayer = (byte)(run.RelaySlot + 1)
+                RelayLand = run.RelayLandingTick, RelayX = run.RelayLandingX, RelayJump = run.RelayJumpTick,
+                CartAirJumps = (byte)run.CartAirJumps, LastCartJump = run.LastCartJumpTick
             };
             if (run.Failed != Failure.None) character.TryFailStage();
             else if (run.Cleared) character.TryClearStage();
@@ -505,8 +597,8 @@ namespace JumpJumpJumpJump.ChapterC
             if (!riding) impact = 0f;
             else if (playing && !snap && view.Launches > lastLaunches) impact = JumpShake;
             if (riding && playing && !snap &&
-                (JustHitRail(EarlyStalactite, view, view.EarlyStalactite, EarlyStalactiteDelay) ||
-                JustHitRail(LateStalactite, view, view.LateStalactite, LateStalactiteDelay)))
+                (StalactiteSettled(EarlyStalactite, view, view.EarlyStalactite) ||
+                StalactiteSettled(LateStalactite, view, view.LateStalactite)))
             {
                 impact = Mathf.Max(impact, RockShake);
                 PlayImpact(.3f);
@@ -555,11 +647,10 @@ namespace JumpJumpJumpJump.ChapterC
             if (relayRailSignal) relayRailSignal.transform.position = liftSignalOrigin + height;
         }
 
-        private bool JustHitRail(Trap rock, View view, int start, float delay)
+        private bool StalactiteSettled(Trap rock, View view, int start)
         {
-            float impactTime = delay + StalactiteFallTime;
             return start >= 0 && Mathf.Abs(view.X - rock.X) < 8f &&
-                Age(view.Tick, start) >= impactTime && Age(lastTick, start) < impactTime;
+                Age(view.Tick, start) >= StalactiteFallTime && Age(lastTick, start) < StalactiteFallTime;
         }
 
         private void DrawChick(View view, bool riding, bool playing, float clock)
@@ -577,7 +668,7 @@ namespace JumpJumpJumpJump.ChapterC
         {
             SetVisible(wave, riding);
             SetVisible(wake, riding);
-            DrawSurge(view, riding);
+            float surgeBlend = DrawSurge(view, riding);
             if (riding && wave)
             {
                 float heat = WavePressure(view);
@@ -586,12 +677,29 @@ namespace JumpJumpJumpJump.ChapterC
                 float crestWidth = crestArt ? crestArt.sprite.bounds.size.x * crestScale.x * 1.65f : 10.5f;
                 wave.localScale = new Vector3(crestScale.x * 1.65f, crestScale.y * (1.43f + .15f * pulse), crestScale.z);
                 wave.position = new Vector3(renderedWaveX - crestWidth * .5f + .1f, surface + 1.7f + .18f * pulse, 0);
-                if (crestArt) crestArt.color = Color.Lerp(Color.white, new Color(1f, .76f, .54f), heat * pulse * .65f);
+                if (crestArt)
+                {
+                    Color tint = Color.Lerp(Color.white, new Color(1f, .76f, .54f), heat * pulse * .65f);
+                    tint.a = 1f - surgeBlend;
+                    crestArt.color = tint;
+                }
                 if (wake)
                 {
                     wake.localScale = new Vector3(wakeScale.x * 1.32f, wakeScale.y * (2.1f + pulse * .24f), wakeScale.z);
-                    wake.position = new Vector3(renderedWaveX - 13.2f, surface - .74f, 0);
-                    if (wakeArt) wakeArt.color = Color.Lerp(new Color(.78f, .43f, .37f), Color.white, .48f + heat * .36f);
+                    Vector3 position = new(renderedWaveX - 13.2f, surface - .74f, 0f);
+                    if (wakeArt && surgeBlend > 0f)
+                    {
+                        Vector3 span = Vector3.Scale(wakeArt.sprite.bounds.size, wake.lossyScale);
+                        var lowFront = new Vector3(renderedWaveX - span.x * .5f, surface - span.y * .5f + .26f, 0f);
+                        position = Vector3.Lerp(position, lowFront, surgeBlend);
+                    }
+                    wake.position = position;
+                    if (wakeArt)
+                    {
+                        Color tint = Color.Lerp(new Color(.78f, .43f, .37f), Color.white, .48f + heat * .36f);
+                        tint.a = Mathf.Lerp(1f, .30f + heat * .32f, surgeBlend);
+                        wakeArt.color = tint;
+                    }
                 }
             }
             if (shaftLava)
@@ -609,8 +717,8 @@ namespace JumpJumpJumpJump.ChapterC
             if (shaftActive && shaftBoulder && TryShaftRock(view.Tick, view.ShaftRock, out Vector2 fall))
                 shaftBoulder.SetPositionAndRotation(fall, Quaternion.Euler(0, 0, -clock * 196f));
             DrawRock(0, FirstRock, view.Tick, riding ? view.RockA : -1, riding ? view.X : -100);
-            DrawStalactite(0, EarlyStalactite, view, riding, view.EarlyStalactite, EarlyStalactiteDelay);
-            DrawStalactite(1, LateStalactite, view, riding, view.LateStalactite, LateStalactiteDelay);
+            DrawStalactite(0, EarlyStalactite, view, riding, view.EarlyStalactite);
+            DrawStalactite(1, LateStalactite, view, riding, view.LateStalactite);
             for (int i = 0; i < lowerRocks.Length; i++)
                 DrawForkRock(lowerRocks[i], true, i, view.Tick, riding ? view.LowerRock : -1);
             if (boulders.Length >= 3) DrawForkRock(boulders[2], false, 0, view.Tick, riding ? view.RecoveryRock : -1);
@@ -652,7 +760,7 @@ namespace JumpJumpJumpJump.ChapterC
         {
             if (jumpRefills.Length == 0 || !jumpRefills[^1] || personalRefillSprites.Length < 4) return;
             Transform template = jumpRefills[^1];
-            for (int row = 0; row < RailRefills.Length; row++)
+            for (int row = 0; row < RefillRowCount; row++)
             {
                 for (int position = 0; position < 4; position++)
                 {
@@ -669,55 +777,36 @@ namespace JumpJumpJumpJump.ChapterC
         private void DrawRailRefills(View view, float clock)
         {
             int players = permissions.PlayerCount;
-            for (int row = 0; row < RailRefills.Length; row++)
+            for (int row = 0; row < RefillRowCount; row++)
             {
                 for (int position = 0; position < 4; position++)
                 {
                     SpriteRenderer marker = railRefillArt[row, position];
                     if (!marker) continue;
-                    bool visible = position < players && (view.CollectedRefills & RefillBit(row, position)) == 0;
+                    bool visible = players >= 2 && position < RefillCount(row, players) && (view.CollectedRefills & RefillBit(row, position)) == 0;
                     SetVisible(marker.transform, visible);
                     if (!visible) continue;
-                    marker.sprite = personalRefillSprites[RefillSlot(row, position, players)];
-                    float x = RefillX(row, position, players);
-                    float y = CartSurface(RefillRail(row, position, players), x, view.Tick, view.Board, out _);
-                    marker.transform.position = new Vector3(x, y + .68f + Mathf.Sin(clock * 4f + position) * .085f);
+                    var refill = RailRefill(row, position, players);
+                    marker.sprite = personalRefillSprites[refill.Slot];
+                    float y = CartSurface(refill.Rail, refill.X, view.Tick, view.Board, out _);
+                    marker.transform.position = new Vector3(refill.X, y + .68f + Mathf.Sin(clock * 4f + position) * .085f);
                 }
             }
         }
 
-        private void DrawSurge(View view, bool riding)
+        private float DrawSurge(View view, bool riding)
         {
-            if (!surgeArt) return;
-            bool active = UpcomingSurge(view, out float x, out float height);
-            bool visible = riding && active && height > .035f;
-            SetVisible(surgeArt.transform, visible);
-            if (surgeFlow) SetVisible(surgeFlow.transform, visible);
-            if (!visible) return;
-
-            float rail = WaveSurface(x);
-            float fold = Mathf.InverseLerp(3.5f, -1.4f, view.X - x);
-            float frontWidth = Mathf.Lerp(2.65f, 2.25f, fold);
-            float frontHeight = height + .34f;
-            Vector3 spriteSize = surgeArt.sprite.bounds.size;
-            surgeArt.transform.localScale = new Vector3(frontWidth / spriteSize.x, frontHeight / spriteSize.y, 1f);
-            surgeArt.transform.SetPositionAndRotation(
-                new Vector3(x + SurgeHalfWidth - frontWidth * .5f, rail + (height - .34f) * .5f, 0f),
-                Quaternion.Euler(0f, 0f, -10f - 10f * fold));
-            surgeArt.color = Color.Lerp(new Color(1f, .82f, .62f), Color.white, fold);
-
-            if (!surgeFlow) return;
-            float tailX = Mathf.Min(x - 1.9f, renderedWaveX - 1.65f);
-            float neckX = x - .73f;
-            Vector2 tail = new(tailX, WaveSurface(tailX) + height * .48f);
-            Vector2 neck = new(neckX, rail + height * (.41f - .28f * fold));
-            Vector2 direction = neck - tail;
-            const float depth = CameraSize + 2f;
-            Vector3 flowSize = surgeFlow.sprite.bounds.size;
-            surgeFlow.transform.localScale = new Vector3((direction.magnitude + .22f) / flowSize.x, depth / flowSize.y, 1f);
-            surgeFlow.transform.SetPositionAndRotation((tail + neck) * .5f - Vector2.up * depth * .5f,
-                Quaternion.Euler(0f, 0f, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg));
-            surgeFlow.color = new Color(1f, .88f, .72f, Mathf.Clamp01(height * 2.8f));
+            if (surgeVisual == null) return 0f;
+            surgeImpactAge = view.Failed == (byte)Failure.Surge ? Mathf.Min(.2f, surgeImpactAge + Time.unscaledDeltaTime) : 0f;
+            if (riding && UpcomingSurge(view, out float x, out float height) && height > .035f)
+            {
+                float rollThrough = Mathf.SmoothStep(0f, 2.35f, surgeImpactAge / .2f);
+                x += rollThrough;
+                surgeVisual.Draw(x, height, view.X - x, renderedWaveX, view.Tick * StepSeconds + surgeImpactAge, view.Failed == 0);
+                return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.035f, .32f, height));
+            }
+            surgeVisual.Hide();
+            return 0f;
         }
 
         private static bool UpcomingSurge(View view, out float x, out float height) =>
@@ -725,27 +814,22 @@ namespace JumpJumpJumpJump.ChapterC
             TrySurge(ForkMerge, view.Tick, view.MergeSurge, out x, out height) ||
             TrySurge(FirstSurgeCue, view.Tick, view.FirstSurge, out x, out height);
 
-        private void DrawStalactite(int index, Trap trap, View view, bool riding, int start, float delay)
+        private void DrawStalactite(int index, Trap trap, View view, bool riding, int start)
         {
             if (!stalactites[index]) return;
-            bool active = TryStalactite(trap, view.Tick, start, delay, out Vector2 tip, out float impactAge) && riding;
             SpriteRenderer rock = stalactites[index];
-            rock.enabled = active;
-            if (active)
+            rock.enabled = riding;
+            if (riding)
             {
-                float crumble = Mathf.Clamp01(impactAge / StalactiteDustTime);
+                Vector2 tip = StalactiteTip(trap, view.Tick, start);
+                float ceiling = GroundY(trap.X) + StalactiteCeiling;
                 Vector2 size = stalactiteSprite.rect.size / stalactiteSprite.pixelsPerUnit;
                 rock.transform.position = tip;
-                rock.transform.localScale = new Vector3(trap.Size * 2f * (1f + crumble) / size.x,
-                    Mathf.Lerp(StalactiteLength, .16f, crumble) / size.y, 1f);
-                rock.color = new Color(.88f, .79f, .75f, 1f - crumble);
+                rock.transform.localScale = new Vector3(trap.Size * 2.55f / size.x, (ceiling - tip.y) / size.y, 1f);
+                rock.color = new Color(.88f, .79f, .75f);
             }
-            SpriteRenderer warning = stalactiteWarnings[index];
-            if (!warning) return;
-            bool warned = active && view.X >= RockStart(trap) - 2.4f && view.X < trap.X + .5f && impactAge < 0f;
-            warning.transform.position = new Vector3(trap.X, GroundY(trap.X) + .38f, 0f);
-            float pulse = .65f + .35f * Mathf.Sin(view.Tick * .26f);
-            TintCue(warning, BoardGold, warned ? pulse : 0f);
+            bool warned = riding && view.X >= RockStart(trap) - 2.4f && view.X < trap.X + StalactiteTrackHalfWidth(trap);
+            SetVisible(stalactiteTrackWarnings[index], warned);
         }
 
         private static void DrawForkRock(Transform rock, bool lower, int index, int tick, int at)
@@ -794,6 +878,7 @@ namespace JumpJumpJumpJump.ChapterC
             if (relaySparks && flash > 0)
                 relaySparks.transform.position = new Vector3(view.RelayX, CartSurface(RelayRail, view.RelayX, view.Tick, view.Board, out _) + .16f, 0);
             float trail = riding ? Mathf.Max(Mathf.InverseLerp(8.5f, 11.1f, view.Speed) * .53f, WavePressure(view) * .62f) : 0;
+            if (riding && view.Floor == 0) trail *= .35f;
             TintCue(speedTrail, new Color(1, .72f, .5f), trail);
             if (speedTrail && trail > 0)
             {
@@ -868,7 +953,10 @@ namespace JumpJumpJumpJump.ChapterC
                 desired.y = GroundY(LoopStart) + 2.35f;
             }
             float blend = 1 - Mathf.Exp(-14f * dt);
+            float verticalBlend = riding && !view.Looping && view.Floor == 0 ? 1 - Mathf.Exp(-5.5f * dt) : blend;
+            float followY = Mathf.Lerp(cameraCenter.y, desired.y, verticalBlend);
             cameraCenter = snap ? desired : Vector3.Lerp(cameraCenter, desired, blend);
+            if (!snap) cameraCenter.y = followY;
             cameraCenter.x = Mathf.Clamp(cameraCenter.x, renderedPosition.x - horizontalRoom, renderedPosition.x + horizontalRoom);
             cameraCenter.y = Mathf.Clamp(cameraCenter.y, renderedPosition.y - 1.55f, renderedPosition.y + 2.35f);
 
@@ -913,20 +1001,6 @@ namespace JumpJumpJumpJump.ChapterC
                 * (1 - Mathf.InverseLerp(trap.X - 3f, trap.X + 3f, x));
         }
 
-        private static float WaveSurface(float x)
-        {
-            if (x < BoardingX) return BoardingY;
-            if (x >= UpperGapLeft && x < LowerBranchLeft)
-                return Mathf.Lerp(GroundY(UpperGapLeft), RecoveryTrack[0].y, Mathf.InverseLerp(UpperGapLeft, LowerBranchLeft, x));
-            if (x >= LowerBranchLeft && x < ForkMerge) return CartSurface(LowerBranch, x, 0, -1, out _);
-            for (int i = 1; i < Rails.Length; i++)
-            {
-                Vector2 left = Rails[i - 1][^1], right = Rails[i][0];
-                if (x > left.x && x < right.x) return Mathf.Lerp(left.y, right.y, Mathf.InverseLerp(left.x, right.x, x));
-            }
-            return GroundY(x);
-        }
-
         private static void SetVisible(Transform target, bool visible)
         {
             if (target && target.gameObject.activeSelf != visible) target.gameObject.SetActive(visible);
@@ -937,21 +1011,40 @@ namespace JumpJumpJumpJump.ChapterC
             if (stoneImpact && audioSource) audioSource.PlayOneShot(stoneImpact, volume);
         }
 
-        private void DrawHazardWarnings(View view, bool riding, bool surgeWarning, bool rearLavaWarning)
+        private void DrawHazardWarnings(View view, bool riding)
         {
             if (!stageCamera || view.Tick == 0 || Event.current.type != EventType.Repaint ||
                 character.Phase != SharedGamePhase.Playing) return;
 
             Rect screen = stageCamera.pixelRect;
-            if (surgeWarning || rearLavaWarning) DrawRearLavaWarning(view, screen, surgeWarning);
+            float scale = Mathf.Clamp(screen.height / 1080f, .52f, 1.35f);
+            var screenCenter = new Vector2(screen.center.x, Screen.height - screen.center.y);
+            var halfSize = new Vector2(Mathf.Max(1f, screen.width * .5f - 82f * scale),
+                Mathf.Max(1f, screen.height * .5f - 82f * scale));
+            bool surgeApproaching = riding && IsSurgeApproaching(view);
+            bool finalSurgeBreaking = riding && IsFinalSurgeBreaking(view);
+            bool lavaWarning = riding && (surgeApproaching || finalSurgeBreaking || IsRearLavaOffscreen(view));
+            if (lavaWarning)
+            {
+                Vector2 lavaBadge = screenCenter + Vector2.left * halfSize.x;
+                DrawEdgeWarning(lavaBadge, Vector2.left, scale);
+                if (surgeApproaching || finalSurgeBreaking)
+                {
+                    var label = new Rect(lavaBadge.x + 44f * scale, lavaBadge.y - 19f * scale, 192f * scale, 38f * scale);
+                    Color background = finalSurgeBreaking ? new Color(.45f, .12f, .045f, .98f) : (Color)WarningInk;
+                    GUI.DrawTexture(label, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, background, 0, 7f * scale);
+                    lavaWarningStyle.fontSize = Mathf.RoundToInt(19f * scale);
+                    GUI.Label(label, finalSurgeBreaking ? "용암 파도 덮침" : "뒤에서 용암 파도", lavaWarningStyle);
+                }
+            }
 
             Vector2 target = default;
             float nearest = float.PositiveInfinity;
             if (riding)
             {
                 ConsiderRock(FirstRock, view.RockA);
-                ConsiderStalactite(EarlyStalactite, view.EarlyStalactite, EarlyStalactiteDelay);
-                ConsiderStalactite(LateStalactite, view.LateStalactite, LateStalactiteDelay);
+                ConsiderStalactite(EarlyStalactite, view.EarlyStalactite);
+                ConsiderStalactite(LateStalactite, view.LateStalactite);
                 ConsiderFork(true, 0, LowerRockCue, view.LowerRock);
                 ConsiderFork(true, 1, LowerRockCue, view.LowerRock);
                 ConsiderFork(false, 0, RecoveryRockCue, view.RecoveryRock);
@@ -960,26 +1053,15 @@ namespace JumpJumpJumpJump.ChapterC
                 Consider(falling);
 
             if (float.IsPositiveInfinity(nearest)) return;
-            const float inset = 43f;
-            Vector2 halfSize = new(Mathf.Max(1f, screen.width * .5f - inset), Mathf.Max(1f, screen.height * .5f - inset));
             Vector2 offset = new((target.x - .5f) * screen.width, (.5f - target.y) * screen.height);
             float horizontalRatio = Mathf.Abs(offset.x) / halfSize.x;
             float verticalRatio = Mathf.Abs(offset.y) / halfSize.y;
             bool onSide = horizontalRatio >= verticalRatio;
-            Vector2 center = new Vector2(screen.center.x, Screen.height - screen.center.y)
-                + offset / Mathf.Max(horizontalRatio, verticalRatio);
-            float screenMiddle = Screen.height - screen.center.y;
-            if ((surgeWarning || rearLavaWarning) && onSide && offset.x < 0f && Mathf.Abs(center.y - screenMiddle) < 45f)
-                center.y = screenMiddle - 45f;
-            Rect badge = new(center.x - 19f, center.y - 19f, 38f, 38f);
-            float pulse = .83f + .17f * Mathf.Sin(view.Tick * .15f);
-            GUI.DrawTexture(badge, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
-                new Color(.71f * pulse, .14f * pulse, .055f * pulse, .98f), 0, 7f);
-            GUI.Label(badge, "!", hazardStyle);
+            Vector2 center = screenCenter + offset / Mathf.Max(horizontalRatio, verticalRatio);
+            if (lavaWarning && onSide && offset.x < 0f && Mathf.Abs(center.y - screenCenter.y) < 80f * scale)
+                center.y = screenCenter.y - 80f * scale;
             Vector2 outward = onSide ? new Vector2(Mathf.Sign(offset.x), 0f) : new Vector2(0f, Mathf.Sign(offset.y));
-            Vector2 arrow = center + outward * 27f;
-            string glyph = onSide ? (outward.x > 0f ? "›" : "‹") : (outward.y > 0f ? "↓" : "↑");
-            GUI.Label(new Rect(arrow.x - 11f, arrow.y - 16f, 22f, 32f), glyph, hazardStyle);
+            DrawEdgeWarning(center, outward, scale);
 
             void ConsiderRock(Trap rock, int start)
             {
@@ -988,11 +1070,10 @@ namespace JumpJumpJumpJump.ChapterC
                     pose.x >= view.X - .4f) Consider(pose);
             }
 
-            void ConsiderStalactite(Trap rock, int start, float delay)
+            void ConsiderStalactite(Trap rock, int start)
             {
                 if (view.X < RockStart(rock) - 2.4f || view.X > rock.X + .25f) return;
-                if (TryStalactite(rock, view.Tick, start, delay, out Vector2 tip, out float impactAge) && impactAge < 0f)
-                    Consider(tip + Vector2.up * .55f);
+                Consider(StalactiteTip(rock, view.Tick, start));
             }
 
             void ConsiderFork(bool lower, int index, float cue, int start)
@@ -1015,16 +1096,80 @@ namespace JumpJumpJumpJump.ChapterC
             }
         }
 
-        private void DrawRearLavaWarning(View view, Rect screen, bool surge)
+        private bool IsRearLavaOffscreen(View view)
         {
-            float x = screen.xMin + 12f;
-            float y = Screen.height - screen.center.y - 19f;
-            var badge = new Rect(x, y, 140f, 38f);
-            float pulse = .82f + .18f * Mathf.Sin(view.Tick * (surge ? .24f : .12f));
-            GUI.DrawTexture(badge, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
-                new Color(.84f * pulse, .27f * pulse, .065f, .98f), 0, 7f);
-            GUI.Label(new Rect(x + 3f, y, 35f, badge.height), "‹!", hazardStyle);
-            GUI.Label(new Rect(x + 36f, y, 96f, badge.height), surge ? "용암 파도" : "용암 접근", textStyle);
+            if (UpcomingSurge(view, out float crestX, out _) && view.X - crestX is > 0f and <= 9f)
+                return IsAtLeftEdge(crestX);
+
+            float gap = view.X - view.Wave;
+            return gap > WaveContactDistance && gap <= CloseWaveDistance + view.Speed * .45f && IsAtLeftEdge(renderedWaveX);
+
+            bool IsAtLeftEdge(float x) => stageCamera.WorldToViewportPoint(new Vector3(x, WaveSurface(x))).x < .065f;
+        }
+
+        private static bool IsSurgeApproaching(View view)
+        {
+            if (UpcomingSurge(view, out float crestX, out _) && view.X - crestX is > SurgeJumpGap and <= 9f) return true;
+            return Soon(FirstSurgeCue, view.FirstSurge, .85f) || Soon(ForkMerge, view.MergeSurge, .85f) ||
+                Soon(LastSurgeCue, view.LastSurge, .95f);
+
+            bool Soon(float cue, int start, float lead) => start < 0 && cue - view.X > 0f && cue - view.X <= view.Speed * lead;
+        }
+
+        private static bool InFinalJumpZone(View view) => view.X >= TripleGapTakeoff - 6f && view.Floor != RelayRail + 2;
+
+        private static bool IsFinalSurgeBreaking(View view) => InFinalJumpZone(view) &&
+            TrySurge(LastSurgeCue, view.Tick, view.LastSurge, out float crestX, out _) &&
+            view.X - crestX is >= -1.65f and <= SurgeJumpGap;
+
+        private void DrawEdgeWarning(Vector2 center, Vector2 outward, float scale)
+        {
+            var border = CenteredSquare(center, 72f * scale);
+            var plate = CenteredSquare(center, 67f * scale);
+            GUI.DrawTexture(border, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, WarningYellow, 0, 12f * scale);
+            GUI.DrawTexture(plate, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, WarningInk, 0, 10f * scale);
+            GUI.DrawTexture(CenteredSquare(center, 58f * scale), warningTriangle);
+
+            Vector2 arrow = center + outward * 54f * scale;
+            Matrix4x4 matrix = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(outward.y, outward.x) * Mathf.Rad2Deg, arrow);
+            GUI.DrawTexture(CenteredSquare(arrow, 38f * scale), warningArrow);
+            GUI.matrix = matrix;
+        }
+
+        private static Rect CenteredSquare(Vector2 center, float size) =>
+            new(center.x - size * .5f, center.y - size * .5f, size, size);
+
+        private static Texture2D CreateEdgeWarningGlyph(bool triangle)
+        {
+            const int size = 96;
+            var pixels = new Color32[size * size];
+            Vector2 upper = new(.27f, .13f), tip = new(.67f, .5f), lower = new(.27f, .87f);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    var point = new Vector2((x + .5f) / size, 1f - (y + .5f) / size);
+                    if (triangle)
+                    {
+                        float width = .48f * Mathf.InverseLerp(.05f, .91f, point.y);
+                        if (point.y > .91f || Mathf.Abs(point.x - .5f) > width) continue;
+                        bool mark = Mathf.Abs(point.x - .5f) < .06f && point.y is > .36f and < .65f ||
+                            (point - new Vector2(.5f, .75f)).sqrMagnitude < .0042f;
+                        pixels[y * size + x] = mark ? WarningInk : WarningYellow;
+                    }
+                    else
+                    {
+                        float distance = Mathf.Min(DistanceToSegment(point, upper, tip), DistanceToSegment(point, tip, lower));
+                        if (distance < .116f) pixels[y * size + x] = distance < .078f ? WarningYellow : WarningInk;
+                    }
+                }
+            return CreateWarningTexture(size, size, pixels);
+        }
+
+        private static float DistanceToSegment(Vector2 point, Vector2 from, Vector2 to)
+        {
+            Vector2 span = to - from;
+            return (point - from - span * Mathf.Clamp01(Vector2.Dot(point - from, span) / span.sqrMagnitude)).magnitude;
         }
 
         private void OnGUI()
@@ -1036,7 +1181,8 @@ namespace JumpJumpJumpJump.ChapterC
                 textStyle = new GUIStyle(GUI.skin.label) { font = hudFont, fontSize = 17, alignment = TextAnchor.MiddleCenter,
                     normal = { textColor = new Color(1, .92f, .76f) } };
                 surgeStyle = new GUIStyle(textStyle) { fontSize = 23 };
-                hazardStyle = new GUIStyle(textStyle) { fontSize = 28, fontStyle = FontStyle.Bold };
+                lavaWarningStyle = new GUIStyle(textStyle) { fontStyle = FontStyle.Bold, wordWrap = false,
+                    normal = { textColor = WarningYellow } };
                 dialNumberStyle = new GUIStyle(textStyle) { fontSize = 24, fontStyle = FontStyle.Bold };
                 dialLabelStyle = new GUIStyle(textStyle) { fontSize = 12 };
             }
@@ -1050,7 +1196,7 @@ namespace JumpJumpJumpJump.ChapterC
                 view.X >= SecondRoofLeft - 4.5f && view.X < SecondRoofRight);
             string line = ride ? $"수레 탈출   ·   팀 입력 {view.Presses}회" : "발판을 올라 수레로 뛰어들기";
             Color panelColor = new(.19f,.12f,.19f,.9f);
-            if (ride && Age(view.Tick, view.Board) < 3.5f) line = "점프하면 수레가 느려져요";
+            if (ride && Age(view.Tick, view.Board) < 3.5f) line = "내리막에서 가속 · 오르막에서 감속";
             if (ride && view.X >= RailRefills[0].Landing - 6f && view.X < RailRefills[0].Landing + 1.5f)
                 line = "색상 점프권 · 해당 색만 1회 회복";
             if (!ride && view.Shelf == Shelves.Length - 1) line = "수레에 뛰어타기   ·   Space";
@@ -1079,9 +1225,7 @@ namespace JumpJumpJumpJump.ChapterC
             }
             else if (stalactiteWarning)
             {
-                line = view.X < EarlyStalactite.X + .85f
-                    ? "첫 종유석 · 점프 없이 먼저 통과!"
-                    : "두 번째 종유석 · 점프로 감속한 뒤 통과!";
+                line = "낮게 내려온 종유석 · 레일에 붙어 통과";
                 panelColor = new Color(.38f, .22f, .075f, .94f);
             }
             else if (ride && view.X >= LowerRockCue - 5f && view.X < UpperBranchLeft + 1f)
@@ -1098,37 +1242,51 @@ namespace JumpJumpJumpJump.ChapterC
                 if (gap >= -1.35f)
                 {
                     surgeWarning = true;
-                    line = gap <= SurgeJumpGap ? "용암이 선로를 덮쳐요 · 지금 점프!" : "뒤쪽 용암이 솟아올라요";
+                    line = gap <= SurgeJumpGap ? "용암 파도 · 밝은 선 위로 점프!" : "뒤에서 용암 파도가 솟아올라요";
                     panelColor = new Color(.62f, .14f, .04f, .94f);
                 }
             }
-            if (ride && view.RelayPlayer > 0)
+            int combo = ride && InFinalJumpZone(view) ? 3
+                : ride && view.X >= DoubleGapTakeoff - 6f && view.RelayLand < 0 ? 2 : 0;
+            if (combo > 0 && permissions.PlayerCount >= 2)
             {
-                string player = SlotNames[view.RelayPlayer - 1];
-                bool landed = view.RelayLand >= 0 && view.RelayJump < 0;
-                line = landed ? $"{player} · 지금 이어 뛰기" : $"{player} · 착지에 맞춰 준비";
-                if (landed) panelColor = new Color(.09f,.26f,.32f,.94f);
+                int players = permissions.PlayerCount;
+                string first = SlotNames[GapJumpSlot(combo, 0, players)];
+                string second = SlotNames[GapJumpSlot(combo, 1, players)];
+                int jumped = view.CartAirJumps;
+                bool ready = Age(view.Tick, view.LastCartJump) >= (combo == 2 ? .45f : .54f);
+                if (jumped == 0)
+                {
+                    string order = combo == 2 ? $"{first} → {second}" : $"{first} → {second} → {SlotNames[GapJumpSlot(3, 2, players)]}";
+                    float takeoff = combo == 2 ? DoubleGapTakeoff : TripleGapTakeoff;
+                    line = view.X >= takeoff - 1.1f ? $"{combo}단점프 · {first}, 끝에서 점프!" : $"{combo}단점프 · {order}";
+                }
+                else if (jumped < combo)
+                {
+                    string next = SlotNames[GapJumpSlot(combo, jumped, players)];
+                    line = ready ? $"{combo}단점프 · {next}, 지금 이어 뛰기!" : $"{combo}단점프 · 다음 {next}";
+                }
+                else line = $"{combo}단점프 · 앞 선로에 착지";
+                panelColor = jumped > 0 && jumped < combo && ready ? new Color(.08f,.35f,.41f,.98f) : new Color(.09f,.23f,.30f,.95f);
             }
             if (view.Failed != 0) line = (Failure)view.Failed switch
             {
                 Failure.ShaftLava => "용암이 발판까지 올라왔어요.", Failure.MissedCart => "수레에 착지하지 못했어요.",
                 Failure.Roof => "낮은 석문 아래에서는 뛰면 닿아요.", Failure.Jet => "선로 아래 용암이 솟았어요.",
                 Failure.Loop => "루프에서 점프해 수레가 선로를 벗어났어요.",
-                Failure.Surge => "빠른 용암 파도에 휩쓸렸어요. 가까워지면 뛰세요.",
-                Failure.Stalactite => view.X < EarlyStalactite.X + 1f
-                    ? "첫 종유석은 레일에 붙어 먼저 지나가세요."
-                    : "두 번째 종유석은 표시 앞에서 한 번 뛰어 감속하세요.",
+                Failure.Surge => "용암 파도에 휩쓸렸어요",
+                Failure.Stalactite => "종유석 아래에서는 레일에 붙어서 달리세요.",
                 Failure.Boulder => "굴러오는 돌에 부딪혔어요.", Failure.Wave => "용암 파도에 따라잡혔어요.", _ => "선로에 착지하지 못했어요."
             };
             else if (character.Phase == SharedGamePhase.Cleared) line = $"탈출 성공   ·   팀 입력 {view.Presses}회";
-            bool actionWarning = surgeWarning || roofWarning || stalactiteWarning || loopJumpWarning;
+            bool actionWarning = surgeWarning || roofWarning || stalactiteWarning || loopJumpWarning || combo > 0;
             float width = Mathf.Min(actionWarning ? 430f : 370f, Screen.width - 20);
             float top = actionWarning ? Mathf.Min(218f, Screen.height * .21f) : 11f;
             var panel = new Rect((Screen.width - width) * .5f, top, width, actionWarning ? 44f : 38f);
             GUI.DrawTexture(panel, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, panelColor, 0, 9);
             GUI.Label(panel, line, actionWarning ? surgeStyle : textStyle);
             if (ride && view.Failed == 0 && character.Phase != SharedGamePhase.Cleared) DrawSpeed(view);
-            DrawHazardWarnings(view, ride, surgeWarning, rearLavaWarning);
+            DrawHazardWarnings(view, ride);
         }
 
         private void DrawSpeed(View view)
@@ -1175,6 +1333,14 @@ namespace JumpJumpJumpJump.ChapterC
             if (character && character.IsLocalPlaytest) character.StageStateChanged -= PhaseChanged;
             if (hudFont) Destroy(hudFont);
             if (roofCap) Destroy(roofCap);
+            if (warningTriangle) Destroy(warningTriangle);
+            if (warningArrow) Destroy(warningArrow);
+            surgeVisual?.Destroy();
+            if (warningStripe)
+            {
+                Destroy(warningStripe.texture);
+                Destroy(warningStripe);
+            }
             if (stalactiteSprite)
             {
                 Destroy(stalactiteSprite.texture);

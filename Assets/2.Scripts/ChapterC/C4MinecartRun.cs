@@ -7,7 +7,7 @@ namespace JumpJumpJumpJump.ChapterC
     {
         internal const int StepsPerSecond = 120;
         internal const float StepSeconds = 1f / StepsPerSecond;
-        internal const float StartX = .84f, StartY = -3.32f, BoardingX = 5.45f, BoardingY = 4.75f, ExitX = 239f;
+        internal const float StartX = .84f, StartY = -3.32f, BoardingX = 5.45f, BoardingY = 4.75f, ExitX = 252f;
         internal const float WaveStart = -4.75f, LeftWall = -.43f, RightWall = 7.23f;
         internal const float ShaftCenter = (LeftWall + RightWall) * .5f;
         internal const float ShelfRise = 1.85f, ShaftBottom = StartY - 5f;
@@ -16,10 +16,13 @@ namespace JumpJumpJumpJump.ChapterC
         internal const float SecondRoofLeft = 92.1f, SecondRoofRight = 96.7f, SecondRoofBottom = -2.56f;
         internal const float RockWarningLead = 6.5f, RockDropSeconds = .92f;
         internal const float StalactiteTrackStart = 66f, StalactiteTrackEnd = 91f;
-        internal const float StalactiteLength = 1.85f, StalactiteFallTime = .48f, StalactiteDustTime = .28f;
+        internal const float StalactiteClearance = 1.45f, StalactiteCeiling = 7.05f, StalactiteFallTime = .46f;
         internal const int RelayRail = 4;
+        internal const float DoubleGapTakeoff = 204f, DoubleGapLanding = 215.2f;
+        internal const float TripleGapTakeoff = 223.8f, TripleGapLanding = 243.2f;
         internal const float LoopStart = 25f, LoopExit = 29f;
-        internal const float LoopTakeoff = 33.4f, LoopReturnJoin = 24f, LoopLavaGate = 20.6f;
+        internal const float LoopTakeoff = 32f, LoopReturnJoin = 24f, LoopLavaGate = 20.6f;
+        private const float LoopTakeoffY = -1.4f;
         internal const float LoopBoostSpeed = 14.6f;
         internal const int UpperBranch = 6, LowerBranch = 7;
         internal const float UpperBranchLeft = 105.2f, UpperBranchMerge = 114.6f, UpperBranchEnd = 120.6f;
@@ -28,13 +31,15 @@ namespace JumpJumpJumpJump.ChapterC
         internal const float LowerRockCue = 98.2f, RecoveryRockCue = 143.2f;
         internal const float CloseWaveDistance = 5.4f, WaveContactDistance = .53f;
         internal const float MaxCartSpeed = 13.2f;
-        internal const float FirstSurgeCue = 125.8f, LastSurgeCue = 220.1f;
-        internal const float SurgeHalfWidth = .72f;
+        internal const float FirstSurgeCue = 125.8f, LastSurgeCue = 226f;
+        internal const float SurgeHalfWidth = .72f, SurgeStartOffset = 7.7f;
+        private const float CartContactHalfWidth = .43f;
         internal const float SurgeJumpGap = 5.2f;
-        private const int RelayBufferSteps = 17, ShaftRefillRespawnSteps = 3 * StepsPerSecond;
+        private const int RailEdgeGraceSteps = 18, ShaftRefillRespawnSteps = 3 * StepsPerSecond;
         private const float ClimbSpeed = 3.8f, Gravity = 21f, CartBody = 1.1f;
-        private const float RailCruiseSpeed = 10.85f, MinRailSpeed = 6.9f, JumpSpeedFactor = .92f;
-        private const float DownhillAcceleration = 9f, UphillResistance = 6.4f;
+        private const float RailCruiseSpeed = 10.85f, MinRailSpeed = 6.9f;
+        private const float DownhillAcceleration = 14f, UphillResistance = 13.5f;
+        private const float CartJumpSpeed = 9.55f, CartGravity = 27.5f, CartHeldGravity = 19.5f;
         private const float ClimbBodyHeight = .79f, ClimbHalfWidth = .25f, ShelfDepth = .46f;
         private const float ClimbFootHalfWidth = .22f;
         private const float LoopRadius = 2.65f, LoopLength = 17.2f;
@@ -68,18 +73,18 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal static readonly Vector2[][] Rails =
         {
-            new Vector2[] { new(BoardingX, BoardingY), new(8,4.53f), new(13,3), new(21,.55f), new(29,-1.25f), new(LoopTakeoff,-1.47f) },
-            new Vector2[] { new(44.1f,-4.1f), new(54,-4.1f), new(StalactiteTrackStart,-4.1f), new(72,-3.68f),
-                new(89,-5.02f), new(StalactiteTrackEnd,-4.15f), new(100,-4.55f), new(111,-6.7f), new(121,-6.7f) },
+            new Vector2[] { new(BoardingX, BoardingY), new(8,4.53f), new(13,3), new(21,.55f), new(29,-1.25f), new(LoopTakeoff,LoopTakeoffY) },
+            new Vector2[] { new(44.1f,-4.1f), new(54,-4.1f), new(StalactiteTrackStart,-4.1f), new(72,-3.05f),
+                new(79,-4.25f), new(88,-5.35f), new(StalactiteTrackEnd,-4.15f), new(100,-4.55f), new(111,-6.7f), new(121,-6.7f) },
             new Vector2[] { new(125.7f,-6.74f), new(138,-6.74f), new(150,-6.74f), new(159,-6.1f), new(165,-4.8f), new(178,-2.65f), new(ForkMerge,-2.8f) },
-            new Vector2[] { new(183,-2.8f), new(195.5f,-.97f), new(204,-.45f) },
-            new Vector2[] { new(209.25f,-.95f), new(213.9f,-.31f) },
-            new Vector2[] { new(217.35f,-.83f), new(229,-.4f), new(241,1.8f) }
+            new Vector2[] { new(183,-2.8f), new(195.5f,-.97f), new(DoubleGapTakeoff,-.45f) },
+            new Vector2[] { new(DoubleGapLanding,-.78f), new(218,-.42f), new(TripleGapTakeoff,-.42f) },
+            new Vector2[] { new(TripleGapLanding,-.64f), new(247,-.4f), new(254,1.8f) }
         };
 
         internal static readonly Vector2[] LoopReturnTrack =
         {
-            new(LoopTakeoff, -1.47f), new(34.5f, -2.05f), new(34.6f, -2.97f),
+            new(LoopTakeoff, LoopTakeoffY), new(34.5f, -2.05f), new(34.6f, -2.97f),
             new(33.6f, -3.75f), new(23.6f, -3.75f), new(22.25f, -3.15f),
             new(21.85f, -2.16f), new(22.25f, -1.1f), new(LoopReturnJoin, -.125f)
         };
@@ -99,7 +104,6 @@ namespace JumpJumpJumpJump.ChapterC
         internal static readonly Trap FirstRock = new(65, 16.8f, .55f);
         internal static readonly Trap EarlyStalactite = new(77.2f, 8.2f, .28f);
         internal static readonly Trap LateStalactite = new(88.3f, 9f, .25f);
-        internal const float EarlyStalactiteDelay = .55f, LateStalactiteDelay = .22f;
         internal const float LowerRockRadius = .82f, RecoveryRockRadius = .52f;
         internal static readonly Trap FirstVent = new(112.5f, 12.2f, 1.04f);
         internal static readonly Trap SecondVent = new(147.5f, 12.2f, 1.12f);
@@ -109,22 +113,29 @@ namespace JumpJumpJumpJump.ChapterC
             (97.4f, 1, 103.1f, 1),
             (116.4f, UpperBranch, 130f, 2),
             (140.5f, 2, 143.1f, 2),
-            (184.3f, 3, 197.7f, 3),
-            (219.7f, 5, 222.1f, 5)
+            (184.3f, 3, 197.7f, 3)
         };
 
-        internal static int RefillSlot(int row, int position, int players) => (row + position) % players;
+        internal static int RefillRowCount => RailRefills.Length + 2;
+        internal static int RefillCount(int row, int players) => row < RailRefills.Length ? players : 2 + row - RailRefills.Length;
         internal static uint RefillBit(int row, int position) => 1u << (row * 4 + position);
-        internal static int RefillRail(int row, int position, int players) =>
-            position < (players + 1) / 2 ? RailRefills[row].LandingRail : RailRefills[row].ApproachRail;
 
-        internal static float RefillX(int row, int position, int players)
+        internal static int GapJumpSlot(int jumps, int position, int players)
+            => jumps == 2 ? position : (players - 2 + position) % players;
+
+        internal static (float X, int Rail, int Slot) RailRefill(int row, int position, int players)
         {
+            if (row == RailRefills.Length)
+                return (DoubleGapTakeoff - 3.6f + position * 1.25f, RelayRail - 1, GapJumpSlot(2, position, players));
+            if (row == RailRefills.Length + 1)
+                return (TripleGapTakeoff - 3.8f + position * 1.25f, RelayRail, GapJumpSlot(3, position, players));
+
             int landingCount = (players + 1) / 2;
             var refill = RailRefills[row];
+            int slot = (row + position) % players;
             return position < landingCount
-                ? refill.Landing + position * 1.25f
-                : refill.Approach + (position - landingCount) * 1.25f;
+                ? (refill.Landing + position * 1.25f, refill.LandingRail, slot)
+                : (refill.Approach + (position - landingCount) * 1.25f, refill.ApproachRail, slot);
         }
 
         internal int Tick { get; private set; }
@@ -138,7 +149,7 @@ namespace JumpJumpJumpJump.ChapterC
         internal bool LoopMissed { get; private set; }
         internal bool LoopReturning => returnSegment > 0;
         internal bool LoopBoosted => loopPassed && LastRail == 0;
-        internal float CartAngle => Looping ? LoopAngle(loopProgress) : Mathf.Atan(Slope) * Mathf.Rad2Deg;
+        internal float CartAngle => Looping ? LoopAngle(loopProgress) : Ground < 0 ? 0f : Mathf.Atan(Slope) * Mathf.Rad2Deg;
         internal float WaveX { get; private set; } = WaveStart;
         internal int Direction { get; private set; } = 1;
         internal int ShelfReached { get; private set; }
@@ -166,28 +177,17 @@ namespace JumpJumpJumpJump.ChapterC
         internal Failure Failed { get; private set; }
         internal bool Cleared { get; private set; }
         internal bool Riding => BoardTick >= 0;
-        internal bool CanJump => !LoopReturning && (Ground >= 0 || !Riding && climbingJump)
+        internal bool CanJump => !LoopReturning && (Ground >= 0 || airborneFromJump || Riding && Tick <= railEdgeGraceUntil)
             && Failed == Failure.None && !Cleared;
-        internal bool CanBufferRelay => Riding && Ground < 0 && LastRail == RelayRail - 1 && verticalSpeed < 0
-            && X >= Rails[RelayRail][0].x - Speed * RelayBufferSteps * StepSeconds && X < Rails[RelayRail][^1].x
-            && Y <= RailHeight(RelayRail, X, out _) + LiftOffset(Tick, BoardTick) - verticalSpeed * RelayBufferSteps * StepSeconds + .18f;
-        internal int RelaySlot
-        {
-            get
-            {
-                if (!Riding || X < Rails[RelayRail - 1][^1].x - 3.1f || RelayJumpTick >= 0) return -1;
-                // Before takeoff, look past the slot likely to take the first jump.
-                int from = LastRail == RelayRail - 1 && Ground >= 0 ? NextSlot(lastLaunchSlot) : lastLaunchSlot;
-                return NextSlot(from);
-            }
-        }
+        internal int CartAirJumps { get; private set; }
+        internal int LastCartJumpTick { get; private set; } = -1;
 
         private readonly int[] stock = new int[4];
         private readonly int[] used = new int[4];
         private float verticalSpeed, jumpAge, loopProgress = -1f, returnTravel;
         private int returnSegment;
-        private int holder = -1, lastLaunchSlot = -1, relayInput = -1, relayInputExpires;
-        private bool relayInputHeld, loopPassed, climbingJump;
+        private int holder = -1, railEdgeGraceUntil = -1;
+        private bool loopPassed, airborneFromJump;
 
         internal C4MinecartRun(int players)
         {
@@ -203,52 +203,41 @@ namespace JumpJumpJumpJump.ChapterC
             if (!pressed)
             {
                 if (holder == slot) ReleaseHold();
-                if (relayInput == slot) relayInputHeld = false;
                 return;
             }
             if (slot < 0 || slot >= PlayerCount || Failed != Failure.None || Cleared) return;
             Presses++;
             used[slot]++;
             if (stock[slot] == 0) return;
-            if (CanJump) Launch(slot, true);
-            else if (CanBufferRelay && (relayInput < 0 || Tick > relayInputExpires))
-            {
-                relayInput = slot;
-                relayInputExpires = Tick + RelayBufferSteps;
-                relayInputHeld = true;
-            }
+            if (CanJump) Launch(slot);
         }
 
-        private void Launch(int slot, bool held)
+        private void Launch(int slot)
         {
             bool boardingJump = ShelfReached == Shelves.Length - 1 && Y >= Shelves[^1].Y - .16f;
-            if (Riding) Speed *= JumpSpeedFactor;
             if (Looping)
             {
                 LoopMissed = true;
                 verticalSpeed = 4.2f;
             }
-            else verticalSpeed = Riding ? 7.85f + Mathf.Max(0, Slope * 2.7f) : boardingJump ? 8.25f : 9.1f;
+            else if (Riding) verticalSpeed = CartJumpSpeed + (airborneFromJump ? 0f : Mathf.Max(0f, Slope * 1.5f));
+            else verticalSpeed = boardingJump ? 8.25f : 9.1f;
             stock[slot]--;
             if (Riding)
             {
-                lastLaunchSlot = slot;
+                CartAirJumps++;
+                LastCartJumpTick = Tick;
                 if (Ground == RelayRail && RelayJumpTick < 0) RelayJumpTick = Tick;
             }
-            else climbingJump = true;
+            airborneFromJump = true;
+            railEdgeGraceUntil = -1;
             Launches++;
-            holder = held ? slot : -1;
+            holder = slot;
             Ground = -1;
             jumpAge = 0;
         }
 
         internal void ReleaseHold() => holder = -1;
-
-        internal void ClearInput()
-        {
-            ReleaseHold();
-            relayInput = -1;
-        }
 
         internal void Step()
         {
@@ -313,7 +302,7 @@ namespace JumpJumpJumpJump.ChapterC
                         Y = RailHeight(0, X, out float slope);
                         Slope = slope;
                         Speed = 6.4f;
-                        climbingJump = false;
+                        airborneFromJump = false;
                         // Carry the shaft delay into the chase. A slow climb leaves less headroom.
                         WaveX = X - Mathf.Clamp(14.55f - (Time - 7.5f) * .78f, 5.2f, 15.15f);
                         Refill();
@@ -400,6 +389,8 @@ namespace JumpJumpJumpJump.ChapterC
                 if (Ground >= 0)
                 {
                     Ground = -1;
+                    // Allow the first jump for 0.15 s after the cart rolls off a broken rail.
+                    railEdgeGraceUntil = Tick + RailEdgeGraceSteps;
                     verticalSpeed = Mathf.Min(0, Speed * Slope);
                     jumpAge = 0;
                 }
@@ -426,8 +417,8 @@ namespace JumpJumpJumpJump.ChapterC
                 SurgeHits(LastSurgeCue, LastSurgeTick)) Failed = Failure.Surge;
             else if (X > RoofLeft && X < RoofRight && Y + CartBody > RoofBottom ||
                 X > SecondRoofLeft && X < SecondRoofRight && Y + CartBody > SecondRoofBottom) Failed = Failure.Roof;
-            else if (StalactiteHits(EarlyStalactite, EarlyStalactiteTick, EarlyStalactiteDelay) ||
-                StalactiteHits(LateStalactite, LateStalactiteTick, LateStalactiteDelay)) Failed = Failure.Stalactite;
+            else if (StalactiteHits(EarlyStalactite, EarlyStalactiteTick) ||
+                StalactiteHits(LateStalactite, LateStalactiteTick)) Failed = Failure.Stalactite;
             else if (RockHit(FirstRock, RockA) ||
                 ForkRockHit(true, 0, LowerRockTick) || ForkRockHit(true, 1, LowerRockTick) ||
                 ForkRockHit(false, 0, RecoveryRockTick)) Failed = Failure.Boulder;
@@ -441,6 +432,7 @@ namespace JumpJumpJumpJump.ChapterC
             float finale = Mathf.InverseLerp(177f, 213f, WaveX);
             float surge = Mathf.Sin(Age(Tick, BoardTick) * 1.55f);
             float speed = Mathf.Lerp(Mathf.Lerp(8.38f, 9.79f, downhill), 10.65f, finale);
+            if (LastRail > 0) speed += 2.5f * Mathf.InverseLerp(11.5f, 19.5f, X - WaveX);
             WaveX += (speed + .32f * surge) * StepSeconds;
             if (!loopPassed) WaveX = Mathf.Min(WaveX, LoopLavaGate);
         }
@@ -449,12 +441,14 @@ namespace JumpJumpJumpJump.ChapterC
 
         private bool SurgeHits(float cue, int at) =>
             TrySurge(cue, Tick, at, out float x, out float height) &&
-            Mathf.Abs(X - x) < SurgeHalfWidth + .43f && Y < GroundY(X) + height - .04f;
+            Mathf.Abs(X - x) < SurgeHalfWidth + CartContactHalfWidth && Y < SurgeContactTop(X, height);
+
+        internal static float SurgeContactTop(float x, float height) => WaveSurface(x) + height - .04f;
 
         internal static bool TrySurge(float cue, int tick, int start, out float x, out float height)
         {
             float age = Age(tick, start);
-            x = cue - 7.7f + age * 18.8f;
+            x = cue - SurgeStartOffset + age * 18.8f;
             height = 1.08f * Mathf.Clamp01(age / .23f) * Mathf.Clamp01((1.48f - age) / .24f);
             return age >= 0f && age < 1.48f;
         }
@@ -532,7 +526,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void MoveAir()
         {
-            float gravity = holder >= 0 && jumpAge < .18f ? 14.2f : Gravity;
+            bool held = holder >= 0 && jumpAge < .18f;
+            float gravity = Riding ? (held ? CartHeldGravity : CartGravity) : (held ? 14.2f : Gravity);
             Y += verticalSpeed * StepSeconds - gravity * StepSeconds * StepSeconds * .5f;
             verticalSpeed -= gravity * StepSeconds;
             jumpAge += StepSeconds;
@@ -557,9 +552,6 @@ namespace JumpJumpJumpJump.ChapterC
                 {
                     RelayLandingTick = Tick;
                     RelayLandingX = X;
-                    if (relayInput >= 0 && Tick <= relayInputExpires && stock[relayInput] > 0)
-                        Launch(relayInput, relayInputHeld);
-                    relayInput = -1;
                 }
                 return;
             }
@@ -588,28 +580,28 @@ namespace JumpJumpJumpJump.ChapterC
             Ground = surface;
             Y = y;
             verticalSpeed = 0;
-            climbingJump = false;
+            airborneFromJump = false;
+            CartAirJumps = 0;
+            railEdgeGraceUntil = -1;
             ReleaseHold();
         }
 
         private bool RockHit(Trap rock, int at) => TryRock(rock, Tick, at, out Vector2 pose, out _)
             && HitsRock(pose, rock.Size, CartBody, .43f);
 
-        internal static bool TryStalactite(Trap rock, int tick, int at, float delay, out Vector2 tip, out float impactAge)
+        internal static Vector2 StalactiteTip(Trap rock, int tick, int at)
         {
-            float age = Age(tick, at);
-            impactAge = age - delay - StalactiteFallTime;
-            float fall = Mathf.Clamp01((age - delay) / StalactiteFallTime);
-            tip = new Vector2(rock.X, GroundY(rock.X) + 5.2f * (1f - fall * fall));
-            return impactAge < StalactiteDustTime;
+            float fall = Mathf.Clamp01(Age(tick, at) / StalactiteFallTime);
+            return new Vector2(rock.X, GroundY(rock.X) + Mathf.Lerp(5.2f, StalactiteClearance, fall * fall));
         }
 
-        private bool StalactiteHits(Trap rock, int at, float delay)
+        private bool StalactiteHits(Trap rock, int at)
         {
-            if (at < 0 || Mathf.Abs(X - rock.X) >= rock.Size + .43f) return false;
-            TryStalactite(rock, Tick, at, delay, out Vector2 tip, out float impactAge);
-            return impactAge < .11f && Y + CartBody > tip.y && Y < tip.y + StalactiteLength;
+            if (at < 0 || Mathf.Abs(X - rock.X) >= StalactiteTrackHalfWidth(rock)) return false;
+            return Y + CartBody > StalactiteTip(rock, Tick, at).y;
         }
+
+        internal static float StalactiteTrackHalfWidth(Trap rock) => rock.Size + .43f;
 
         private bool ForkRockHit(bool lower, int index, int at) =>
             TryForkRock(lower, index, Tick, at, out Vector2 pose, out _) &&
@@ -680,6 +672,20 @@ namespace JumpJumpJumpJump.ChapterC
             return -9.8f;
         }
 
+        internal static float WaveSurface(float x)
+        {
+            if (x < BoardingX) return BoardingY;
+            if (x >= UpperGapLeft && x < LowerBranchLeft)
+                return Mathf.Lerp(GroundY(UpperGapLeft), RecoveryTrack[0].y, Mathf.InverseLerp(UpperGapLeft, LowerBranchLeft, x));
+            if (x >= LowerBranchLeft && x < ForkMerge) return CartSurface(LowerBranch, x, 0, -1, out _);
+            for (int i = 1; i < Rails.Length; i++)
+            {
+                Vector2 left = Rails[i - 1][^1], right = Rails[i][0];
+                if (x > left.x && x < right.x) return Mathf.Lerp(left.y, right.y, Mathf.InverseLerp(left.x, right.x, x));
+            }
+            return GroundY(x);
+        }
+
         internal static float RailHeight(int index, float x, out float slope) => TrackHeight(Rails[index], x, out slope);
 
         private static float TrackHeight(Vector2[] points, float x, out float slope)
@@ -714,17 +720,15 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void CollectRailRefills()
         {
-            for (int row = 0; row < RailRefills.Length; row++)
+            for (int row = 0; row < RefillRowCount; row++)
             {
-                var refill = RailRefills[row];
-                if (X < refill.Landing - .55f || X > refill.Approach + 1.8f) continue;
-                for (int position = 0; position < PlayerCount; position++)
+                for (int position = 0; position < RefillCount(row, PlayerCount); position++)
                 {
+                    var refill = RailRefill(row, position, PlayerCount);
                     uint bit = RefillBit(row, position);
-                    if (Ground != RefillRail(row, position, PlayerCount) || (CollectedRefills & bit) != 0 ||
-                        Mathf.Abs(X - RefillX(row, position, PlayerCount)) > .55f)
+                    if (Ground != refill.Rail || (CollectedRefills & bit) != 0 || Mathf.Abs(X - refill.X) > .55f)
                         continue;
-                    int slot = RefillSlot(row, position, PlayerCount);
+                    int slot = refill.Slot;
                     if (stock[slot] >= JumpPermissionManager.GetStartingCapacity(PlayerCount, slot)) continue;
                     stock[slot]++;
                     CollectedRefills |= bit;
@@ -737,14 +741,5 @@ namespace JumpJumpJumpJump.ChapterC
             for (int i = 0; i < stock.Length; i++) stock[i] = JumpPermissionManager.GetStartingCapacity(PlayerCount, i);
         }
 
-        private int NextSlot(int after)
-        {
-            for (int offset = 1; offset <= PlayerCount; offset++)
-            {
-                int slot = (after + offset) % PlayerCount;
-                if (stock[slot] > 0) return slot;
-            }
-            return -1;
-        }
     }
 }
