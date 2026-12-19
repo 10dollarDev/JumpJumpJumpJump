@@ -14,6 +14,7 @@ namespace JumpJumpJumpJump.ChapterC
         private Vector3 previousPosition;
         private float strideDistance;
         private float lastMovementTime;
+        private bool externalStride;
 
         private void OnEnable()
         {
@@ -25,6 +26,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void LateUpdate()
         {
+            if (externalStride) return;
             Vector3 position = transform.position;
             float movement = position.x - previousPosition.x;
             float distance = Mathf.Abs(movement);
@@ -51,7 +53,19 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
 
-            int frame = Mathf.Min(runFrames.Length - 1, (int)(strideDistance / strideLength * runFrames.Length));
+            SetRunFrame(strideDistance);
+        }
+
+        internal void PresentStride(float distance, bool moving)
+        {
+            externalStride = true;
+            if (moving && runFrames is { Length: > 0 }) SetRunFrame(Mathf.Repeat(distance, strideLength));
+            else if (idleFrame) spriteRenderer.sprite = idleFrame;
+        }
+
+        private void SetRunFrame(float distance)
+        {
+            int frame = Mathf.Min(runFrames.Length - 1, (int)(distance / strideLength * runFrames.Length));
             if (runFrames[frame]) spriteRenderer.sprite = runFrames[frame];
         }
     }

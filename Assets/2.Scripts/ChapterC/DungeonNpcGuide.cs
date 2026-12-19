@@ -17,6 +17,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private const float DodgeDuration = .72f;
         private SharedCharacterNetworkController observedCharacter;
+        private bool externalPresentation;
         private string speaker;
         private string line;
         private float lineUntil;
@@ -44,6 +45,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void Update()
         {
+            if (externalPresentation) return;
             BindCharacter();
             if (!character) return;
 
@@ -59,7 +61,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void LateUpdate()
         {
-            if (!character || !npcActor || character.Phase != SharedGamePhase.Playing) return;
+            if (externalPresentation || !character || !npcActor || character.Phase != SharedGamePhase.Playing) return;
 
             float dodgeTime = (Time.time - dodgeStartedAt) / DodgeDuration;
             // A quick forward burst on takeoff, followed by a return to the usual lead.
@@ -103,11 +105,35 @@ namespace JumpJumpJumpJump.ChapterC
             return y;
         }
 
-        public void DodgeHazard() => dodgeStartedAt = Time.time;
+        public void DodgeHazard()
+        {
+            if (!externalPresentation) dodgeStartedAt = Time.time;
+        }
+
+        internal void UseExternalPresentation(SharedCharacterNetworkController owner)
+        {
+            externalPresentation = true;
+            ObserveCharacter(null);
+            character = owner;
+            ClearDialogue();
+        }
+
+        internal void SetExternalLine(string speakerName, string message)
+        {
+            if (!externalPresentation) return;
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                ClearDialogue();
+                return;
+            }
+            speaker = speakerName;
+            line = message;
+        }
 
         /// <summary>Shows a line from a trigger or another NPC interaction.</summary>
         public bool ShowDialogue(string speakerName, string message, float duration = 0f)
         {
+            if (externalPresentation) return false;
             BindCharacter();
             bool playing = character && character.Phase == SharedGamePhase.Playing;
             if (!playing || string.IsNullOrWhiteSpace(message))
@@ -122,13 +148,18 @@ namespace JumpJumpJumpJump.ChapterC
         private void BindCharacter()
         {
             if (!character) character = FindFirstObjectByType<SharedCharacterNetworkController>();
-            if (observedCharacter == character) return;
+            ObserveCharacter(character);
+        }
+
+        private void ObserveCharacter(SharedCharacterNetworkController next)
+        {
+            if (observedCharacter == next) return;
             if (observedCharacter)
             {
                 observedCharacter.StageStateChanged -= OnStageStateChanged;
                 observedCharacter.LocalJumpPressed -= AdvanceDialogue;
             }
-            observedCharacter = character;
+            observedCharacter = next;
             if (observedCharacter)
             {
                 observedCharacter.StageStateChanged += OnStageStateChanged;
@@ -202,11 +233,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnDestroy()
         {
-            if (observedCharacter)
-            {
-                observedCharacter.StageStateChanged -= OnStageStateChanged;
-                observedCharacter.LocalJumpPressed -= AdvanceDialogue;
-            }
+            ObserveCharacter(null);
             if (Active == this) Active = null;
         }
     }
