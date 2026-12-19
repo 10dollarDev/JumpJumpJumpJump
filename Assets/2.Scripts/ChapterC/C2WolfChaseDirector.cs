@@ -1,680 +1,392 @@
 using System;
+using System.Collections.Generic;
 using JumpJumpJumpJump.Networking;
 using Unity.Netcode;
 using UnityEngine;
+using static JumpJumpJumpJump.ChapterC.C2MazeRun;
 
 namespace JumpJumpJumpJump.ChapterC
 {
-    [RequireComponent(typeof(SharedCharacterNetworkController))]
-    public sealed class C2WolfChaseDirector : NetworkBehaviour
+    [DefaultExecutionOrder(100)]
+    [RequireComponent(typeof(SharedCharacterNetworkController), typeof(JumpPermissionManager))]
+    public sealed class C2WolfChaseDirector : NetworkBehaviour, IStageJumpInput
     {
         [Serializable]
         private sealed class WolfArt
         {
-            public SpriteRenderer sprite = null;
             public Sprite[] runFrames = Array.Empty<Sprite>();
         }
 
-        private enum Beat : byte
+        [SerializeField] private WolfArt wolfA, wolfB;
+        [SerializeField] private Camera stageCamera;
+        [SerializeField] private GameObject oldCourse;
+        [SerializeField] private Sprite[] chickRun = Array.Empty<Sprite>();
+        [SerializeField] private Sprite chickJump;
+
+        [Serializable]
+        private sealed class FloorArt
         {
-            Ready, UpperChase, DropGate, MiddleChase, Tunnel, LowerChase,
-            Bridge, GalleryChase, GalleryTunnel, FinalApproach, Pincer, Impact, ExitOpen
+            public Transform west, east, pit, returnStair;
+            public SpriteRenderer westWall, eastWall, crate, westPlate, eastPlate;
         }
 
-        private enum Checkpoint : byte { Start, Middle, Bridge, Gallery, Final }
-
-        private struct CourseState : INetworkSerializable, IEquatable<CourseState>
+        [SerializeField] private Transform course;
+        [SerializeField] private FloorArt[] floorArt;
+        [SerializeField] private SpriteRenderer playerStart, background, exit;
+        [Serializable]
+        private sealed class RefillArt
         {
-            public Beat Beat;
-            public double StartTime;
-            public double PauseTime;
-            public double CollapseAt;
-            public float OriginX;
+            public SpriteRenderer sprite;
+            [Min(1)] public int floor;
+            public JumpPlayerColor color;
+        }
+
+        [SerializeField] private SpriteRenderer[] wolves, bridgeArt;
+        [SerializeField] private RefillArt[] refillArt;
+        [SerializeField] private Sprite[] refillSprites;
+        [SerializeField] private Transform[] branchStairs;
+
+        private struct Frame : INetworkSerializable, IEquatable<Frame>
+        {
+            public Vector2 Player, A, B, C, D;
+            public byte Facing, Visible, Floor;
+            public ulong Refills;
+            public ushort Bridges;
+            public int Tick;
+            public bool Airborne, Pinched;
+            public Outcome Result;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
-                serializer.SerializeValue(ref Beat);
-                serializer.SerializeValue(ref StartTime);
-                serializer.SerializeValue(ref PauseTime);
-                serializer.SerializeValue(ref CollapseAt);
-                serializer.SerializeValue(ref OriginX);
+                serializer.SerializeValue(ref Player);
+                serializer.SerializeValue(ref A);
+                serializer.SerializeValue(ref B);
+                serializer.SerializeValue(ref C);
+                serializer.SerializeValue(ref D);
+                serializer.SerializeValue(ref Facing);
+                serializer.SerializeValue(ref Visible);
+                serializer.SerializeValue(ref Floor);
+                serializer.SerializeValue(ref Refills);
+                serializer.SerializeValue(ref Bridges);
+                serializer.SerializeValue(ref Tick);
+                serializer.SerializeValue(ref Airborne);
+                serializer.SerializeValue(ref Pinched);
+                serializer.SerializeValue(ref Result);
             }
 
-            public bool Equals(CourseState other) =>
-                Beat == other.Beat && StartTime == other.StartTime &&
-                PauseTime == other.PauseTime && CollapseAt == other.CollapseAt && OriginX == other.OriginX;
+            public bool Equals(Frame other) => Tick == other.Tick && Result == other.Result &&
+                Player.Equals(other.Player) && A.Equals(other.A) && B.Equals(other.B) && C.Equals(other.C) && D.Equals(other.D) &&
+                Facing == other.Facing && Visible == other.Visible && Floor == other.Floor && Refills == other.Refills &&
+                Bridges == other.Bridges && Airborne == other.Airborne && Pinched == other.Pinched;
         }
 
-        private readonly struct WolfPose
-        {
-            public readonly Vector2 Feet;
-            public readonly bool Right;
-            public readonly bool Visible;
-            public readonly bool Dangerous;
-            public readonly bool Stunned;
-
-            public WolfPose(float x, float y, bool right, bool dangerous = true, bool stunned = false)
-            {
-                Feet = new Vector2(x, y);
-                Right = right;
-                Visible = true;
-                Dangerous = dangerous;
-                Stunned = stunned;
-            }
-        }
-
-        // Spacing from the browser course, converted from its 225 px/s runner to Unity's 4 units/s.
-        private const float Unit = 4f / 225f;
-        private const float UpperY = (1375f - 200f) * Unit;
-        private const float MiddleY = (1375f - 500f) * Unit;
-        private const float LoftY = (1375f - 418f) * Unit;
-        private const float BridgeY = (1375f - 790f) * Unit;
-        private const float GalleryY = (1375f - 1080f) * Unit;
-        private const float LowerY = 0f;
-        private const float PincerEntry = 540f * Unit;
-        private const float FinishX = 1352f * Unit;
-        private const float RunSpeed = 4f;
-        private const float ImpactPlateX = 880f * Unit;
-        private const float WolfHalfWidth = 24f * Unit;
-        private const float WolfHeight = 37f * Unit;
-        private const float PincerOffset = 39f * Unit;
-        private const float PincerSpeedA = 280f * Unit;
-        private const float PincerSpeedB = 302f * Unit;
-        private const float FootToCenter = .375f;
-        private const float CollapseDelay = .34f;
-        private const float UpperPlateX = 1029f * Unit;
-        private const float UpperWolfSpeed = 234f * Unit;
-        private const float MiddleWolfSpeed = 249f * Unit;
-        private const float GalleryWolfSpeed = 263f * Unit;
-        private const float TunnelEntryX = 1360f * Unit;
-        private const float LeftChaseEntryX = 209f * Unit;
-        private const float RightCheckpointX = 1359f * Unit;
-        private const float LeftCheckpointX = 404f * Unit;
-
-        [SerializeField] private WolfArt wolfA;
-        [SerializeField] private WolfArt wolfB;
-        [SerializeField] private Camera stageCamera;
-        [SerializeField] private SpriteRenderer vista;
-        [SerializeField] private SpriteRenderer dropGate;
-        [SerializeField] private Collider2D dropGateCollider;
-        [SerializeField] private SpriteRenderer upperPlate;
-        [SerializeField] private SpriteRenderer finalPlate;
-        [SerializeField] private SpriteRenderer exitGate;
-        [SerializeField] private Collider2D exitGateCollider;
-        [SerializeField] private SpriteRenderer hatch;
-        [SerializeField] private SpriteRenderer[] tunnelLamps = Array.Empty<SpriteRenderer>();
-        [SerializeField] private SpriteRenderer[] hatchDust = Array.Empty<SpriteRenderer>();
-        [SerializeField] private SpriteRenderer impactFlash;
-        [SerializeField] private SpriteRenderer checkpointLamp;
-        [SerializeField] private SpriteRenderer middleCheckpointLamp;
-        [SerializeField] private SpriteRenderer bridgeCheckpointLamp;
-        [SerializeField] private SpriteRenderer galleryCheckpointLamp;
-        [SerializeField] private SpriteRenderer[] galleryLamps = Array.Empty<SpriteRenderer>();
-        [SerializeField] private BoxCollider2D[] loftSurfaces = Array.Empty<BoxCollider2D>();
-        [SerializeField] private BoxCollider2D crumbleDeck;
-        [SerializeField] private SpriteRenderer crumbleStone;
-        [SerializeField] private SpriteRenderer crumbleCrack;
-        [SerializeField] private SpriteRenderer crumbleTimer;
-        [SerializeField] private SpriteRenderer[] crumbleDust = Array.Empty<SpriteRenderer>();
-        [SerializeField] private AudioClip pawstep;
-        [SerializeField] private AudioClip stoneImpact;
-
-        private readonly NetworkVariable<CourseState> course = new();
+        private const float Units = .025f;
+        private const float OriginY = 24f;
+        private readonly NetworkVariable<Frame> state = new();
+        private readonly Queue<int> pending = new();
         private SharedCharacterNetworkController character;
-        private PlayerMove movement;
-        private PlayerJump jump;
         private JumpPermissionManager permissions;
-        private Collider2D playerCollider;
-        private Rigidbody2D body;
-        private AudioSource stepsAudio;
-        private AudioSource impactAudio;
-        private Checkpoint checkpoint;
-        private bool restoringCheckpoint;
-        private bool cameraNeedsSnap = true;
-        private SharedGamePhase previousPhase = SharedGamePhase.Loading;
-        private Beat lastPresentationBeat;
-        private float nextFootstep;
-        private Vector3 crumbleRest;
-        private Vector3 crumbleCrackRest;
-        private Vector3 crumbleTimerRest;
-        private Vector3 crumbleTimerScale;
-        private bool playedCollapse;
-        private bool usedLoft;
-        private Font cueFont;
+        private C2MazeRun run;
+        private Frame localFrame;
+        private double accumulator;
+        private SpriteRenderer chick;
+        private Sprite chickIdle;
+        private Vector3 chickOffset;
+        private CourseLayout layout;
+        private Vector3 backdropOffset;
+        private Vector2 backdropScale;
+        private Font font;
         private GUIStyle cueStyle;
-        private Vector3 dropGateClosed;
-        private Vector3 exitGateClosed;
-        private Vector3 hatchClosed;
-        private Vector3 upperPlateRest;
-        private Vector3 finalPlateRest;
+        private bool snapCamera = true;
+        private int refillPresentationPlayers;
+
+        bool IStageJumpInput.CanAcceptJump => run?.CanJump == true;
+        void IStageJumpInput.QueueJumpInput(int slot, bool pressed)
+        {
+            if (pressed) pending.Enqueue(slot);
+        }
 
         private void Awake()
         {
             character = GetComponent<SharedCharacterNetworkController>();
-            movement = GetComponent<PlayerMove>();
-            jump = GetComponent<PlayerJump>();
             permissions = GetComponent<JumpPermissionManager>();
-            playerCollider = GetComponent<Collider2D>();
-            body = GetComponent<Rigidbody2D>();
-            if (dropGate) dropGateClosed = dropGate.transform.position;
-            if (exitGate) exitGateClosed = exitGate.transform.position;
-            if (hatch) hatchClosed = hatch.transform.position;
-            if (upperPlate) upperPlateRest = upperPlate.transform.position;
-            if (finalPlate) finalPlateRest = finalPlate.transform.position;
-            if (crumbleStone) crumbleRest = crumbleStone.transform.position;
-            if (crumbleCrack) crumbleCrackRest = crumbleCrack.transform.position;
-            if (crumbleTimer)
+            Transform art = transform.Find("Chick Art");
+            if (art)
             {
-                crumbleTimerRest = crumbleTimer.transform.position;
-                crumbleTimerScale = crumbleTimer.transform.localScale;
+                chick = art.GetComponent<SpriteRenderer>();
+                if (chick) chickIdle = chick.sprite;
+                chickOffset = art.localPosition;
             }
-            foreach (BoxCollider2D loft in loftSurfaces)
+
+            if (!course || refillArt == null || refillArt.Length > sizeof(ulong) * 8)
             {
-                if (!loft) continue;
-                PlatformEffector2D effector = loft.GetComponent<PlatformEffector2D>();
-                if (!effector) effector = loft.gameObject.AddComponent<PlatformEffector2D>();
-                effector.useOneWay = true;
-                effector.useOneWayGrouping = true;
-                effector.surfaceArc = 140f;
-                loft.usedByEffector = true;
+                Debug.LogError("C-2 requires an authored course with at most 64 jump refills.", this);
+                enabled = false;
+                return;
             }
-            cueFont = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 18);
-            stepsAudio = gameObject.AddComponent<AudioSource>();
-            impactAudio = gameObject.AddComponent<AudioSource>();
-            stepsAudio.playOnAwake = false;
-            impactAudio.playOnAwake = false;
-            GameAudioChannel.AttachSfx(stepsAudio);
-            GameAudioChannel.AttachSfx(impactAudio);
+            layout = ReadLayout();
+            playerStart.enabled = false;
+            if (background)
+            {
+                backdropOffset = background.transform.position - Point(840, FirstFloorY - 85) - Vector3.forward * 5;
+                Vector3 size = background.bounds.size;
+                backdropScale = new Vector2(size.x / (1400 * Units), size.y / (720 * Units));
+            }
+            if (oldCourse) oldCourse.SetActive(false);
+            font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 20);
         }
 
-        public override void OnNetworkSpawn()
+        private void Start()
         {
-            character.StageStateChanged += OnPhaseChanged;
-            OnPhaseChanged();
+            if (character.IsLocalPlaytest) character.StageStateChanged += OnStageChanged;
         }
 
+        public override void OnNetworkSpawn() => character.StageStateChanged += OnStageChanged;
         public override void OnNetworkDespawn()
         {
-            character.StageStateChanged -= OnPhaseChanged;
+            character.StageStateChanged -= OnStageChanged;
+            pending.Clear();
+            run = null;
         }
 
-        private void OnPhaseChanged()
+        private void OnStageChanged()
         {
-            SharedGamePhase phase = character.Phase;
-            if (phase == previousPhase) return;
-            previousPhase = phase;
-            if (phase is SharedGamePhase.Retrying or SharedGamePhase.Loading) cameraNeedsSnap = true;
-            if (phase == SharedGamePhase.Loading) usedLoft = false;
-            if (!IsServer) return;
-
-            double now = character.StageClock;
-            CourseState state = course.Value;
-            if (phase == SharedGamePhase.Retrying)
+            if (character.Phase != SharedGamePhase.Playing)
             {
-                restoringCheckpoint = true;
-                course.Value = default;
-                if (crumbleDeck) crumbleDeck.enabled = true;
+                accumulator = 0;
+                pending.Clear();
             }
-            else if (phase == SharedGamePhase.Loading)
-            {
-                if (!restoringCheckpoint) checkpoint = Checkpoint.Start;
-                course.Value = default;
-            }
-            else if (phase == SharedGamePhase.Playing)
-            {
-                restoringCheckpoint = false;
-                if (state.Beat == Beat.Ready)
-                {
-                    SetBeat(checkpoint switch
-                    {
-                        Checkpoint.Middle => Beat.MiddleChase,
-                        Checkpoint.Bridge => Beat.Bridge,
-                        Checkpoint.Gallery => Beat.GalleryChase,
-                        Checkpoint.Final => Beat.FinalApproach,
-                        _ => Beat.UpperChase
-                    }, now);
-                }
-                else if (state.PauseTime > 0d)
-                {
-                    state.StartTime += now - state.PauseTime;
-                    if (state.CollapseAt > 0d) state.CollapseAt += now - state.PauseTime;
-                    state.PauseTime = 0d;
-                    course.Value = state;
-                }
-            }
-            else if (state.Beat != Beat.Ready && state.PauseTime == 0d)
-            {
-                state.PauseTime = now;
-                course.Value = state;
-            }
+            if (character.Phase != SharedGamePhase.Loading) return;
+            snapCamera = true;
+            if (character.IsLocalPlaytest || IsServer) run = null;
+            if (character.IsLocalPlaytest) localFrame = default;
+            else if (IsServer) state.Value = default;
         }
-
-        private void SetBeat(Beat beat, double now, float originX = 0f)
-        {
-            CourseState state = course.Value;
-            state.Beat = beat;
-            state.StartTime = now;
-            state.PauseTime = 0d;
-            state.OriginX = originX;
-            course.Value = state;
-        }
-
-        private static float Elapsed(CourseState state, double now)
-            => Mathf.Max(0f, (float)((state.PauseTime > 0d ? state.PauseTime : now) - state.StartTime));
-
-        private static float PincerDuration(float originX) => Mathf.Max(.72f, (ImpactPlateX - originX) / RunSpeed);
 
         private void FixedUpdate()
         {
-            if (!IsSpawned || !IsServer || character.Phase != SharedGamePhase.Playing) return;
-            double now = character.StageClock;
-            CourseState state = course.Value;
-            float time = Elapsed(state, now);
-            Vector2 position = body.position;
-            bool missedUpperGap = state.Beat == Beat.UpperChase && position.y < UpperY - 1.1f;
-            bool missedBridge = state.Beat == Beat.Bridge && position.x < 1100f * Unit && position.y < BridgeY - .95f;
-            if (position.y < -3f || missedUpperGap || missedBridge ||
-                HitsWolf(PoseA(state, time)) || HitsWolf(PoseB(state, time)))
+            if ((!character.IsLocalPlaytest && (!IsSpawned || !IsServer)) || !character.IsStageGameplayRunning) return;
+            if (run == null)
             {
-                character.TryFailStage();
-                return;
+                if (permissions.PlayerCount is < 2 or > 4) return;
+                run = new C2MazeRun(permissions.PlayerCount, layout);
             }
 
-            switch (state.Beat)
+            accumulator += Time.fixedDeltaTime + 1e-9;
+            while (accumulator >= StepSeconds && run.Result == Outcome.Playing)
             {
-                case Beat.UpperChase:
-                    if (position.x >= 1085f * Unit && UpperWolfX(time) >= UpperPlateX)
-                        SetBeat(Beat.DropGate, now);
-                    break;
-                case Beat.DropGate:
-                    if (OnFloor(MiddleY) && !movement.IsMovingRight && position.x <= RightCheckpointX)
-                    {
-                        SaveCheckpoint(Checkpoint.Middle, RightCheckpointX, MiddleY, false);
-                        SetBeat(Beat.MiddleChase, now);
-                    }
-                    break;
-                case Beat.MiddleChase:
-                    if (MiddleWolfX(time) >= TunnelEntryX)
-                        SetBeat(Beat.Tunnel, now);
-                    break;
-                case Beat.Tunnel:
-                    if (OnFloor(BridgeY) && movement.IsMovingRight && position.x >= LeftChaseEntryX)
-                        SetBeat(Beat.LowerChase, now);
-                    break;
-                case Beat.LowerChase:
-                    if (position.x >= LeftCheckpointX && OnFloor(BridgeY) && movement.IsMovingRight)
-                    {
-                        SaveCheckpoint(Checkpoint.Bridge, LeftCheckpointX, BridgeY, true);
-                        SetBeat(Beat.Bridge, now, PoseA(state, time).Feet.x);
-                    }
-                    break;
-                case Beat.Bridge:
-                    AdvanceBridge(state, now, position.x);
-                    if (OnFloor(GalleryY) && !movement.IsMovingRight && position.x <= RightCheckpointX)
-                    {
-                        SaveCheckpoint(Checkpoint.Gallery, RightCheckpointX, GalleryY, false);
-                        SetBeat(Beat.GalleryChase, now);
-                    }
-                    break;
-                case Beat.GalleryChase:
-                    if (GalleryWolfX(time) >= TunnelEntryX)
-                        SetBeat(Beat.GalleryTunnel, now);
-                    break;
-                case Beat.GalleryTunnel:
-                    if (OnFloor(LowerY) && movement.IsMovingRight && position.x >= LeftCheckpointX)
-                    {
-                        SaveCheckpoint(Checkpoint.Final, LeftCheckpointX, LowerY, true);
-                        SetBeat(Beat.FinalApproach, now);
-                    }
-                    break;
-                case Beat.FinalApproach:
-                    if (position.x >= PincerEntry)
-                        SetBeat(Beat.Pincer, now, position.x);
-                    break;
-                case Beat.Pincer:
-                    if (time < PincerDuration(state.OriginX)) break;
-                    if (playerCollider.bounds.min.y > LowerY + 32f * Unit &&
-                        Mathf.Abs(position.x - ImpactPlateX) <= 47f * Unit)
-                        SetBeat(Beat.Impact, now, state.OriginX);
-                    else
-                        character.TryFailStage();
-                    break;
-                case Beat.Impact:
-                    if (OnFloor(LowerY) && position.x > ImpactPlateX - .25f)
-                        SetBeat(Beat.ExitOpen, now, state.OriginX);
-                    break;
-                case Beat.ExitOpen:
-                    if (position.x >= FinishX && position.y < LowerY + 2f)
-                        character.TryClearStage();
-                    break;
+                accumulator -= StepSeconds;
+                while (pending.Count > 0) run.Jump(pending.Dequeue());
+                run.Step();
             }
+            transform.position = Point(run.Player.X, run.Player.Y - 15);
+            permissions.PublishStageBalances(run.Remaining(0), run.Remaining(1), run.Remaining(2), run.Remaining(3));
+            Frame frame = Capture();
+            if (character.IsLocalPlaytest) localFrame = frame;
+            else state.Value = frame;
+            if (run.Result == Outcome.Cleared) character.TryClearStage();
+            else if (run.Result != Outcome.Playing) character.TryFailStage();
         }
 
-        private bool OnFloor(float y) => Mathf.Abs(playerCollider.bounds.min.y - y) < .22f && jump.IsGrounded();
-
-        private void AdvanceBridge(CourseState state, double now, float x)
+        private Frame Capture()
         {
-            if (!crumbleDeck) return;
-            if (state.CollapseAt > 0d)
+            Runner p = run.Player;
+            byte facing = (byte)(p.Direction < 0 ? 1 : 0), visible = 0;
+            bool front = false, rear = false;
+            for (int i = 0; i < run.Wolves.Length; ++i)
             {
-                if (now >= state.CollapseAt) crumbleDeck.enabled = false;
-                return;
+                Runner w = run.Wolves[i];
+                if (w.Direction < 0) facing |= (byte)(2 << i);
+                if (!w.Out) visible |= (byte)(1 << i);
+                if (w.Out || w.Floor != p.Floor || Math.Abs(w.Y-p.Y) >= 90) continue;
+                double offset = (w.X-p.X)*p.Direction;
+                front |= offset is > 0 and < 525 && w.Direction != p.Direction;
+                rear |= offset is < 0 and > -525 && w.Direction == p.Direction;
             }
-            Bounds deck = crumbleDeck.bounds;
-            if (x < deck.min.x - .12f || x > deck.max.x + .12f || !OnFloor(BridgeY)) return;
-            state.CollapseAt = now + CollapseDelay;
-            course.Value = state;
-        }
-
-        private void SaveCheckpoint(Checkpoint next, float x, float floor, bool right)
-        {
-            if (!character.TrySetCheckpoint(new Vector3(x, floor + FootToCenter, transform.position.z), right)) return;
-            checkpoint = next;
-            permissions.TryRecover(true, default);
-        }
-
-        private bool HitsWolf(WolfPose wolf)
-        {
-            if (!wolf.Dangerous) return false;
-            Bounds player = playerCollider.bounds;
-            return player.max.x > wolf.Feet.x - WolfHalfWidth && player.min.x < wolf.Feet.x + WolfHalfWidth &&
-                player.max.y > wolf.Feet.y + .08f && player.min.y < wolf.Feet.y + WolfHeight;
-        }
-
-        private static float UpperWolfX(float time) => Mathf.Min(UpperPlateX, 92f * Unit + UpperWolfSpeed * time);
-        private static float MiddleWolfX(float time) => Mathf.Min(TunnelEntryX, 720f * Unit + MiddleWolfSpeed * time);
-        private static float GalleryWolfX(float time) => Mathf.Min(TunnelEntryX, 720f * Unit + GalleryWolfSpeed * time);
-
-        private static float Hop(float x, float from, float to, float height)
-            => Mathf.Sin(Mathf.PI * Mathf.InverseLerp(from, to, x)) * height;
-
-        private static WolfPose PoseA(CourseState state, float time)
-        {
-            switch (state.Beat)
+            return new Frame
             {
-                case Beat.UpperChase:
-                    float upperX = UpperWolfX(time);
-                    return new WolfPose(upperX, UpperY + Hop(upperX, 397f * Unit, 491f * Unit, .91f) +
-                        Hop(upperX, 628f * Unit, 731f * Unit, .87f), true);
-                case Beat.DropGate:
-                    return time < .62f ? new WolfPose(UpperPlateX - 180f * Unit * time, UpperY, false, false) : default;
-                case Beat.LowerChase:
-                    float lowerX = (139f + 183f * time) * Unit;
-                    return new WolfPose(lowerX, BridgeY + Hop(lowerX, 244f * Unit, 326f * Unit, .64f), true);
-                case Beat.Bridge:
-                    float bridgeStart = state.OriginX > .1f ? state.OriginX : 298f * Unit;
-                    float bridgeX = bridgeStart + UpperWolfSpeed * time;
-                    if (bridgeX >= 1150f * Unit) return default;
-                    return new WolfPose(bridgeX, BridgeY + Hop(bridgeX, 677f * Unit, 814f * Unit, .92f) +
-                        Hop(bridgeX, 846f * Unit, 955f * Unit, .87f), true);
-                case Beat.FinalApproach:
-                    float aStart = 300f * Unit;
-                    float launchX = ImpactPlateX - PincerOffset - PincerSpeedA * PincerDuration(PincerEntry);
-                    return new WolfPose(Mathf.Min(launchX, aStart + 183f * Unit * time), LowerY, true);
-                case Beat.Pincer:
-                    float remaining = Mathf.Max(0f, PincerDuration(state.OriginX) - time);
-                    return new WolfPose(ImpactPlateX - PincerOffset - PincerSpeedA * remaining, LowerY, true);
-                case Beat.Impact:
-                case Beat.ExitOpen:
-                    return new WolfPose(ImpactPlateX - PincerOffset - Mathf.Min(time, .4f) * 2.4f, LowerY, true, false, true);
-                default:
-                    return default;
-            }
+                Player = Pixels(p), A = Pixels(run.Wolves[0]), B = Pixels(run.Wolves[1]),
+                C = Pixels(run.Wolves[2]), D = Pixels(run.Wolves[3]), Facing = facing, Visible = visible,
+                Floor = (byte)p.Floor, Tick = run.Tick, Airborne = p.OnStair ? p.Lift > 0 : !p.Grounded, Refills = run.UsedRefills,
+                Bridges = run.Bridges, Pinched = front && rear, Result = run.Result
+            };
         }
 
-        private static WolfPose PoseB(CourseState state, float time)
+        private Frame Current => character.IsLocalPlaytest ? localFrame : state.Value;
+        private static Vector2 Pixels(Runner actor) => new((float)actor.X, (float)actor.Y);
+        private static Vector3 Point(double x, double y) => new((float)x*Units, OriginY-(float)y*Units, 0);
+        private static readonly Color[] WolfColors =
         {
-            switch (state.Beat)
-            {
-                case Beat.MiddleChase:
-                    return new WolfPose(MiddleWolfX(time), MiddleY, true);
-                case Beat.GalleryChase:
-                    return new WolfPose(GalleryWolfX(time), GalleryY, true);
-                case Beat.Pincer:
-                    float remaining = Mathf.Max(0f, PincerDuration(state.OriginX) - time);
-                    return new WolfPose(ImpactPlateX + PincerOffset + PincerSpeedB * remaining, LowerY, false);
-                case Beat.Impact:
-                case Beat.ExitOpen:
-                    return new WolfPose(ImpactPlateX + PincerOffset + Mathf.Min(time, .4f) * 2.4f, LowerY, false, false, true);
-                default:
-                    return default;
-            }
-        }
-
+            new(1f,.87f,.72f), Color.white, new(.77f,1f,.94f), new(1f,.76f,.83f)
+        };
         private void LateUpdate()
         {
-            CourseState state = IsSpawned ? course.Value : default;
-            double now = IsSpawned ? character.StageClock : 0d;
-            float time = IsSpawned ? Elapsed(state, now) : 0f;
-            WolfPose a = state.Beat == Beat.Ready && transform.position.y >= UpperY
-                ? new WolfPose(92f * Unit, UpperY, true, false) : PoseA(state, time);
-            WolfPose b = PoseB(state, time);
-            if (state.Beat is Beat.MiddleChase or Beat.Tunnel && Mathf.Abs(transform.position.y - FootToCenter - LoftY) < .07f)
-                usedLoft = true;
-            DrawWolf(wolfA, a, time);
-            DrawWolf(wolfB, b, time);
-            DrawScenery(state, time, state.PauseTime > 0d ? state.PauseTime : now);
-            UpdateCamera(state);
-            UpdateAudio(state.Beat, a, b);
-        }
-
-        private static void DrawWolf(WolfArt art, WolfPose pose, float time)
-        {
-            if (art == null || !art.sprite) return;
-            art.sprite.enabled = pose.Visible;
-            if (!pose.Visible) return;
-            Transform actor = art.sprite.transform;
-            actor.SetPositionAndRotation(new Vector3(pose.Feet.x, pose.Feet.y + (pose.Stunned ? .2f : 0f), 0f),
-                Quaternion.Euler(0f, 0f, pose.Stunned ? (pose.Right ? -18f : 18f) : 0f));
-            bool ducking = pose.Feet.y == GalleryY && pose.Feet.x > 711f * Unit && pose.Feet.x < 865f * Unit;
-            Vector3 scale = actor.localScale;
-            scale.y = scale.x * (ducking ? .72f : 1f);
-            actor.localScale = scale;
-            art.sprite.flipX = !pose.Right;
-            if (art.runFrames == null || art.runFrames.Length == 0) return;
-            int frame = pose.Stunned ? art.runFrames.Length - 1 : (int)(time * 10f) % art.runFrames.Length;
-            art.sprite.sprite = art.runFrames[frame];
-        }
-
-        private void DrawScenery(CourseState state, float time, double now)
-        {
-            Beat beat = state.Beat;
-            bool upperGateDown = beat >= Beat.DropGate;
-            bool opened = beat == Beat.ExitOpen;
-            bool collided = beat is Beat.Impact or Beat.ExitOpen;
-            if (dropGate)
+            Frame frame = Current;
+            bool ready = frame.Tick == 0;
+            Vector2 player = ready ? SpawnPixels(0) : frame.Player;
+            if (chick)
             {
-                float rise = !upperGateDown ? 2.85f :
-                    beat == Beat.DropGate ? Mathf.Lerp(2.85f, 0f, Mathf.Clamp01(time / .26f)) : 0f;
-                dropGate.transform.position = dropGateClosed + Vector3.up * rise;
+                chick.flipX = (frame.Facing & 1) != 0;
+                chick.transform.position = Point(player.x, player.y - 15) + chickOffset;
+                chick.sprite = frame.Airborne && chickJump ? chickJump :
+                    !ready && chickRun.Length > 0 ? chickRun[(frame.Tick/12)%chickRun.Length] : chickIdle;
             }
-            if (dropGateCollider) dropGateCollider.enabled = upperGateDown && (beat != Beat.DropGate || time >= .26f);
-            if (exitGate)
-                exitGate.transform.position = exitGateClosed + Vector3.up * (opened ? Mathf.SmoothStep(0f, 3.1f, time / .5f) : 0f);
-            if (exitGateCollider) exitGateCollider.enabled = !opened;
-            if (upperPlate) upperPlate.transform.position = upperPlateRest + Vector3.down * (upperGateDown ? .08f : 0f);
-            if (finalPlate) finalPlate.transform.position = finalPlateRest + Vector3.down * (collided ? .10f : 0f);
-            if (hatch)
-                hatch.transform.position = hatchClosed + Vector3.up * (beat >= Beat.Pincer ? 2.2f : 0f);
-            DrawCheckpoint(middleCheckpointLamp, beat >= Beat.MiddleChase);
-            DrawCheckpoint(bridgeCheckpointLamp, beat >= Beat.Bridge);
-            DrawCheckpoint(galleryCheckpointLamp, beat >= Beat.GalleryChase);
-            DrawCheckpoint(checkpointLamp, beat >= Beat.FinalApproach);
-            DrawTunnelLamps(tunnelLamps, state, Beat.Tunnel, time);
-            DrawTunnelLamps(galleryLamps, state, Beat.GalleryTunnel, time);
-            DrawBridge(state.CollapseAt, now);
-
-            for (int i = 0; i < hatchDust.Length; i++)
+            for (int i = 0; i < wolves.Length; ++i)
             {
-                SpriteRenderer dust = hatchDust[i];
-                if (!dust) continue;
-                bool warning = beat == Beat.FinalApproach || (beat == Beat.Pincer && time < .45f);
-                dust.enabled = warning;
-                if (!warning) continue;
-                float life = Mathf.Repeat(time * 2.5f + i * .32f, 1f);
-                dust.transform.position = hatchClosed + new Vector3(-.3f - i * .23f, .18f + life * .54f, 0f);
-                dust.transform.localScale = Vector3.one * (.18f + life * .2f);
-                dust.color = new Color(.96f, .83f, .99f, 1f - life);
+                SpriteRenderer art = wolves[i];
+                Vector2 pos = i switch { 0 => frame.A, 1 => frame.B, 2 => frame.C, _ => frame.D };
+                if (ready) pos = SpawnPixels(i + 1);
+                art.enabled = ready || (frame.Visible & (1 << i)) != 0;
+                art.transform.position = Point(pos.x, pos.y - 25);
+                art.flipX = ready ? i is 1 or 3 : (frame.Facing & (2 << i)) != 0;
+                Sprite[] frames = (i%2 == 0 ? wolfA : wolfB)?.runFrames;
+                if (frames is { Length: >0 }) art.sprite = frames[(frame.Tick / 12) % frames.Length];
             }
 
-            if (impactFlash)
-            {
-                impactFlash.enabled = beat == Beat.Impact && time < .36f;
-                if (impactFlash.enabled)
-                {
-                    impactFlash.transform.position = new Vector3(ImpactPlateX, LowerY + .79f, 0f);
-                    impactFlash.transform.localScale = Vector3.one * Mathf.Lerp(.55f, 1.25f, time / .2f);
-                    impactFlash.color = new Color(1f, .86f, .35f, 1f - time / .36f);
-                }
-            }
-        }
-
-        private static void DrawCheckpoint(SpriteRenderer lamp, bool reached)
-        {
-            if (lamp) lamp.color = reached ? new Color(1f, .86f, .37f) : new Color(.57f, .47f, .64f);
-        }
-
-        private static void DrawTunnelLamps(SpriteRenderer[] lamps, CourseState state, Beat tunnel, float time)
-        {
-            for (int i = 0; i < lamps.Length; i++)
-            {
-                if (!lamps[i]) continue;
-                bool lit = state.Beat > tunnel || (state.Beat == tunnel && time > i * .48f);
-                lamps[i].color = lit ? new Color(.86f, .64f, 1f) : new Color(.42f, .31f, .50f);
-            }
-        }
-
-        private void DrawBridge(double collapseAt, double now)
-        {
-            bool armed = collapseAt > 0d;
-            float elapsed = (float)(now - collapseAt);
-            bool broken = armed && elapsed >= 0f;
-            bool shaking = armed && !broken;
-            float shift = shaking ? Mathf.Sin(elapsed * 90f) * .055f : 0f;
-            if (crumbleDeck) crumbleDeck.enabled = !broken;
-            if (crumbleStone)
-            {
-                crumbleStone.enabled = !broken;
-                crumbleStone.transform.position = crumbleRest + Vector3.right * shift;
-            }
-            if (crumbleCrack)
-            {
-                crumbleCrack.enabled = !broken;
-                crumbleCrack.transform.position = crumbleCrackRest + Vector3.right * shift;
-            }
-            if (crumbleTimer)
-            {
-                crumbleTimer.enabled = shaking;
-                float remaining = Mathf.Clamp01(-elapsed / CollapseDelay);
-                crumbleTimer.transform.position = crumbleTimerRest + Vector3.left * ((1f - remaining) * crumbleTimerScale.x * .5f);
-                crumbleTimer.transform.localScale = new Vector3(crumbleTimerScale.x * remaining, crumbleTimerScale.y, crumbleTimerScale.z);
-            }
-            if (broken && !playedCollapse && elapsed < .7f && stoneImpact)
-                impactAudio.PlayOneShot(stoneImpact, .47f);
-            playedCollapse = broken;
-
-            for (int i = 0; i < crumbleDust.Length; i++)
-            {
-                SpriteRenderer dust = crumbleDust[i];
-                if (!dust) continue;
-                dust.enabled = broken && elapsed < .64f;
-                if (!dust.enabled) continue;
-                float spread = i - (crumbleDust.Length - 1) * .5f;
-                dust.transform.position = crumbleRest + new Vector3(spread * (.24f + elapsed * .46f), -elapsed * elapsed * (2f + i * .6f), 0f);
-                dust.color = new Color(.97f, .75f, .56f, 1f - elapsed / .64f);
-            }
-        }
-
-        private void UpdateCamera(CourseState state)
-        {
+            for (int i = 0; i < bridgeArt.Length; ++i) bridgeArt[i].enabled = (frame.Bridges & (1 << i)) != 0;
+            UpdateRefillArt(frame.Refills);
             if (!stageCamera) return;
-            Vector3 position = transform.position;
-            bool finale = state.Beat is Beat.FinalApproach or Beat.Pincer or Beat.Impact;
-            float size = finale ? Mathf.Max(4.25f, 9.8f / Mathf.Max(.5f, stageCamera.aspect)) : 4.25f;
-            float blend = 1f - Mathf.Exp(-8f * Time.deltaTime);
-            stageCamera.orthographicSize = cameraNeedsSnap ? size : Mathf.Lerp(stageCamera.orthographicSize, size, blend);
-            float halfWidth = stageCamera.orthographicSize * stageCamera.aspect;
-            float look = state.Beat is Beat.MiddleChase or Beat.Tunnel or Beat.GalleryChase or Beat.GalleryTunnel ? -1.9f : 1.9f;
-            float centerX = finale ? ImpactPlateX : position.x + look;
-            float minX = .7f + halfWidth;
-            float maxX = 26.9f - halfWidth;
-            float centerY = finale ? 1.9f : Mathf.Clamp(position.y + 1.35f, 1.9f, UpperY + 2f);
-            Vector3 desired = new Vector3(minX <= maxX ? Mathf.Clamp(centerX, minX, maxX) : 13.8f,
-                centerY, stageCamera.transform.position.z);
-            bool teleported = (stageCamera.transform.position - desired).sqrMagnitude > 15f * 15f;
-            stageCamera.transform.position = cameraNeedsSnap || teleported ? desired :
-                Vector3.Lerp(stageCamera.transform.position, desired, blend);
-            cameraNeedsSnap = false;
+            stageCamera.orthographicSize = 7.375f;
+            float viewWidth = stageCamera.orthographicSize * stageCamera.aspect;
+            float x = Mathf.Clamp(player.x*Units+((frame.Facing&1)==0 ? 2.25f : -2.25f), viewWidth, Mathf.Max(viewWidth,1680*Units-viewWidth));
+            Vector3 target = new(x,Point(0, player.y - 85).y,stageCamera.transform.position.z);
+            stageCamera.transform.position = snapCamera ? target : Vector3.Lerp(stageCamera.transform.position,target,1-Mathf.Exp(-8*Time.deltaTime));
+            snapCamera = false;
+            if (background)
+            {
+                background.transform.position = stageCamera.transform.position + new Vector3(0,0,15) + backdropOffset;
+                Fit(background, (2*viewWidth+3) * backdropScale.x, (2*stageCamera.orthographicSize+3) * backdropScale.y);
+            }
+        }
 
-            if (!vista || !vista.sprite) return;
-            Vector3 cameraPosition = stageCamera.transform.position;
-            Vector2 bounds = vista.sprite.bounds.size;
-            float viewWidth = stageCamera.orthographicSize * stageCamera.aspect * 2f;
-            float viewHeight = stageCamera.orthographicSize * 2f;
-            vista.transform.position = new Vector3(cameraPosition.x + (13.4f - cameraPosition.x) * .18f, cameraPosition.y + .65f, 5f);
-            vista.transform.localScale = new Vector3((viewWidth + 12f) / bounds.x, (viewHeight + 2f) / bounds.y, 1f);
+        private void UpdateRefillArt(ulong collected)
+        {
+            int playerCount = permissions.PlayerCount;
+            bool updateColors = refillPresentationPlayers != playerCount && playerCount is >= 2 and <= 4;
+            for (int i = 0; i < refillArt.Length; ++i)
+            {
+                RefillArt item = refillArt[i];
+                item.sprite.enabled = (collected & (1UL << i)) == 0;
+                if (!updateColors) continue;
+                int slot = (int)JumpPermissionManager.ResolveRecoveryColor(item.color, playerCount);
+                item.sprite.sprite = refillSprites[slot];
+            }
+            if (updateColors) refillPresentationPlayers = playerCount;
+        }
+
+        private Vector2 SpawnPixels(int index)
+        {
+            var point = layout.Spawns[index];
+            return new Vector2((float)point.X, (float)point.Y);
+        }
+
+        private static double MapX(float x) => Math.Round(x / Units, 3);
+        private static double MapY(float y) => Math.Round((OriginY - y) / Units, 3);
+        private static (double X, double Y) MapPoint(Transform item, int footOffset = 0) =>
+            (MapX(item.position.x), MapY(item.position.y) + footOffset);
+
+        private static Bounds ArtBounds(Transform group)
+        {
+            SpriteRenderer[] pieces = group.GetComponentsInChildren<SpriteRenderer>();
+            Bounds bounds = pieces[0].bounds;
+            for (int i = 1; i < pieces.Length; ++i) bounds.Encapsulate(pieces[i].bounds);
+            return bounds;
+        }
+
+        private static (double X, double Y)[] StairPoints(Transform stair)
+        {
+            var points = new (double X, double Y)[4];
+            for (int i = 0; i < points.Length; ++i) points[i] = MapPoint(stair.GetChild(i));
+            return points;
+        }
+
+        private CourseLayout ReadLayout()
+        {
+            int floorCount = floorArt.Length;
+            var map = new CourseLayout
+            {
+                Floors = new Floor[floorCount],
+                Crates = new (double, double, double, double)[floorCount],
+                Pits = new (double, double, double, double)[floorCount],
+                Plates = new (double, double, double, double)[floorCount - 1],
+                Bridges = new (double, double, double)[floorCount - 1],
+                MainStairs = new (double, double)[floorCount - 1][],
+                BranchStairs = new (double, double)[branchStairs.Length][],
+                Refills = new (double, double, int, JumpPlayerColor)[refillArt.Length],
+                Spawns = new (double, double)[wolves.Length + 1],
+                Exit = MapPoint(exit.transform)
+            };
+            for (int i = 0; i < floorArt.Length; ++i)
+            {
+                FloorArt art = floorArt[i];
+                Bounds west = ArtBounds(art.west);
+                Bounds east = art.east ? ArtBounds(art.east) : west;
+                map.Floors[i] = new Floor(MapX(west.min.x), MapX(east.max.x), MapX(west.max.x), MapX(east.min.x),
+                    MapY(west.max.y), MapY(east.max.y), MapX(art.westWall.bounds.max.x), MapX(art.eastWall.bounds.min.x), ReturnOnEast(i));
+                if (art.crate)
+                {
+                    Bounds box = art.crate.bounds;
+                    map.Crates[i] = (MapX(box.center.x), MapY(box.max.y), MapY(box.min.y), MapX(box.extents.x));
+                }
+                if (art.pit)
+                {
+                    Bounds pit = ArtBounds(art.pit);
+                    map.Pits[i] = (MapX(pit.min.x) + .5, MapX(pit.max.x) - .5, MapY(pit.max.y), MapY(pit.min.y));
+                }
+                if (i >= bridgeArt.Length) continue;
+                Bounds bridge = bridgeArt[i].bounds;
+                map.Plates[i] = (MapX(art.westPlate.bounds.center.x), MapX(art.eastPlate.bounds.center.x),
+                    MapY(art.westPlate.bounds.max.y), MapY(art.eastPlate.bounds.max.y));
+                map.Bridges[i] = (MapX(bridge.min.x), MapX(bridge.max.x), MapY(bridge.max.y) + 1);
+                map.MainStairs[i] = StairPoints(art.returnStair);
+            }
+            for (int i = 0; i < branchStairs.Length; ++i) map.BranchStairs[i] = StairPoints(branchStairs[i]);
+            for (int i = 0; i < refillArt.Length; ++i)
+            {
+                RefillArt item = refillArt[i];
+                var point = MapPoint(item.sprite.transform);
+                map.Refills[i] = (point.X, point.Y, item.floor - 1, item.color);
+            }
+            map.Spawns[0] = MapPoint(playerStart.transform, 15);
+            for (int i = 0; i < wolves.Length; ++i) map.Spawns[i + 1] = MapPoint(wolves[i].transform, 25);
+            return map;
+        }
+
+        private static void Fit(SpriteRenderer renderer,float w,float h)
+        {
+            Vector3 size = renderer.sprite.bounds.size;
+            renderer.transform.localScale = new Vector3(w/size.x,h/size.y,1);
         }
 
         private void OnGUI()
         {
-            if (!IsSpawned || character.Phase != SharedGamePhase.Playing || !cueFont || Event.current.type != EventType.Repaint) return;
-            CourseState state = course.Value;
-            float x = transform.position.x;
-            string cue = state.Beat switch
+            if (Event.current.type != EventType.Repaint) return;
+            Frame view = Current;
+            cueStyle ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, font = font, fontSize = 18,
+                normal = { textColor = new Color(1f,.9f,.76f) } };
+            string cue = view.Result switch
             {
-                Beat.UpperChase when x < 490f * Unit => "1층 · 상자를 뛰어넘어 늑대를 따돌리세요.",
-                Beat.UpperChase => "1층 · 끊어진 발판을 뛰어넘으세요.",
-                Beat.DropGate => "1층 · 오른쪽 끝에서 아래층으로 내려가세요.",
-                Beat.MiddleChase or Beat.Tunnel when usedLoft => "2층 · 윗길을 따라 가시를 넘으세요.",
-                Beat.MiddleChase or Beat.Tunnel when x >= 809f * Unit => "2층 · 올라가면 윗길, 계속 달리면 아랫길이에요.",
-                Beat.MiddleChase or Beat.Tunnel when x >= 595f * Unit => "2층 · 늑대와 바닥 가시를 넘으세요.",
-                Beat.LowerChase => "3층 · 뒤에서 늑대가 다시 쫓아와요.",
-                Beat.Bridge when state.CollapseAt > character.StageClock => "3층 · 발판이 흔들려요. 바로 다시 뛰세요!",
-                Beat.Bridge when x < 955f * Unit => "3층 · 가운데 발판을 밟고 건너세요.",
-                Beat.GalleryChase or Beat.GalleryTunnel when x > 692f * Unit => "4층 · 천장 가시 밑에서는 뛰지 마세요.",
-                Beat.GalleryChase or Beat.GalleryTunnel when x > 470f * Unit => "4층 · 가시를 벗어나면 상자를 뛰어넘으세요.",
-                Beat.FinalApproach or Beat.Pincer => "5층 · 두 늑대가 모일 때 돌판 위로 뛰세요.",
-                Beat.ExitOpen => "5층 · 출구가 열렸어요!",
-                _ => string.Empty
+                Outcome.Cleared => "유적 탈출!",
+                Outcome.Wolf => "늑대에게 잡혔어요.",
+                Outcome.Spikes => "구덩이 아래 가시에 닿았어요.",
+                Outcome.Fall => "유적 아래로 떨어졌어요.",
+                _ when view.Tick < 240 => "앞뒤 늑대가 가까워질 때 한 번 뛰세요.",
+                _ when view.Pinched => "앞뒤 늑대 접근",
+                _ when view.Floor == 6 => "다리가 닫혀 있으면 공중 회복권을 지나 한 번 더 뛰세요.",
+                _ when view.Floor == 10 => "구덩이와 돌턱 사이가 좁아요.",
+                _ when view.Floor == layout.Floors.Length - 1 => "출구 협곡 · 절벽 끝에서 뛰고, 공중 회복권을 지나 다시 뛰세요.",
+                _ => (view.Floor+1)+"층 · 푸른 돌계단은 아래 회랑, 윗길은 벽에서 반전"
             };
-            if (cue.Length == 0) return;
-            cueStyle ??= new GUIStyle(GUI.skin.label)
-            {
-                font = cueFont,
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = Mathf.Clamp(Screen.height / 42, 15, 26),
-                normal = { textColor = new Color(1f, .92f, .76f) }
-            };
-            float width = Mathf.Min(Screen.width - 24, cueStyle.CalcSize(new GUIContent(cue)).x + 36f);
-            Rect rect = new Rect((Screen.width - width) * .5f, Screen.height - 78f, width, 36f);
-            Color oldColor = GUI.color;
-            GUI.color = new Color(.13f, .09f, .20f, .88f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = oldColor;
-            GUI.Label(rect, cue, cueStyle);
+            Rect panel = new((Screen.width-Mathf.Min(550,Screen.width-28))*.5f,Screen.height-66,Mathf.Min(550,Screen.width-28),42);
+            GUI.Box(panel,GUIContent.none);
+            GUI.Label(panel,cue,cueStyle);
         }
 
         public override void OnDestroy()
         {
-            if (cueFont) Destroy(cueFont);
+            if (character) character.StageStateChanged -= OnStageChanged;
+            if (font) Destroy(font);
             base.OnDestroy();
-        }
-
-        private void UpdateAudio(Beat beat, WolfPose a, WolfPose b)
-        {
-            if (beat != lastPresentationBeat && stoneImpact && beat is Beat.DropGate or Beat.Impact)
-                impactAudio.PlayOneShot(stoneImpact, beat == Beat.Impact ? .7f : .42f);
-            lastPresentationBeat = beat;
-            if (!pawstep || character.IsMenuPaused || character.Phase != SharedGamePhase.Playing || Time.time < nextFootstep) return;
-            float x = transform.position.x;
-            WolfPose nearest = a.Visible && a.Dangerous && (!b.Dangerous || Mathf.Abs(x - a.Feet.x) < Mathf.Abs(x - b.Feet.x)) ? a : b;
-            if (!nearest.Visible || !nearest.Dangerous) return;
-            float distance = Vector2.Distance(transform.position, nearest.Feet);
-            nextFootstep = Time.time + Mathf.Lerp(.19f, .31f, distance / 12f);
-            if (distance > 14f) return;
-            stepsAudio.panStereo = Mathf.Clamp((nearest.Feet.x - x) / 6f, -.8f, .8f);
-            stepsAudio.pitch = nearest.Right ? .94f : 1.08f;
-            stepsAudio.PlayOneShot(pawstep, Mathf.Lerp(.31f, .06f, distance / 14f));
         }
     }
 }

@@ -29,6 +29,10 @@ public class JumpPermissionPickup : NetworkBehaviour
     private Renderer[] childRenderers;
     private SpriteRenderer[] colorRenderers;
     private double respawnAt;
+    private bool localPlaytest;
+    private bool localCollected;
+    private bool CanManagePickup => localPlaytest || (IsSpawned && IsServer);
+    private bool IsCollected => localPlaytest ? localCollected : isCollected.Value;
 
     // 같은 씬의 공유 캐릭터가 닿았는지 Trigger에서 확인합니다.
     private void Awake()
@@ -62,13 +66,13 @@ public class JumpPermissionPickup : NetworkBehaviour
     // 획득한 순간부터 재등장 시간을 셉니다. 해당 점프권을 쓰는 시점과는 별개입니다.
     private void Update()
     {
-        if (!IsSpawned || !IsServer || !isCollected.Value || Time.timeAsDouble < respawnAt) return;
-        isCollected.Value = false;
+        if (!CanManagePickup || !IsCollected || Time.timeAsDouble < respawnAt) return;
+        SetCollected(false);
     }
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!IsSpawned || !IsServer || isCollected.Value) return;
+        if (!CanManagePickup || IsCollected) return;
 
         var manager = other.GetComponentInParent<JumpPermissionManager>();
         if (!manager || manager.gameObject.scene != gameObject.scene
@@ -76,16 +80,29 @@ public class JumpPermissionPickup : NetworkBehaviour
             || !manager.TryRecover(wholeTeam, assignedColor)) return;
 
         respawnAt = Time.timeAsDouble + Mathf.Max(0.1f, respawnSeconds);
-        isCollected.Value = true;
+        SetCollected(true);
     }
 
     // 새 시도에서는 남은 대기 시간을 버리고 실제 보상 대상과 같은 색으로 즉시 복원합니다.
-    public void ResetForAttempt(int playerCount)
+    public void ResetForAttempt(int playerCount, bool enableLocalPlaytest = false)
     {
-        if (!IsSpawned || !IsServer) return;
+        localPlaytest = enableLocalPlaytest;
+        if (!CanManagePickup) return;
         respawnAt = 0d;
-        effectiveColor.Value = JumpPermissionManager.ResolveRecoveryColor(assignedColor, playerCount);
-        isCollected.Value = false;
+        var color = JumpPermissionManager.ResolveRecoveryColor(assignedColor, playerCount);
+        if (localPlaytest) ApplyColor(color);
+        else effectiveColor.Value = color;
+        SetCollected(false);
+    }
+
+    private void SetCollected(bool collected)
+    {
+        if (localPlaytest)
+        {
+            localCollected = collected;
+            ApplyCollectedState(collected);
+        }
+        else isCollected.Value = collected;
     }
 
     private void OnCollectedChanged(bool previous, bool current) => ApplyCollectedState(current);

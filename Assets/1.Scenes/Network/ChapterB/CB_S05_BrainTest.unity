@@ -1407,29 +1407,8 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6084585922210801955, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2139787596}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
---- !u!1 &2139787595 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6084585922210801955, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-  m_PrefabInstance: {fileID: 2139787594}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &2139787596
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2139787595}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4776136cc2614a84bb8c885cab3871cb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabRetryButton
-  character: {fileID: 1764419369}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
