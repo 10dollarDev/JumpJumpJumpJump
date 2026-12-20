@@ -15,7 +15,6 @@ namespace JJJJ.ChapterA.StageA02
         All = Tomato | Lettuce | Patty | Cheese | Onion
     }
 
-    public enum BurgerOrderSet { A, B }
     public enum ServingSide { Left, Right }
     public enum BurgerStagePhase { Working, ExitOpen, Cleared, FailedTimeLimit }
     public enum BurgerSubmission { Ignored, Rejected, Accepted, ExitOpened }
@@ -28,6 +27,7 @@ namespace JJJJ.ChapterA.StageA02
     {
         public const double TimeLimitSeconds = 84;
         public const int OrderTarget = 5;
+        public const int LineupCount = 1 << OrderTarget;
 
         // Ingredient indices: tomato, lettuce, patty, cheese, onion.
         private static readonly string[][] Recipes =
@@ -38,6 +38,7 @@ namespace JJJJ.ChapterA.StageA02
         private readonly ushort[] orders = new ushort[OrderTarget];
 
         public IReadOnlyList<ushort> Orders { get; }
+        public int LineupMask { get; }
         public BurgerStagePhase Phase { get; private set; }
         public ServingSide DepartureSide { get; private set; }
         public ushort Plate { get; private set; }
@@ -48,13 +49,17 @@ namespace JJJJ.ChapterA.StageA02
         public ushort CurrentOrder => AcceptedOrders < OrderTarget
             ? orders[AcceptedOrders] : (ushort)0;
 
-        public BurgerStageRules(BurgerOrderSet set = BurgerOrderSet.A)
+        public BurgerStageRules(int lineupMask)
         {
+            if ((uint)lineupMask >= LineupCount)
+                throw new ArgumentOutOfRangeException(nameof(lineupMask));
+
+            LineupMask = lineupMask;
             Orders = Array.AsReadOnly(orders);
-            var recipes = Recipes[(int)set];
             for (int i = 0; i < orders.Length; i++)
             {
-                string recipe = recipes[i];
+                // Each bit chooses A (0) or B (1) independently for that order.
+                string recipe = Recipes[(lineupMask >> i) & 1][i];
                 ushort counts = 0;
                 foreach (char ingredient in recipe) counts += (ushort)(1 << (3 * (ingredient - '0')));
                 orders[i] = counts;
