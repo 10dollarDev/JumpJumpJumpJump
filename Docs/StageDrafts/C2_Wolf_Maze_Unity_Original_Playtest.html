@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Chapter C · 2스테이지 유니티 원본</title>
+  <style>
+    :root { color-scheme:dark; font-family:"Malgun Gothic",sans-serif; background:#121a23; color:#dfebed; }
+    * { box-sizing:border-box; }
+    body { margin:0; }
+    main { width:min(1450px,calc(100% - 40px)); margin:24px auto; }
+    header, .tools, .hud, .bottom, .map-tools { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+    header { justify-content:space-between; margin-bottom:14px; }
+    h1 { font-size:clamp(22px,2.4vw,32px); margin:0; letter-spacing:-1px; }
+    .tools { color:#c4d1d7; font-size:13px; }
+    button,select { font:inherit; color:#e2e9eb; background:#263541; border:1px solid #536773; border-radius:6px; padding:8px 11px; cursor:pointer; }
+    button:hover:not(:disabled), select:hover { border-color:#e4c988; }
+    button:disabled { cursor:default; opacity:.45; }
+    button.active,button.primary { background:#e5c477; color:#25261f; border-color:#edd597; font-weight:700; }
+    .board { border:1px solid #4b616c; border-radius:9px; overflow:hidden; background:#1b2933; }
+    .hud,.bottom { padding:10px 14px; justify-content:space-between; font-size:14px; }
+    .hud { border-bottom:1px solid #4b616c; }
+    .hud strong { color:#efd18a; }
+    .rights { display:flex; align-items:center; gap:6px; }
+    .right { padding:4px 8px; border:1px solid #4a6370; border-radius:4px; font-size:13px; white-space:nowrap; }
+    .right b { color:var(--color); }
+    .play-area { display:grid; grid-template-columns:minmax(0,1fr) 176px; }
+    .view { position:relative; min-width:0; background:#111b24; }
+    canvas { display:block; }
+    #game { width:100%; height:auto; }
+    .mini { padding:10px; border-left:1px solid #4b616c; text-align:center; }
+    .mini h2 { margin:4px 0 8px; font-size:15px; }
+    #minimap { width:100%; height:auto; border:1px solid #4a606b; background:#111b24; cursor:pointer; }
+    .mini small { display:block; margin-top:6px; color:#a9bdc6; font-size:11px; }
+    .bottom { border-top:1px solid #4b616c; }
+    #status { color:#c4d3d7; flex:1; min-width:220px; }
+    .players { display:flex; gap:5px; flex-wrap:wrap; }
+    .players button { border-bottom:3px solid var(--color); }
+    .overlay { position:absolute; inset:0; display:grid; place-items:center; background:#1019239c; }
+    .overlay[hidden] { display:none; }
+    .result { width:min(420px,90%); border:1px solid #677e88; padding:28px; border-radius:9px; background:#192833; text-align:center; }
+    .result h2 { margin:0 0 15px; font-size:25px; }
+    .result p { color:#bdcdd4; line-height:1.7; margin:0 0 20px; }
+    .map-area { display:none; }
+    .board.map-open .map-area { display:block; }
+    .board.map-open .play-area { display:none; }
+    .map-tools { padding:10px 14px; border-bottom:1px solid #4b616c; font-size:13px; color:#c2d4db; }
+    .map-scroll { max-height:75vh; overflow:auto; background:#111b24; }
+    #fullmap { margin:auto; }
+    .key-info { color:#aabec8; font-size:13px; line-height:1.8; margin:10px 0; }
+    kbd { background:#283b47; color:#e3e9eb; border:1px solid #516a75; border-radius:3px; padding:2px 5px; font:inherit; }
+    @media(max-width:850px) { main { width:calc(100% - 20px); } .play-area { grid-template-columns:minmax(0,1fr) 126px; } .mini { padding:6px; } }
+    @media(max-width:620px) { .play-area { display:block; } .mini { display:none; } .hud,.bottom { padding:8px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Chapter C · 2스테이지 유니티 원본</h1>
+    <div class="tools">
+      <label>인원 <select id="count"><option value="2">2인</option><option value="3">3인</option><option value="4" selected>4인</option></select></label>
+      <label>재생 속도 <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+      <button id="guide" hidden>공략 재생</button>
+      <button id="map">전체 맵</button><button id="pause">일시정지</button><button id="restart">처음부터 (R)</button>
+    </div>
+  </header>
+  <section class="board" id="board">
+    <div class="hud"><strong id="floor">1/14층</strong><span id="time">0.0초</span><div class="rights" id="rights"></div></div>
+    <div class="play-area">
+      <div class="view"><canvas id="game" width="1050" height="590" aria-label="원본 미궁 플레이 화면"></canvas><div id="overlay" class="overlay"><div class="result"><h2 id="result-title">늑대의 미궁</h2><p id="result-text">Space 키로 점프하며 아래층으로 이동하세요.</p><button id="start" class="primary">시작</button></div></div></div>
+      <aside class="mini"><h2>전체 14층</h2><canvas id="minimap" width="160" height="270" aria-label="전체 미궁 미니맵"></canvas><small>클릭하여 전체 맵 보기</small></aside>
+    </div>
+    <div class="map-area">
+      <div class="map-tools"><label>확대 <select id="zoom"><option value="fit">전체 맞춤</option><option value=".5">50%</option><option value=".75">75%</option><option value="1">100%</option></select></label><label>층 <select id="floor-select"></select></label><button id="current-floor">현재 층</button><label><input type="checkbox" id="show-trails" checked>이동 기록</label><span>금색 반환 계단 · 민트색 분기 계단 · 붉은 가시 · 갈색 돌턱 · 주황색 압력 다리</span></div>
+      <div class="map-scroll" id="map-scroll"><canvas id="fullmap" aria-label="유니티 원본 전체 스테이지 배치"></canvas></div>
+    </div>
+    <div class="bottom"><div id="status">준비</div><div id="players" class="players"></div><button id="jump" class="primary">Space · 점프</button></div>
+  </section>
+  <p class="key-info"><kbd>Space</kbd> 남은 점프권 사용　<kbd>1~4</kbd> 플레이어별 점프　<kbd>R</kbd> 재시작　<kbd>P</kbd> 일시정지<br>유니티 씬의 지형, 계단, 점프권, 늑대 4마리와 출구를 기존 좌표대로 배치했습니다. 늑대 접촉, 압력 다리, 방향 전환, 추격 규칙은 C2MazeRun의 동작을 따릅니다.</p>
+</main>
+<script>
+'use strict';
+
+// Scene references, world-space SpriteRenderer bounds and stair control points from CC_S02_WolfPatrol.unity.
+const COURSE = {
+  "layout": {
+    "floors": [
+      {"west":118,"east":1610,"gapLeft":790,"gapRight":906,"y":115,"eastY":115,"leftWall":70,"rightWall":1610,"exitRight":false},
+      {"west":118,"east":1560,"gapLeft":610,"gapRight":726,"y":299,"eastY":299,"leftWall":70,"rightWall":1560,"exitRight":false},
+      {"west":238,"east":1510,"gapLeft":500,"gapRight":616,"y":483,"eastY":483,"leftWall":190,"rightWall":1510,"exitRight":false},
+      {"west":290,"east":1400,"gapLeft":690,"gapRight":804,"y":667,"eastY":667,"leftWall":242,"rightWall":1400,"exitRight":false},
+      {"west":325,"east":1272,"gapLeft":750,"gapRight":868,"y":851,"eastY":851,"leftWall":325,"rightWall":1320,"exitRight":true},
+      {"west":390,"east":1390,"gapLeft":665,"gapRight":781,"y":1035,"eastY":1035,"leftWall":342,"rightWall":1390,"exitRight":false},
+      {"west":315,"east":1512,"gapLeft":674,"gapRight":864,"y":1219,"eastY":1219,"leftWall":315,"rightWall":1560,"exitRight":true},
+      {"west":118,"east":1540,"gapLeft":610,"gapRight":726,"y":1403,"eastY":1403,"leftWall":70,"rightWall":1540,"exitRight":false},
+      {"west":230,"east":1520,"gapLeft":570,"gapRight":688,"y":1587,"eastY":1587,"leftWall":230,"rightWall":1568,"exitRight":true},
+      {"west":300,"east":1520,"gapLeft":790,"gapRight":908,"y":1771,"eastY":1771,"leftWall":252,"rightWall":1520,"exitRight":false},
+      {"west":330,"east":1425,"gapLeft":670,"gapRight":786,"y":1955,"eastY":1955,"leftWall":330,"rightWall":1473,"exitRight":true},
+      {"west":130,"east":1480,"gapLeft":625,"gapRight":741,"y":2139,"eastY":2139,"leftWall":82,"rightWall":1480,"exitRight":false},
+      {"west":250,"east":1460,"gapLeft":745,"gapRight":861,"y":2323,"eastY":2323,"leftWall":250,"rightWall":1508,"exitRight":true},
+      {"west":345,"east":1440,"gapLeft":538,"gapRight":812,"y":2663,"eastY":2663,"leftWall":345,"rightWall":1440,"exitRight":false}
+    ],
+    "crates": [
+      [1036,84,115,21],
+      [868,268,299,21],
+      [719,452,483,21],
+      [372,636,667,21],
+      [1005,820,851,21],
+      [990,1004,1035,21],
+      [946,1188,1219,21],
+      [866,1372,1403,21],
+      [851,1556,1587,21],
+      [1233,1740,1771,21],
+      [915,1924,1955,21],
+      [1035,2108,2139,21],
+      [1005,2292,2323,21],
+      [0,0,0,0]
+    ],
+    "pits": [
+      [790,906,191,213],
+      [610,726,375,397],
+      [500,616,559,581],
+      [690,804,743,765],
+      [750,868,927,949],
+      [665,781,1111,1133],
+      [674,864,1295,1317],
+      [610,726,1479,1501],
+      [570,688,1663,1685],
+      [790,908,1847,1869],
+      [670,786,2031,2053],
+      [625,741,2215,2237],
+      [675,901,2399,2421],
+      [538,812,2739,2761]
+    ],
+    "plates": [
+      [760,936,111,111],
+      [580,756,295,295],
+      [470,646,479,479],
+      [660,834,663,663],
+      [720,898,847,847],
+      [635,811,1031,1031],
+      [644,894,1215,1215],
+      [580,756,1399,1399],
+      [540,718,1583,1583],
+      [760,938,1767,1767],
+      [640,816,1951,1951],
+      [595,771,2135,2135],
+      [715,891,2319,2319]
+    ],
+    "bridges": [
+      [790,906,115],
+      [610,726,299],
+      [500,616,483],
+      [690,804,667],
+      [750,868,851],
+      [665,781,1035],
+      [674,864,1219],
+      [610,726,1403],
+      [570,688,1587],
+      [790,908,1771],
+      [670,786,1955],
+      [625,741,2139],
+      [745,861,2323]
+    ],
+    "mainStairs": [
+      [[118,115],[83,173],[83,225],[150,299]],
+      [[118,299],[83,357],[83,409],[270,483]],
+      [[238,483],[203,541],[203,593],[322,667]],
+      [[290,667],[255,725],[255,777],[357,851]],
+      [[1272,851],[1307,909],[1307,961],[1239,1035]],
+      [[390,1035],[355,1093],[355,1145],[347,1219]],
+      [[1512,1219],[1547,1277],[1547,1329],[1479,1403]],
+      [[118,1403],[83,1461],[83,1513],[262,1587]],
+      [[1520,1587],[1555,1645],[1555,1697],[1472,1771]],
+      [[300,1771],[265,1829],[265,1881],[362,1955]],
+      [[1425,1955],[1460,2013],[1460,2065],[1392,2139]],
+      [[130,2139],[95,2197],[95,2249],[282,2323]],
+      [[1460,2323],[1495,2430.174],[1495,2526.261],[1392,2663]]
+    ],
+    "branchStairs": [
+      [[1225,115],[1181,166],[1129,230],[1067,299]],
+      [[1010,299],[1054,350],[1106,414],[1168,483]],
+      [[1070,483],[1026,534],[974,598],[912,667]],
+      [[1085,1219],[1129,1270],[1181,1334],[1243,1403]],
+      [[1060,1587],[1104,1638],[1156,1702],[1218,1771]],
+      [[1135,1955],[1179,2006],[1231,2070],[1293,2139]],
+      [[1130,2323],[1174,2417.239],[1226,2535.5],[1288,2663]]
+    ],
+    "refills": [
+      [625,97,0,0],
+      [974,97,0,2],
+      [1120,97,0,1],
+      [1370,97,0,3],
+      [925,281,1,1],
+      [423,281,1,0],
+      [380,465,2,0],
+      [475,465,2,3],
+      [1310,465,2,1],
+      [1200,465,2,2],
+      [445,649,3,3],
+      [837,649,3,2],
+      [926,833,4,1],
+      [605,1017,5,0],
+      [856,1017,5,3],
+      [1160,1017,5,1],
+      [480,1201,6,2],
+      [766,1113,6,1],
+      [1010,1201,6,3],
+      [545,1385,7,2],
+      [1085,1385,7,0],
+      [720,1569,8,1],
+      [1030,1569,8,3],
+      [1360,1753,9,2],
+      [462,1937,10,0],
+      [826,1937,10,2],
+      [1110,1937,10,1],
+      [550,2121,11,2],
+      [805,2121,11,3],
+      [1215,2121,11,1],
+      [525,2305,12,0],
+      [921,2305,12,3],
+      [1144,2305,12,2],
+      [985,2645,13,1],
+      [708,2558,13,1]
+    ],
+    "spawns": [
+      [298,115],
+      [122,115],
+      [784,115],
+      [960,483],
+      [970,667]
+    ],
+    "exit": [
+      425,
+      2633
+    ]
+  },
+  "visuals": [
+    {"id":1512800185,"name":"Stone floor","kind":"platform","floor":0,"bounds":[118,115,278,143],"sorting":0,"enabled":true},
+    {"id":737786841,"name":"Stone floor","kind":"platform","floor":0,"bounds":[278,115,438,143],"sorting":0,"enabled":true},
+    {"id":1367583706,"name":"Stone floor","kind":"platform","floor":0,"bounds":[438,115,598,143],"sorting":0,"enabled":true},
+    {"id":949771244,"name":"Stone floor","kind":"platform","floor":0,"bounds":[598,115,758,143],"sorting":0,"enabled":true},
+    {"id":1903172207,"name":"Stone floor","kind":"platform","floor":0,"bounds":[758,115,790,143],"sorting":0,"enabled":true},
+    {"id":1722554749,"name":"Stone floor","kind":"platform","floor":0,"bounds":[906,115,1066,143],"sorting":0,"enabled":true},
+    {"id":1243713973,"name":"Stone floor","kind":"platform","floor":0,"bounds":[1066,115,1226,143],"sorting":0,"enabled":true},
+    {"id":232381145,"name":"Stone floor","kind":"platform","floor":0,"bounds":[1226,115,1386,143],"sorting":0,"enabled":true},
+    {"id":1779421191,"name":"Stone floor","kind":"platform","floor":0,"bounds":[1386,115,1546,143],"sorting":0,"enabled":true},
+    {"id":245645486,"name":"Stone floor","kind":"platform","floor":0,"bounds":[1546,115,1610,143],"sorting":0,"enabled":true},
+    {"id":1997644343,"name":"West return wall","kind":"wall","floor":0,"bounds":[58,-22.5,70,128.5],"sorting":-1,"enabled":true},
+    {"id":838537650,"name":"East return wall","kind":"wall","floor":0,"bounds":[1610,-22.5,1622,128.5],"sorting":-1,"enabled":true},
+    {"id":1344353994,"name":"Turn crate","kind":"crate","floor":0,"bounds":[1015,84,1057,115],"sorting":3,"enabled":true},
+    {"id":1740639799,"name":"Spikes 1","kind":"spikes","floor":0,"bounds":[789.5,191,807.071,213],"sorting":2,"enabled":true},
+    {"id":846907045,"name":"Spikes 2","kind":"spikes","floor":0,"bounds":[806.071,191,823.643,213],"sorting":2,"enabled":true},
+    {"id":2089033171,"name":"Spikes 3","kind":"spikes","floor":0,"bounds":[822.643,191,840.214,213],"sorting":2,"enabled":true},
+    {"id":572713129,"name":"Spikes 4","kind":"spikes","floor":0,"bounds":[839.214,191,856.786,213],"sorting":2,"enabled":true},
+    {"id":1390469626,"name":"Spikes 5","kind":"spikes","floor":0,"bounds":[855.786,191,873.357,213],"sorting":2,"enabled":true},
+    {"id":1813271688,"name":"Spikes 6","kind":"spikes","floor":0,"bounds":[872.357,191,889.929,213],"sorting":2,"enabled":true},
+    {"id":1349636413,"name":"Spikes 7","kind":"spikes","floor":0,"bounds":[888.929,191,906.5,213],"sorting":2,"enabled":true},
+    {"id":1859785248,"name":"West pressure plate","kind":"plate","floor":0,"bounds":[735,111,785,115],"sorting":2,"enabled":true},
+    {"id":1865051767,"name":"East pressure plate","kind":"plate","floor":0,"bounds":[911,111,961,115],"sorting":2,"enabled":true},
+    {"id":163520948,"name":"Wolf pressure bridge","kind":"bridge","floor":0,"bounds":[790,114,906,124],"sorting":1,"enabled":true},
+    {"id":734174945,"name":"Stone tread 1","kind":"main stair","floor":0,"bounds":[106,114.5,130,123.5],"sorting":1,"enabled":true},
+    {"id":1290510282,"name":"Stone tread 2","kind":"main stair","floor":0,"bounds":[94.333,133.833,118.333,142.833],"sorting":1,"enabled":true},
+    {"id":925841047,"name":"Stone tread 3","kind":"main stair","floor":0,"bounds":[82.667,153.167,106.667,162.167],"sorting":1,"enabled":true},
+    {"id":108803678,"name":"Stone tread 1","kind":"main stair","floor":0,"bounds":[71,172.5,95,181.5],"sorting":1,"enabled":true},
+    {"id":230608938,"name":"Stone tread 2","kind":"main stair","floor":0,"bounds":[71,189.833,95,198.833],"sorting":1,"enabled":true},
+    {"id":1495381084,"name":"Stone tread 3","kind":"main stair","floor":0,"bounds":[71,207.167,95,216.167],"sorting":1,"enabled":true},
+    {"id":2046707439,"name":"Stone tread 1","kind":"main stair","floor":0,"bounds":[71,224.5,95,233.5],"sorting":1,"enabled":true},
+    {"id":896283892,"name":"Stone tread 2","kind":"main stair","floor":0,"bounds":[93.333,249.167,117.333,258.167],"sorting":1,"enabled":true},
+    {"id":399905911,"name":"Stone tread 3","kind":"main stair","floor":0,"bounds":[115.667,273.833,139.667,282.833],"sorting":1,"enabled":true},
+    {"id":795479999,"name":"Stone floor","kind":"platform","floor":1,"bounds":[118,299,278,327],"sorting":0,"enabled":true},
+    {"id":1928193861,"name":"Stone floor","kind":"platform","floor":1,"bounds":[278,299,438,327],"sorting":0,"enabled":true},
+    {"id":985331151,"name":"Stone floor","kind":"platform","floor":1,"bounds":[438,299,598,327],"sorting":0,"enabled":true},
+    {"id":1896373418,"name":"Stone floor","kind":"platform","floor":1,"bounds":[598,299,610,327],"sorting":0,"enabled":true},
+    {"id":1623711231,"name":"Stone floor","kind":"platform","floor":1,"bounds":[726,299,886,327],"sorting":0,"enabled":true},
+    {"id":1533974213,"name":"Stone floor","kind":"platform","floor":1,"bounds":[886,299,1046,327],"sorting":0,"enabled":true},
+    {"id":1983817657,"name":"Stone floor","kind":"platform","floor":1,"bounds":[1046,299,1206,327],"sorting":0,"enabled":true},
+    {"id":737741455,"name":"Stone floor","kind":"platform","floor":1,"bounds":[1206,299,1366,327],"sorting":0,"enabled":true},
+    {"id":759351827,"name":"Stone floor","kind":"platform","floor":1,"bounds":[1366,299,1526,327],"sorting":0,"enabled":true},
+    {"id":2141870819,"name":"Stone floor","kind":"platform","floor":1,"bounds":[1526,299,1560,327],"sorting":0,"enabled":true},
+    {"id":796808337,"name":"West return wall","kind":"wall","floor":1,"bounds":[58,161.5,70,312.5],"sorting":-1,"enabled":true},
+    {"id":590533,"name":"East return wall","kind":"wall","floor":1,"bounds":[1560,161.5,1572,312.5],"sorting":-1,"enabled":true},
+    {"id":1182532637,"name":"Turn crate","kind":"crate","floor":1,"bounds":[847,268,889,299],"sorting":3,"enabled":true},
+    {"id":2063566942,"name":"Spikes 1","kind":"spikes","floor":1,"bounds":[609.5,375,627.071,397],"sorting":2,"enabled":true},
+    {"id":1863820706,"name":"Spikes 2","kind":"spikes","floor":1,"bounds":[626.071,375,643.643,397],"sorting":2,"enabled":true},
+    {"id":1574366182,"name":"Spikes 3","kind":"spikes","floor":1,"bounds":[642.643,375,660.214,397],"sorting":2,"enabled":true},
+    {"id":234640562,"name":"Spikes 4","kind":"spikes","floor":1,"bounds":[659.214,375,676.786,397],"sorting":2,"enabled":true},
+    {"id":794248517,"name":"Spikes 5","kind":"spikes","floor":1,"bounds":[675.786,375,693.357,397],"sorting":2,"enabled":true},
+    {"id":491120346,"name":"Spikes 6","kind":"spikes","floor":1,"bounds":[692.357,375,709.929,397],"sorting":2,"enabled":true},
+    {"id":689913009,"name":"Spikes 7","kind":"spikes","floor":1,"bounds":[708.929,375,726.5,397],"sorting":2,"enabled":true},
+    {"id":987826213,"name":"West pressure plate","kind":"plate","floor":1,"bounds":[555,295,605,299],"sorting":2,"enabled":true},
+    {"id":472193383,"name":"East pressure plate","kind":"plate","floor":1,"bounds":[731,295,781,299],"sorting":2,"enabled":true},
+    {"id":258325894,"name":"Wolf pressure bridge","kind":"bridge","floor":1,"bounds":[610,298,726,308],"sorting":1,"enabled":true},
+    {"id":1878441657,"name":"Stone tread 1","kind":"main stair","floor":1,"bounds":[106,298.5,130,307.5],"sorting":1,"enabled":true},
+    {"id":867354688,"name":"Stone tread 2","kind":"main stair","floor":1,"bounds":[94.333,317.833,118.333,326.833],"sorting":1,"enabled":true},
+    {"id":401194835,"name":"Stone tread 3","kind":"main stair","floor":1,"bounds":[82.667,337.167,106.667,346.167],"sorting":1,"enabled":true},
+    {"id":1042038921,"name":"Stone tread 1","kind":"main stair","floor":1,"bounds":[71,356.5,95,365.5],"sorting":1,"enabled":true},
+    {"id":2125159050,"name":"Stone tread 2","kind":"main stair","floor":1,"bounds":[71,373.833,95,382.833],"sorting":1,"enabled":true},
+    {"id":1274121195,"name":"Stone tread 3","kind":"main stair","floor":1,"bounds":[71,391.167,95,400.167],"sorting":1,"enabled":true},
+    {"id":1432527546,"name":"Stone tread 1","kind":"main stair","floor":1,"bounds":[71,408.5,95,417.5],"sorting":1,"enabled":true},
+    {"id":47638330,"name":"Stone tread 2","kind":"main stair","floor":1,"bounds":[133.333,433.167,157.333,442.167],"sorting":1,"enabled":true},
+    {"id":155839558,"name":"Stone tread 3","kind":"main stair","floor":1,"bounds":[195.667,457.833,219.667,466.833],"sorting":1,"enabled":true},
+    {"id":236386131,"name":"Stone floor","kind":"platform","floor":2,"bounds":[238,483,398,511],"sorting":0,"enabled":true},
+    {"id":1801936284,"name":"Stone floor","kind":"platform","floor":2,"bounds":[398,483,500,511],"sorting":0,"enabled":true},
+    {"id":1659118368,"name":"Stone floor","kind":"platform","floor":2,"bounds":[616,483,776,511],"sorting":0,"enabled":true},
+    {"id":1426656373,"name":"Stone floor","kind":"platform","floor":2,"bounds":[776,483,936,511],"sorting":0,"enabled":true},
+    {"id":1280020358,"name":"Stone floor","kind":"platform","floor":2,"bounds":[936,483,1096,511],"sorting":0,"enabled":true},
+    {"id":1809162195,"name":"Stone floor","kind":"platform","floor":2,"bounds":[1096,483,1256,511],"sorting":0,"enabled":true},
+    {"id":141027253,"name":"Stone floor","kind":"platform","floor":2,"bounds":[1256,483,1416,511],"sorting":0,"enabled":true},
+    {"id":202553665,"name":"Stone floor","kind":"platform","floor":2,"bounds":[1416,483,1510,511],"sorting":0,"enabled":true},
+    {"id":676886366,"name":"West return wall","kind":"wall","floor":2,"bounds":[178,345.5,190,496.5],"sorting":-1,"enabled":true},
+    {"id":892309280,"name":"East return wall","kind":"wall","floor":2,"bounds":[1510,345.5,1522,496.5],"sorting":-1,"enabled":true},
+    {"id":1671116945,"name":"Turn crate","kind":"crate","floor":2,"bounds":[698,452,740,483],"sorting":3,"enabled":true},
+    {"id":1536624856,"name":"Spikes 1","kind":"spikes","floor":2,"bounds":[499.5,559,517.071,581],"sorting":2,"enabled":true},
+    {"id":562343586,"name":"Spikes 2","kind":"spikes","floor":2,"bounds":[516.071,559,533.643,581],"sorting":2,"enabled":true},
+    {"id":1091576830,"name":"Spikes 3","kind":"spikes","floor":2,"bounds":[532.643,559,550.214,581],"sorting":2,"enabled":true},
+    {"id":2030946847,"name":"Spikes 4","kind":"spikes","floor":2,"bounds":[549.214,559,566.786,581],"sorting":2,"enabled":true},
+    {"id":1408578463,"name":"Spikes 5","kind":"spikes","floor":2,"bounds":[565.786,559,583.357,581],"sorting":2,"enabled":true},
+    {"id":607685009,"name":"Spikes 6","kind":"spikes","floor":2,"bounds":[582.357,559,599.929,581],"sorting":2,"enabled":true},
+    {"id":1459477253,"name":"Spikes 7","kind":"spikes","floor":2,"bounds":[598.929,559,616.5,581],"sorting":2,"enabled":true},
+    {"id":660212755,"name":"West pressure plate","kind":"plate","floor":2,"bounds":[445,479,495,483],"sorting":2,"enabled":true},
+    {"id":47062830,"name":"East pressure plate","kind":"plate","floor":2,"bounds":[621,479,671,483],"sorting":2,"enabled":true},
+    {"id":1813563729,"name":"Wolf pressure bridge","kind":"bridge","floor":2,"bounds":[500,482,616,492],"sorting":1,"enabled":true},
+    {"id":378464081,"name":"Stone tread 1","kind":"main stair","floor":2,"bounds":[226,482.5,250,491.5],"sorting":1,"enabled":true},
+    {"id":1853027138,"name":"Stone tread 2","kind":"main stair","floor":2,"bounds":[214.333,501.833,238.333,510.833],"sorting":1,"enabled":true},
+    {"id":1047772978,"name":"Stone tread 3","kind":"main stair","floor":2,"bounds":[202.667,521.167,226.667,530.167],"sorting":1,"enabled":true},
+    {"id":267316558,"name":"Stone tread 1","kind":"main stair","floor":2,"bounds":[191,540.5,215,549.5],"sorting":1,"enabled":true},
+    {"id":1426111014,"name":"Stone tread 2","kind":"main stair","floor":2,"bounds":[191,557.833,215,566.833],"sorting":1,"enabled":true},
+    {"id":33101087,"name":"Stone tread 3","kind":"main stair","floor":2,"bounds":[191,575.167,215,584.167],"sorting":1,"enabled":true},
+    {"id":364507571,"name":"Stone tread 1","kind":"main stair","floor":2,"bounds":[191,592.5,215,601.5],"sorting":1,"enabled":true},
+    {"id":960344598,"name":"Stone tread 2","kind":"main stair","floor":2,"bounds":[230.667,617.167,254.667,626.167],"sorting":1,"enabled":true},
+    {"id":262659794,"name":"Stone tread 3","kind":"main stair","floor":2,"bounds":[270.333,641.833,294.333,650.833],"sorting":1,"enabled":true},
+    {"id":1947851882,"name":"Stone floor","kind":"platform","floor":3,"bounds":[290,667,450,695],"sorting":0,"enabled":true},
+    {"id":1110542753,"name":"Stone floor","kind":"platform","floor":3,"bounds":[450,667,610,695],"sorting":0,"enabled":true},
+    {"id":1952361163,"name":"Stone floor","kind":"platform","floor":3,"bounds":[610,667,690,695],"sorting":0,"enabled":true},
+    {"id":1127403190,"name":"Stone floor","kind":"platform","floor":3,"bounds":[804,667,964,695],"sorting":0,"enabled":true},
+    {"id":1259002717,"name":"Stone floor","kind":"platform","floor":3,"bounds":[964,667,1124,695],"sorting":0,"enabled":true},
+    {"id":942341917,"name":"Stone floor","kind":"platform","floor":3,"bounds":[1124,667,1284,695],"sorting":0,"enabled":true},
+    {"id":1627266065,"name":"Stone floor","kind":"platform","floor":3,"bounds":[1284,667,1400,695],"sorting":0,"enabled":true},
+    {"id":558667580,"name":"West return wall","kind":"wall","floor":3,"bounds":[230,529.5,242,680.5],"sorting":-1,"enabled":true},
+    {"id":1006715876,"name":"East return wall","kind":"wall","floor":3,"bounds":[1400,529.5,1412,680.5],"sorting":-1,"enabled":true},
+    {"id":465603372,"name":"Turn crate","kind":"crate","floor":3,"bounds":[351,636,393,667],"sorting":3,"enabled":true},
+    {"id":1628588071,"name":"Spikes 1","kind":"spikes","floor":3,"bounds":[689.5,743,706.786,765],"sorting":2,"enabled":true},
+    {"id":1696052090,"name":"Spikes 2","kind":"spikes","floor":3,"bounds":[705.786,743,723.072,765],"sorting":2,"enabled":true},
+    {"id":553427551,"name":"Spikes 3","kind":"spikes","floor":3,"bounds":[722.071,743,739.357,765],"sorting":2,"enabled":true},
+    {"id":140086096,"name":"Spikes 4","kind":"spikes","floor":3,"bounds":[738.357,743,755.643,765],"sorting":2,"enabled":true},
+    {"id":225521179,"name":"Spikes 5","kind":"spikes","floor":3,"bounds":[754.643,743,771.929,765],"sorting":2,"enabled":true},
+    {"id":1420960659,"name":"Spikes 6","kind":"spikes","floor":3,"bounds":[770.929,743,788.214,765],"sorting":2,"enabled":true},
+    {"id":778100143,"name":"Spikes 7","kind":"spikes","floor":3,"bounds":[787.214,743,804.5,765],"sorting":2,"enabled":true},
+    {"id":1765152149,"name":"West pressure plate","kind":"plate","floor":3,"bounds":[635,663,685,667],"sorting":2,"enabled":true},
+    {"id":1953614629,"name":"East pressure plate","kind":"plate","floor":3,"bounds":[809,663,859,667],"sorting":2,"enabled":true},
+    {"id":837196130,"name":"Wolf pressure bridge","kind":"bridge","floor":3,"bounds":[690,666,804,676],"sorting":1,"enabled":true},
+    {"id":1613889006,"name":"Stone tread 1","kind":"main stair","floor":3,"bounds":[278,666.5,302,675.5],"sorting":1,"enabled":true},
+    {"id":704619813,"name":"Stone tread 2","kind":"main stair","floor":3,"bounds":[266.333,685.833,290.333,694.833],"sorting":1,"enabled":true},
+    {"id":1714236774,"name":"Stone tread 3","kind":"main stair","floor":3,"bounds":[254.667,705.167,278.667,714.167],"sorting":1,"enabled":true},
+    {"id":1498548908,"name":"Stone tread 1","kind":"main stair","floor":3,"bounds":[243,724.5,267,733.5],"sorting":1,"enabled":true},
+    {"id":1100071325,"name":"Stone tread 2","kind":"main stair","floor":3,"bounds":[243,741.833,267,750.833],"sorting":1,"enabled":true},
+    {"id":757057137,"name":"Stone tread 3","kind":"main stair","floor":3,"bounds":[243,759.167,267,768.167],"sorting":1,"enabled":true},
+    {"id":1725943949,"name":"Stone tread 1","kind":"main stair","floor":3,"bounds":[243,776.5,267,785.5],"sorting":1,"enabled":true},
+    {"id":1923340345,"name":"Stone tread 2","kind":"main stair","floor":3,"bounds":[277,801.167,301,810.167],"sorting":1,"enabled":true},
+    {"id":1078898010,"name":"Stone tread 3","kind":"main stair","floor":3,"bounds":[311,825.833,335,834.833],"sorting":1,"enabled":true},
+    {"id":1411188731,"name":"Stone floor","kind":"platform","floor":4,"bounds":[325,851,485,879],"sorting":0,"enabled":true},
+    {"id":1864935770,"name":"Stone floor","kind":"platform","floor":4,"bounds":[485,851,645,879],"sorting":0,"enabled":true},
+    {"id":1221363239,"name":"Stone floor","kind":"platform","floor":4,"bounds":[645,851,750,879],"sorting":0,"enabled":true},
+    {"id":1953922347,"name":"Stone floor","kind":"platform","floor":4,"bounds":[868,851,1028,879],"sorting":0,"enabled":true},
+    {"id":1343053944,"name":"Stone floor","kind":"platform","floor":4,"bounds":[1028,851,1188,879],"sorting":0,"enabled":true},
+    {"id":485360030,"name":"Stone floor","kind":"platform","floor":4,"bounds":[1188,851,1272,879],"sorting":0,"enabled":true},
+    {"id":261373389,"name":"West return wall","kind":"wall","floor":4,"bounds":[313,713.5,325,864.5],"sorting":-1,"enabled":true},
+    {"id":874636779,"name":"East return wall","kind":"wall","floor":4,"bounds":[1320,713.5,1332,864.5],"sorting":-1,"enabled":true},
+    {"id":628467540,"name":"Turn crate","kind":"crate","floor":4,"bounds":[984,820,1026,851],"sorting":3,"enabled":true},
+    {"id":2073815176,"name":"Spikes 1","kind":"spikes","floor":4,"bounds":[749.5,927,767.357,949],"sorting":2,"enabled":true},
+    {"id":2026282300,"name":"Spikes 2","kind":"spikes","floor":4,"bounds":[766.357,927,784.214,949],"sorting":2,"enabled":true},
+    {"id":1090595087,"name":"Spikes 3","kind":"spikes","floor":4,"bounds":[783.214,927,801.071,949],"sorting":2,"enabled":true},
+    {"id":862160649,"name":"Spikes 4","kind":"spikes","floor":4,"bounds":[800.071,927,817.929,949],"sorting":2,"enabled":true},
+    {"id":1920873490,"name":"Spikes 5","kind":"spikes","floor":4,"bounds":[816.929,927,834.786,949],"sorting":2,"enabled":true},
+    {"id":2049469143,"name":"Spikes 6","kind":"spikes","floor":4,"bounds":[833.786,927,851.643,949],"sorting":2,"enabled":true},
+    {"id":1079396576,"name":"Spikes 7","kind":"spikes","floor":4,"bounds":[850.643,927,868.5,949],"sorting":2,"enabled":true},
+    {"id":1004955425,"name":"West pressure plate","kind":"plate","floor":4,"bounds":[695,847,745,851],"sorting":2,"enabled":true},
+    {"id":108496513,"name":"East pressure plate","kind":"plate","floor":4,"bounds":[873,847,923,851],"sorting":2,"enabled":true},
+    {"id":1209084347,"name":"Wolf pressure bridge","kind":"bridge","floor":4,"bounds":[750,850,868,860],"sorting":1,"enabled":true},
+    {"id":239447193,"name":"Stone tread 1","kind":"main stair","floor":4,"bounds":[1260,850.5,1284,859.5],"sorting":1,"enabled":true},
+    {"id":1244621034,"name":"Stone tread 2","kind":"main stair","floor":4,"bounds":[1271.667,869.833,1295.667,878.833],"sorting":1,"enabled":true},
+    {"id":1493040314,"name":"Stone tread 3","kind":"main stair","floor":4,"bounds":[1283.333,889.167,1307.333,898.167],"sorting":1,"enabled":true},
+    {"id":1702116171,"name":"Stone tread 1","kind":"main stair","floor":4,"bounds":[1295,908.5,1319,917.5],"sorting":1,"enabled":true},
+    {"id":1354256130,"name":"Stone tread 2","kind":"main stair","floor":4,"bounds":[1295,925.833,1319,934.833],"sorting":1,"enabled":true},
+    {"id":1413930350,"name":"Stone tread 3","kind":"main stair","floor":4,"bounds":[1295,943.167,1319,952.167],"sorting":1,"enabled":true},
+    {"id":797138763,"name":"Stone tread 1","kind":"main stair","floor":4,"bounds":[1295,960.5,1319,969.5],"sorting":1,"enabled":true},
+    {"id":1391120904,"name":"Stone tread 2","kind":"main stair","floor":4,"bounds":[1272.333,985.167,1296.333,994.167],"sorting":1,"enabled":true},
+    {"id":2093702086,"name":"Stone tread 3","kind":"main stair","floor":4,"bounds":[1249.667,1009.833,1273.667,1018.833],"sorting":1,"enabled":true},
+    {"id":1907756565,"name":"Stone floor","kind":"platform","floor":5,"bounds":[390,1035,550,1063],"sorting":0,"enabled":true},
+    {"id":362984662,"name":"Stone floor","kind":"platform","floor":5,"bounds":[550,1035,665,1063],"sorting":0,"enabled":true},
+    {"id":711455983,"name":"Stone floor","kind":"platform","floor":5,"bounds":[781,1035,941,1063],"sorting":0,"enabled":true},
+    {"id":320070906,"name":"Stone floor","kind":"platform","floor":5,"bounds":[941,1035,1101,1063],"sorting":0,"enabled":true},
+    {"id":768193251,"name":"Stone floor","kind":"platform","floor":5,"bounds":[1101,1035,1261,1063],"sorting":0,"enabled":true},
+    {"id":219769149,"name":"Stone floor","kind":"platform","floor":5,"bounds":[1261,1035,1390,1063],"sorting":0,"enabled":true},
+    {"id":16246973,"name":"West return wall","kind":"wall","floor":5,"bounds":[330,897.5,342,1048.5],"sorting":-1,"enabled":true},
+    {"id":206563824,"name":"East return wall","kind":"wall","floor":5,"bounds":[1390,897.5,1402,1048.5],"sorting":-1,"enabled":true},
+    {"id":932449361,"name":"Turn crate","kind":"crate","floor":5,"bounds":[969,1004,1011,1035],"sorting":3,"enabled":true},
+    {"id":2123898761,"name":"Spikes 1","kind":"spikes","floor":5,"bounds":[664.5,1111,682.071,1133],"sorting":2,"enabled":true},
+    {"id":300298965,"name":"Spikes 2","kind":"spikes","floor":5,"bounds":[681.071,1111,698.643,1133],"sorting":2,"enabled":true},
+    {"id":1209991391,"name":"Spikes 3","kind":"spikes","floor":5,"bounds":[697.643,1111,715.214,1133],"sorting":2,"enabled":true},
+    {"id":1053795482,"name":"Spikes 4","kind":"spikes","floor":5,"bounds":[714.214,1111,731.786,1133],"sorting":2,"enabled":true},
+    {"id":1399299784,"name":"Spikes 5","kind":"spikes","floor":5,"bounds":[730.786,1111,748.357,1133],"sorting":2,"enabled":true},
+    {"id":1014807432,"name":"Spikes 6","kind":"spikes","floor":5,"bounds":[747.357,1111,764.929,1133],"sorting":2,"enabled":true},
+    {"id":72240411,"name":"Spikes 7","kind":"spikes","floor":5,"bounds":[763.929,1111,781.5,1133],"sorting":2,"enabled":true},
+    {"id":1862274699,"name":"West pressure plate","kind":"plate","floor":5,"bounds":[610,1031,660,1035],"sorting":2,"enabled":true},
+    {"id":1374502140,"name":"East pressure plate","kind":"plate","floor":5,"bounds":[786,1031,836,1035],"sorting":2,"enabled":true},
+    {"id":330292569,"name":"Wolf pressure bridge","kind":"bridge","floor":5,"bounds":[665,1034,781,1044],"sorting":1,"enabled":true},
+    {"id":1691372032,"name":"Stone tread 1","kind":"main stair","floor":5,"bounds":[378,1034.5,402,1043.5],"sorting":1,"enabled":true},
+    {"id":1595709868,"name":"Stone tread 2","kind":"main stair","floor":5,"bounds":[366.333,1053.833,390.333,1062.833],"sorting":1,"enabled":true},
+    {"id":136940454,"name":"Stone tread 3","kind":"main stair","floor":5,"bounds":[354.667,1073.167,378.667,1082.167],"sorting":1,"enabled":true},
+    {"id":609481885,"name":"Stone tread 1","kind":"main stair","floor":5,"bounds":[343,1092.5,367,1101.5],"sorting":1,"enabled":true},
+    {"id":443130236,"name":"Stone tread 2","kind":"main stair","floor":5,"bounds":[343,1109.833,367,1118.833],"sorting":1,"enabled":true},
+    {"id":1843935134,"name":"Stone tread 3","kind":"main stair","floor":5,"bounds":[343,1127.167,367,1136.167],"sorting":1,"enabled":true},
+    {"id":127345280,"name":"Stone tread 1","kind":"main stair","floor":5,"bounds":[343,1144.5,367,1153.5],"sorting":1,"enabled":true},
+    {"id":689687976,"name":"Stone tread 2","kind":"main stair","floor":5,"bounds":[340.333,1169.167,364.333,1178.167],"sorting":1,"enabled":true},
+    {"id":460087763,"name":"Stone tread 3","kind":"main stair","floor":5,"bounds":[337.667,1193.833,361.667,1202.833],"sorting":1,"enabled":true},
+    {"id":1373832662,"name":"Stone floor","kind":"platform","floor":6,"bounds":[315,1219,460.418,1247],"sorting":0,"enabled":true},
+    {"id":762182680,"name":"Stone floor","kind":"platform","floor":6,"bounds":[460.418,1219,605.835,1247],"sorting":0,"enabled":true},
+    {"id":35025485,"name":"Stone floor","kind":"platform","floor":6,"bounds":[605.835,1219,674,1247],"sorting":0,"enabled":true},
+    {"id":1551057085,"name":"Stone floor","kind":"platform","floor":6,"bounds":[864,1219,1015.579,1247],"sorting":0,"enabled":true},
+    {"id":1546457036,"name":"Stone floor","kind":"platform","floor":6,"bounds":[1015.579,1219,1167.158,1247],"sorting":0,"enabled":true},
+    {"id":470686882,"name":"Stone floor","kind":"platform","floor":6,"bounds":[1167.158,1219,1318.737,1247],"sorting":0,"enabled":true},
+    {"id":1637104686,"name":"Stone floor","kind":"platform","floor":6,"bounds":[1318.737,1219,1470.316,1247],"sorting":0,"enabled":true},
+    {"id":1871571568,"name":"Stone floor","kind":"platform","floor":6,"bounds":[1470.316,1219,1512,1247],"sorting":0,"enabled":true},
+    {"id":1143379182,"name":"West return wall","kind":"wall","floor":6,"bounds":[303,1081.5,315,1232.5],"sorting":-1,"enabled":true},
+    {"id":1883346547,"name":"East return wall","kind":"wall","floor":6,"bounds":[1560,1081.5,1572,1232.5],"sorting":-1,"enabled":true},
+    {"id":2086627055,"name":"Turn crate","kind":"crate","floor":6,"bounds":[925,1188,967,1219],"sorting":3,"enabled":true},
+    {"id":444396391,"name":"Spikes 1","kind":"spikes","floor":6,"bounds":[673.5,1295,702.161,1317],"sorting":2,"enabled":true},
+    {"id":724870257,"name":"Spikes 2","kind":"spikes","floor":6,"bounds":[700.556,1295,729.218,1317],"sorting":2,"enabled":true},
+    {"id":1362392601,"name":"Spikes 3","kind":"spikes","floor":6,"bounds":[727.613,1295,756.274,1317],"sorting":2,"enabled":true},
+    {"id":1566264163,"name":"Spikes 4","kind":"spikes","floor":6,"bounds":[754.669,1295,783.331,1317],"sorting":2,"enabled":true},
+    {"id":761496409,"name":"Spikes 5","kind":"spikes","floor":6,"bounds":[781.726,1295,810.387,1317],"sorting":2,"enabled":true},
+    {"id":887734910,"name":"Spikes 6","kind":"spikes","floor":6,"bounds":[808.782,1295,837.444,1317],"sorting":2,"enabled":true},
+    {"id":1959728522,"name":"Spikes 7","kind":"spikes","floor":6,"bounds":[835.839,1295,864.5,1317],"sorting":2,"enabled":true},
+    {"id":1068815604,"name":"West pressure plate","kind":"plate","floor":6,"bounds":[619,1215,669,1219],"sorting":2,"enabled":true},
+    {"id":631025492,"name":"East pressure plate","kind":"plate","floor":6,"bounds":[869,1215,919,1219],"sorting":2,"enabled":true},
+    {"id":1939897633,"name":"Wolf pressure bridge","kind":"bridge","floor":6,"bounds":[674,1218,864,1228],"sorting":1,"enabled":true},
+    {"id":830278906,"name":"Stone tread 1","kind":"main stair","floor":6,"bounds":[1500,1218.5,1524,1227.5],"sorting":1,"enabled":true},
+    {"id":535460569,"name":"Stone tread 2","kind":"main stair","floor":6,"bounds":[1511.667,1237.833,1535.667,1246.833],"sorting":1,"enabled":true},
+    {"id":278913258,"name":"Stone tread 3","kind":"main stair","floor":6,"bounds":[1523.333,1257.167,1547.333,1266.167],"sorting":1,"enabled":true},
+    {"id":1197288592,"name":"Stone tread 1","kind":"main stair","floor":6,"bounds":[1535,1276.5,1559,1285.5],"sorting":1,"enabled":true},
+    {"id":1332220496,"name":"Stone tread 2","kind":"main stair","floor":6,"bounds":[1535,1293.833,1559,1302.833],"sorting":1,"enabled":true},
+    {"id":2098739820,"name":"Stone tread 3","kind":"main stair","floor":6,"bounds":[1535,1311.167,1559,1320.167],"sorting":1,"enabled":true},
+    {"id":1235755705,"name":"Stone tread 1","kind":"main stair","floor":6,"bounds":[1535,1328.5,1559,1337.5],"sorting":1,"enabled":true},
+    {"id":2104096100,"name":"Stone tread 2","kind":"main stair","floor":6,"bounds":[1512.333,1353.167,1536.333,1362.167],"sorting":1,"enabled":true},
+    {"id":1192618314,"name":"Stone tread 3","kind":"main stair","floor":6,"bounds":[1489.667,1377.833,1513.667,1386.833],"sorting":1,"enabled":true},
+    {"id":708158133,"name":"Stone floor","kind":"platform","floor":7,"bounds":[118,1403,278,1431],"sorting":0,"enabled":true},
+    {"id":445449361,"name":"Stone floor","kind":"platform","floor":7,"bounds":[278,1403,438,1431],"sorting":0,"enabled":true},
+    {"id":905627110,"name":"Stone floor","kind":"platform","floor":7,"bounds":[438,1403,598,1431],"sorting":0,"enabled":true},
+    {"id":1483170437,"name":"Stone floor","kind":"platform","floor":7,"bounds":[598,1403,610,1431],"sorting":0,"enabled":true},
+    {"id":1332102110,"name":"Stone floor","kind":"platform","floor":7,"bounds":[726,1403,886,1431],"sorting":0,"enabled":true},
+    {"id":733373892,"name":"Stone floor","kind":"platform","floor":7,"bounds":[886,1403,1046,1431],"sorting":0,"enabled":true},
+    {"id":1748139987,"name":"Stone floor","kind":"platform","floor":7,"bounds":[1046,1403,1206,1431],"sorting":0,"enabled":true},
+    {"id":2103348373,"name":"Stone floor","kind":"platform","floor":7,"bounds":[1206,1403,1366,1431],"sorting":0,"enabled":true},
+    {"id":533692273,"name":"Stone floor","kind":"platform","floor":7,"bounds":[1366,1403,1526,1431],"sorting":0,"enabled":true},
+    {"id":1216440535,"name":"Stone floor","kind":"platform","floor":7,"bounds":[1526,1403,1540,1431],"sorting":0,"enabled":true},
+    {"id":627227986,"name":"West return wall","kind":"wall","floor":7,"bounds":[58,1265.5,70,1416.5],"sorting":-1,"enabled":true},
+    {"id":1038243677,"name":"East return wall","kind":"wall","floor":7,"bounds":[1540,1265.5,1552,1416.5],"sorting":-1,"enabled":true},
+    {"id":20927142,"name":"Turn crate","kind":"crate","floor":7,"bounds":[845,1372,887,1403],"sorting":3,"enabled":true},
+    {"id":1072407320,"name":"Spikes 1","kind":"spikes","floor":7,"bounds":[609.5,1479,627.071,1501],"sorting":2,"enabled":true},
+    {"id":1356918575,"name":"Spikes 2","kind":"spikes","floor":7,"bounds":[626.071,1479,643.643,1501],"sorting":2,"enabled":true},
+    {"id":450529509,"name":"Spikes 3","kind":"spikes","floor":7,"bounds":[642.643,1479,660.214,1501],"sorting":2,"enabled":true},
+    {"id":1250845128,"name":"Spikes 4","kind":"spikes","floor":7,"bounds":[659.214,1479,676.786,1501],"sorting":2,"enabled":true},
+    {"id":1865423511,"name":"Spikes 5","kind":"spikes","floor":7,"bounds":[675.786,1479,693.357,1501],"sorting":2,"enabled":true},
+    {"id":1309711363,"name":"Spikes 6","kind":"spikes","floor":7,"bounds":[692.357,1479,709.929,1501],"sorting":2,"enabled":true},
+    {"id":1931768834,"name":"Spikes 7","kind":"spikes","floor":7,"bounds":[708.929,1479,726.5,1501],"sorting":2,"enabled":true},
+    {"id":460803802,"name":"West pressure plate","kind":"plate","floor":7,"bounds":[555,1399,605,1403],"sorting":2,"enabled":true},
+    {"id":821145372,"name":"East pressure plate","kind":"plate","floor":7,"bounds":[731,1399,781,1403],"sorting":2,"enabled":true},
+    {"id":141929946,"name":"Wolf pressure bridge","kind":"bridge","floor":7,"bounds":[610,1402,726,1412],"sorting":1,"enabled":true},
+    {"id":1865144989,"name":"Stone tread 1","kind":"main stair","floor":7,"bounds":[106,1402.5,130,1411.5],"sorting":1,"enabled":true},
+    {"id":383360190,"name":"Stone tread 2","kind":"main stair","floor":7,"bounds":[94.333,1421.833,118.333,1430.833],"sorting":1,"enabled":true},
+    {"id":1368999124,"name":"Stone tread 3","kind":"main stair","floor":7,"bounds":[82.667,1441.167,106.667,1450.167],"sorting":1,"enabled":true},
+    {"id":1261848485,"name":"Stone tread 1","kind":"main stair","floor":7,"bounds":[71,1460.5,95,1469.5],"sorting":1,"enabled":true},
+    {"id":522913178,"name":"Stone tread 2","kind":"main stair","floor":7,"bounds":[71,1477.833,95,1486.833],"sorting":1,"enabled":true},
+    {"id":130516916,"name":"Stone tread 3","kind":"main stair","floor":7,"bounds":[71,1495.167,95,1504.167],"sorting":1,"enabled":true},
+    {"id":697284824,"name":"Stone tread 1","kind":"main stair","floor":7,"bounds":[71,1512.5,95,1521.5],"sorting":1,"enabled":true},
+    {"id":306271910,"name":"Stone tread 2","kind":"main stair","floor":7,"bounds":[130.667,1537.167,154.667,1546.167],"sorting":1,"enabled":true},
+    {"id":228865505,"name":"Stone tread 3","kind":"main stair","floor":7,"bounds":[190.333,1561.833,214.333,1570.833],"sorting":1,"enabled":true},
+    {"id":1921408382,"name":"Stone floor","kind":"platform","floor":8,"bounds":[230,1587,390,1615],"sorting":0,"enabled":true},
+    {"id":1472738680,"name":"Stone floor","kind":"platform","floor":8,"bounds":[390,1587,550,1615],"sorting":0,"enabled":true},
+    {"id":1635294114,"name":"Stone floor","kind":"platform","floor":8,"bounds":[550,1587,570,1615],"sorting":0,"enabled":true},
+    {"id":1236100562,"name":"Stone floor","kind":"platform","floor":8,"bounds":[688,1587,848,1615],"sorting":0,"enabled":true},
+    {"id":1953925491,"name":"Stone floor","kind":"platform","floor":8,"bounds":[848,1587,1008,1615],"sorting":0,"enabled":true},
+    {"id":529898593,"name":"Stone floor","kind":"platform","floor":8,"bounds":[1008,1587,1168,1615],"sorting":0,"enabled":true},
+    {"id":1452663870,"name":"Stone floor","kind":"platform","floor":8,"bounds":[1168,1587,1328,1615],"sorting":0,"enabled":true},
+    {"id":595844269,"name":"Stone floor","kind":"platform","floor":8,"bounds":[1328,1587,1488,1615],"sorting":0,"enabled":true},
+    {"id":536780500,"name":"Stone floor","kind":"platform","floor":8,"bounds":[1488,1587,1520,1615],"sorting":0,"enabled":true},
+    {"id":1129965056,"name":"West return wall","kind":"wall","floor":8,"bounds":[218,1449.5,230,1600.5],"sorting":-1,"enabled":true},
+    {"id":61135356,"name":"East return wall","kind":"wall","floor":8,"bounds":[1568,1449.5,1580,1600.5],"sorting":-1,"enabled":true},
+    {"id":1598576486,"name":"Turn crate","kind":"crate","floor":8,"bounds":[830,1556,872,1587],"sorting":3,"enabled":true},
+    {"id":563777322,"name":"Spikes 1","kind":"spikes","floor":8,"bounds":[569.5,1663,587.357,1685],"sorting":2,"enabled":true},
+    {"id":826388488,"name":"Spikes 2","kind":"spikes","floor":8,"bounds":[586.357,1663,604.214,1685],"sorting":2,"enabled":true},
+    {"id":992756547,"name":"Spikes 3","kind":"spikes","floor":8,"bounds":[603.214,1663,621.071,1685],"sorting":2,"enabled":true},
+    {"id":5039135,"name":"Spikes 4","kind":"spikes","floor":8,"bounds":[620.071,1663,637.929,1685],"sorting":2,"enabled":true},
+    {"id":1381515878,"name":"Spikes 5","kind":"spikes","floor":8,"bounds":[636.929,1663,654.786,1685],"sorting":2,"enabled":true},
+    {"id":2118032179,"name":"Spikes 6","kind":"spikes","floor":8,"bounds":[653.786,1663,671.643,1685],"sorting":2,"enabled":true},
+    {"id":1325315243,"name":"Spikes 7","kind":"spikes","floor":8,"bounds":[670.643,1663,688.5,1685],"sorting":2,"enabled":true},
+    {"id":2066410512,"name":"West pressure plate","kind":"plate","floor":8,"bounds":[515,1583,565,1587],"sorting":2,"enabled":true},
+    {"id":838880771,"name":"East pressure plate","kind":"plate","floor":8,"bounds":[693,1583,743,1587],"sorting":2,"enabled":true},
+    {"id":1393568474,"name":"Wolf pressure bridge","kind":"bridge","floor":8,"bounds":[570,1586,688,1596],"sorting":1,"enabled":true},
+    {"id":249327421,"name":"Stone tread 1","kind":"main stair","floor":8,"bounds":[1508,1586.5,1532,1595.5],"sorting":1,"enabled":true},
+    {"id":1529386573,"name":"Stone tread 2","kind":"main stair","floor":8,"bounds":[1519.667,1605.833,1543.667,1614.833],"sorting":1,"enabled":true},
+    {"id":170655000,"name":"Stone tread 3","kind":"main stair","floor":8,"bounds":[1531.333,1625.167,1555.333,1634.167],"sorting":1,"enabled":true},
+    {"id":784298968,"name":"Stone tread 1","kind":"main stair","floor":8,"bounds":[1543,1644.5,1567,1653.5],"sorting":1,"enabled":true},
+    {"id":1276356658,"name":"Stone tread 2","kind":"main stair","floor":8,"bounds":[1543,1661.833,1567,1670.833],"sorting":1,"enabled":true},
+    {"id":379612634,"name":"Stone tread 3","kind":"main stair","floor":8,"bounds":[1543,1679.167,1567,1688.167],"sorting":1,"enabled":true},
+    {"id":740936938,"name":"Stone tread 1","kind":"main stair","floor":8,"bounds":[1543,1696.5,1567,1705.5],"sorting":1,"enabled":true},
+    {"id":865943188,"name":"Stone tread 2","kind":"main stair","floor":8,"bounds":[1515.333,1721.167,1539.333,1730.167],"sorting":1,"enabled":true},
+    {"id":1765476118,"name":"Stone tread 3","kind":"main stair","floor":8,"bounds":[1487.667,1745.833,1511.667,1754.833],"sorting":1,"enabled":true},
+    {"id":587991192,"name":"Stone floor","kind":"platform","floor":9,"bounds":[300,1771,460,1799],"sorting":0,"enabled":true},
+    {"id":1247571357,"name":"Stone floor","kind":"platform","floor":9,"bounds":[460,1771,620,1799],"sorting":0,"enabled":true},
+    {"id":1452962557,"name":"Stone floor","kind":"platform","floor":9,"bounds":[620,1771,780,1799],"sorting":0,"enabled":true},
+    {"id":35001933,"name":"Stone floor","kind":"platform","floor":9,"bounds":[780,1771,790,1799],"sorting":0,"enabled":true},
+    {"id":55369177,"name":"Stone floor","kind":"platform","floor":9,"bounds":[908,1771,1068,1799],"sorting":0,"enabled":true},
+    {"id":1800612411,"name":"Stone floor","kind":"platform","floor":9,"bounds":[1068,1771,1228,1799],"sorting":0,"enabled":true},
+    {"id":854896412,"name":"Stone floor","kind":"platform","floor":9,"bounds":[1228,1771,1388,1799],"sorting":0,"enabled":true},
+    {"id":1070056968,"name":"Stone floor","kind":"platform","floor":9,"bounds":[1388,1771,1520,1799],"sorting":0,"enabled":true},
+    {"id":1733414165,"name":"West return wall","kind":"wall","floor":9,"bounds":[240,1633.5,252,1784.5],"sorting":-1,"enabled":true},
+    {"id":362884990,"name":"East return wall","kind":"wall","floor":9,"bounds":[1520,1633.5,1532,1784.5],"sorting":-1,"enabled":true},
+    {"id":1738788961,"name":"Turn crate","kind":"crate","floor":9,"bounds":[1212,1740,1254,1771],"sorting":3,"enabled":true},
+    {"id":1779858690,"name":"Spikes 1","kind":"spikes","floor":9,"bounds":[789.5,1847,807.357,1869],"sorting":2,"enabled":true},
+    {"id":1388048566,"name":"Spikes 2","kind":"spikes","floor":9,"bounds":[806.357,1847,824.214,1869],"sorting":2,"enabled":true},
+    {"id":296981570,"name":"Spikes 3","kind":"spikes","floor":9,"bounds":[823.214,1847,841.071,1869],"sorting":2,"enabled":true},
+    {"id":1330833661,"name":"Spikes 4","kind":"spikes","floor":9,"bounds":[840.071,1847,857.929,1869],"sorting":2,"enabled":true},
+    {"id":683805411,"name":"Spikes 5","kind":"spikes","floor":9,"bounds":[856.929,1847,874.786,1869],"sorting":2,"enabled":true},
+    {"id":1701103105,"name":"Spikes 6","kind":"spikes","floor":9,"bounds":[873.786,1847,891.643,1869],"sorting":2,"enabled":true},
+    {"id":581931549,"name":"Spikes 7","kind":"spikes","floor":9,"bounds":[890.643,1847,908.5,1869],"sorting":2,"enabled":true},
+    {"id":842004636,"name":"West pressure plate","kind":"plate","floor":9,"bounds":[735,1767,785,1771],"sorting":2,"enabled":true},
+    {"id":1525923840,"name":"East pressure plate","kind":"plate","floor":9,"bounds":[913,1767,963,1771],"sorting":2,"enabled":true},
+    {"id":1542946836,"name":"Wolf pressure bridge","kind":"bridge","floor":9,"bounds":[790,1770,908,1780],"sorting":1,"enabled":true},
+    {"id":1138742877,"name":"Stone tread 1","kind":"main stair","floor":9,"bounds":[288,1770.5,312,1779.5],"sorting":1,"enabled":true},
+    {"id":1483185587,"name":"Stone tread 2","kind":"main stair","floor":9,"bounds":[276.333,1789.833,300.333,1798.833],"sorting":1,"enabled":true},
+    {"id":911819607,"name":"Stone tread 3","kind":"main stair","floor":9,"bounds":[264.667,1809.167,288.667,1818.167],"sorting":1,"enabled":true},
+    {"id":1098603287,"name":"Stone tread 1","kind":"main stair","floor":9,"bounds":[253,1828.5,277,1837.5],"sorting":1,"enabled":true},
+    {"id":1196761273,"name":"Stone tread 2","kind":"main stair","floor":9,"bounds":[253,1845.833,277,1854.833],"sorting":1,"enabled":true},
+    {"id":1889590283,"name":"Stone tread 3","kind":"main stair","floor":9,"bounds":[253,1863.167,277,1872.167],"sorting":1,"enabled":true},
+    {"id":78664453,"name":"Stone tread 1","kind":"main stair","floor":9,"bounds":[253,1880.5,277,1889.5],"sorting":1,"enabled":true},
+    {"id":71725196,"name":"Stone tread 2","kind":"main stair","floor":9,"bounds":[285.333,1905.167,309.333,1914.167],"sorting":1,"enabled":true},
+    {"id":221477689,"name":"Stone tread 3","kind":"main stair","floor":9,"bounds":[317.667,1929.833,341.667,1938.833],"sorting":1,"enabled":true},
+    {"id":1977178092,"name":"Stone floor","kind":"platform","floor":10,"bounds":[330,1955,490,1983],"sorting":0,"enabled":true},
+    {"id":1121117760,"name":"Stone floor","kind":"platform","floor":10,"bounds":[490,1955,650,1983],"sorting":0,"enabled":true},
+    {"id":289464490,"name":"Stone floor","kind":"platform","floor":10,"bounds":[650,1955,670,1983],"sorting":0,"enabled":true},
+    {"id":1520612038,"name":"Stone floor","kind":"platform","floor":10,"bounds":[786,1955,946,1983],"sorting":0,"enabled":true},
+    {"id":1614144172,"name":"Stone floor","kind":"platform","floor":10,"bounds":[946,1955,1106,1983],"sorting":0,"enabled":true},
+    {"id":1497982139,"name":"Stone floor","kind":"platform","floor":10,"bounds":[1106,1955,1266,1983],"sorting":0,"enabled":true},
+    {"id":368678160,"name":"Stone floor","kind":"platform","floor":10,"bounds":[1266,1955,1425,1983],"sorting":0,"enabled":true},
+    {"id":1589337387,"name":"West return wall","kind":"wall","floor":10,"bounds":[318,1817.5,330,1968.5],"sorting":-1,"enabled":true},
+    {"id":299162893,"name":"East return wall","kind":"wall","floor":10,"bounds":[1473,1817.5,1485,1968.5],"sorting":-1,"enabled":true},
+    {"id":1411006293,"name":"Turn crate","kind":"crate","floor":10,"bounds":[894,1924,936,1955],"sorting":3,"enabled":true},
+    {"id":788711652,"name":"Spikes 1","kind":"spikes","floor":10,"bounds":[669.5,2031,687.071,2053],"sorting":2,"enabled":true},
+    {"id":1237366665,"name":"Spikes 2","kind":"spikes","floor":10,"bounds":[686.071,2031,703.643,2053],"sorting":2,"enabled":true},
+    {"id":1828313213,"name":"Spikes 3","kind":"spikes","floor":10,"bounds":[702.643,2031,720.214,2053],"sorting":2,"enabled":true},
+    {"id":16989974,"name":"Spikes 4","kind":"spikes","floor":10,"bounds":[719.214,2031,736.786,2053],"sorting":2,"enabled":true},
+    {"id":1140111905,"name":"Spikes 5","kind":"spikes","floor":10,"bounds":[735.786,2031,753.357,2053],"sorting":2,"enabled":true},
+    {"id":1160513039,"name":"Spikes 6","kind":"spikes","floor":10,"bounds":[752.357,2031,769.929,2053],"sorting":2,"enabled":true},
+    {"id":2102528193,"name":"Spikes 7","kind":"spikes","floor":10,"bounds":[768.929,2031,786.5,2053],"sorting":2,"enabled":true},
+    {"id":1120436959,"name":"West pressure plate","kind":"plate","floor":10,"bounds":[615,1951,665,1955],"sorting":2,"enabled":true},
+    {"id":1572650849,"name":"East pressure plate","kind":"plate","floor":10,"bounds":[791,1951,841,1955],"sorting":2,"enabled":true},
+    {"id":2016890959,"name":"Wolf pressure bridge","kind":"bridge","floor":10,"bounds":[670,1954,786,1964],"sorting":1,"enabled":true},
+    {"id":1049031980,"name":"Stone tread 1","kind":"main stair","floor":10,"bounds":[1413,1954.5,1437,1963.5],"sorting":1,"enabled":true},
+    {"id":341862986,"name":"Stone tread 2","kind":"main stair","floor":10,"bounds":[1424.667,1973.833,1448.667,1982.833],"sorting":1,"enabled":true},
+    {"id":1289097774,"name":"Stone tread 3","kind":"main stair","floor":10,"bounds":[1436.333,1993.167,1460.333,2002.167],"sorting":1,"enabled":true},
+    {"id":50669889,"name":"Stone tread 1","kind":"main stair","floor":10,"bounds":[1448,2012.5,1472,2021.5],"sorting":1,"enabled":true},
+    {"id":1951766371,"name":"Stone tread 2","kind":"main stair","floor":10,"bounds":[1448,2029.833,1472,2038.833],"sorting":1,"enabled":true},
+    {"id":1544989105,"name":"Stone tread 3","kind":"main stair","floor":10,"bounds":[1448,2047.167,1472,2056.167],"sorting":1,"enabled":true},
+    {"id":534585173,"name":"Stone tread 1","kind":"main stair","floor":10,"bounds":[1448,2064.5,1472,2073.5],"sorting":1,"enabled":true},
+    {"id":1922784772,"name":"Stone tread 2","kind":"main stair","floor":10,"bounds":[1425.333,2089.167,1449.333,2098.167],"sorting":1,"enabled":true},
+    {"id":1993666768,"name":"Stone tread 3","kind":"main stair","floor":10,"bounds":[1402.667,2113.833,1426.667,2122.833],"sorting":1,"enabled":true},
+    {"id":1895284272,"name":"Stone floor","kind":"platform","floor":11,"bounds":[130,2139,290,2167],"sorting":0,"enabled":true},
+    {"id":707747102,"name":"Stone floor","kind":"platform","floor":11,"bounds":[290,2139,450,2167],"sorting":0,"enabled":true},
+    {"id":765022335,"name":"Stone floor","kind":"platform","floor":11,"bounds":[450,2139,610,2167],"sorting":0,"enabled":true},
+    {"id":965762769,"name":"Stone floor","kind":"platform","floor":11,"bounds":[610,2139,625,2167],"sorting":0,"enabled":true},
+    {"id":327971275,"name":"Stone floor","kind":"platform","floor":11,"bounds":[741,2139,901,2167],"sorting":0,"enabled":true},
+    {"id":297110159,"name":"Stone floor","kind":"platform","floor":11,"bounds":[901,2139,1061,2167],"sorting":0,"enabled":true},
+    {"id":1359971502,"name":"Stone floor","kind":"platform","floor":11,"bounds":[1061,2139,1221,2167],"sorting":0,"enabled":true},
+    {"id":910137366,"name":"Stone floor","kind":"platform","floor":11,"bounds":[1221,2139,1381,2167],"sorting":0,"enabled":true},
+    {"id":1344950818,"name":"Stone floor","kind":"platform","floor":11,"bounds":[1381,2139,1480,2167],"sorting":0,"enabled":true},
+    {"id":1239575557,"name":"West return wall","kind":"wall","floor":11,"bounds":[70,2001.5,82,2152.5],"sorting":-1,"enabled":true},
+    {"id":1950245357,"name":"East return wall","kind":"wall","floor":11,"bounds":[1480,2001.5,1492,2152.5],"sorting":-1,"enabled":true},
+    {"id":1220892826,"name":"Turn crate","kind":"crate","floor":11,"bounds":[1014,2108,1056,2139],"sorting":3,"enabled":true},
+    {"id":893017524,"name":"Spikes 1","kind":"spikes","floor":11,"bounds":[624.5,2215,642.071,2237],"sorting":2,"enabled":true},
+    {"id":996913940,"name":"Spikes 2","kind":"spikes","floor":11,"bounds":[641.071,2215,658.643,2237],"sorting":2,"enabled":true},
+    {"id":856291935,"name":"Spikes 3","kind":"spikes","floor":11,"bounds":[657.643,2215,675.214,2237],"sorting":2,"enabled":true},
+    {"id":712403730,"name":"Spikes 4","kind":"spikes","floor":11,"bounds":[674.214,2215,691.786,2237],"sorting":2,"enabled":true},
+    {"id":1294499565,"name":"Spikes 5","kind":"spikes","floor":11,"bounds":[690.786,2215,708.357,2237],"sorting":2,"enabled":true},
+    {"id":520285469,"name":"Spikes 6","kind":"spikes","floor":11,"bounds":[707.357,2215,724.929,2237],"sorting":2,"enabled":true},
+    {"id":372370147,"name":"Spikes 7","kind":"spikes","floor":11,"bounds":[723.929,2215,741.5,2237],"sorting":2,"enabled":true},
+    {"id":263956602,"name":"West pressure plate","kind":"plate","floor":11,"bounds":[570,2135,620,2139],"sorting":2,"enabled":true},
+    {"id":939931541,"name":"East pressure plate","kind":"plate","floor":11,"bounds":[746,2135,796,2139],"sorting":2,"enabled":true},
+    {"id":1951559021,"name":"Wolf pressure bridge","kind":"bridge","floor":11,"bounds":[625,2138,741,2148],"sorting":1,"enabled":true},
+    {"id":991520072,"name":"Stone tread 1","kind":"main stair","floor":11,"bounds":[118,2138.5,142,2147.5],"sorting":1,"enabled":true},
+    {"id":601970117,"name":"Stone tread 2","kind":"main stair","floor":11,"bounds":[106.333,2157.833,130.333,2166.833],"sorting":1,"enabled":true},
+    {"id":1336600851,"name":"Stone tread 3","kind":"main stair","floor":11,"bounds":[94.667,2177.167,118.667,2186.167],"sorting":1,"enabled":true},
+    {"id":889564351,"name":"Stone tread 1","kind":"main stair","floor":11,"bounds":[83,2196.5,107,2205.5],"sorting":1,"enabled":true},
+    {"id":2037557927,"name":"Stone tread 2","kind":"main stair","floor":11,"bounds":[83,2213.833,107,2222.833],"sorting":1,"enabled":true},
+    {"id":1470027807,"name":"Stone tread 3","kind":"main stair","floor":11,"bounds":[83,2231.167,107,2240.167],"sorting":1,"enabled":true},
+    {"id":271286806,"name":"Stone tread 1","kind":"main stair","floor":11,"bounds":[83,2248.5,107,2257.5],"sorting":1,"enabled":true},
+    {"id":64332515,"name":"Stone tread 2","kind":"main stair","floor":11,"bounds":[145.333,2273.167,169.333,2282.167],"sorting":1,"enabled":true},
+    {"id":1029112758,"name":"Stone tread 3","kind":"main stair","floor":11,"bounds":[207.667,2297.833,231.667,2306.833],"sorting":1,"enabled":true},
+    {"id":1052651524,"name":"Stone floor","kind":"platform","floor":12,"bounds":[250,2323,410,2351],"sorting":0,"enabled":true},
+    {"id":1647553831,"name":"Stone floor","kind":"platform","floor":12,"bounds":[410,2323,570,2351],"sorting":0,"enabled":true},
+    {"id":44932473,"name":"Stone floor","kind":"platform","floor":12,"bounds":[570,2323,730,2351],"sorting":0,"enabled":true},
+    {"id":1155736943,"name":"Stone floor","kind":"platform","floor":12,"bounds":[730,2323,745,2351],"sorting":0,"enabled":true},
+    {"id":871736087,"name":"Stone floor","kind":"platform","floor":12,"bounds":[861,2323,1021,2351],"sorting":0,"enabled":true},
+    {"id":1269178507,"name":"Stone floor","kind":"platform","floor":12,"bounds":[1021,2323,1181,2351],"sorting":0,"enabled":true},
+    {"id":1100818058,"name":"Stone floor","kind":"platform","floor":12,"bounds":[1181,2323,1341,2351],"sorting":0,"enabled":true},
+    {"id":789746353,"name":"Stone floor","kind":"platform","floor":12,"bounds":[1341,2323,1460,2351],"sorting":0,"enabled":true},
+    {"id":1511053363,"name":"West return wall","kind":"wall","floor":12,"bounds":[238,2185.5,250,2336.5],"sorting":-1,"enabled":true},
+    {"id":541595355,"name":"East return wall","kind":"wall","floor":12,"bounds":[1508,2185.5,1520,2336.5],"sorting":-1,"enabled":true},
+    {"id":1669873732,"name":"Turn crate","kind":"crate","floor":12,"bounds":[984,2292,1026,2323],"sorting":3,"enabled":true},
+    {"id":1141491487,"name":"Spikes 1","kind":"spikes","floor":12,"bounds":[674.5,2399,708.592,2421],"sorting":2,"enabled":true},
+    {"id":1705080855,"name":"Spikes 2","kind":"spikes","floor":12,"bounds":[706.651,2399,740.743,2421],"sorting":2,"enabled":true},
+    {"id":385436354,"name":"Spikes 3","kind":"spikes","floor":12,"bounds":[738.803,2399,772.894,2421],"sorting":2,"enabled":true},
+    {"id":663882158,"name":"Spikes 4","kind":"spikes","floor":12,"bounds":[770.954,2399,805.046,2421],"sorting":2,"enabled":true},
+    {"id":1775835672,"name":"Spikes 5","kind":"spikes","floor":12,"bounds":[803.106,2399,837.197,2421],"sorting":2,"enabled":true},
+    {"id":1798505219,"name":"Spikes 6","kind":"spikes","floor":12,"bounds":[835.257,2399,869.349,2421],"sorting":2,"enabled":true},
+    {"id":100046229,"name":"Spikes 7","kind":"spikes","floor":12,"bounds":[867.408,2399,901.5,2421],"sorting":2,"enabled":true},
+    {"id":1179157535,"name":"West pressure plate","kind":"plate","floor":12,"bounds":[690,2319,740,2323],"sorting":2,"enabled":true},
+    {"id":2005083395,"name":"East pressure plate","kind":"plate","floor":12,"bounds":[866,2319,916,2323],"sorting":2,"enabled":true},
+    {"id":618482460,"name":"Wolf pressure bridge","kind":"bridge","floor":12,"bounds":[745,2322,861,2332],"sorting":1,"enabled":true},
+    {"id":1588152022,"name":"Stone tread 1","kind":"main stair","floor":12,"bounds":[1448,2322.5,1472,2331.5],"sorting":1,"enabled":true},
+    {"id":25480179,"name":"Stone tread 2","kind":"main stair","floor":12,"bounds":[1459.667,2341.833,1483.667,2350.833],"sorting":1,"enabled":true},
+    {"id":316668585,"name":"Stone tread 3","kind":"main stair","floor":12,"bounds":[1471.333,2361.167,1495.333,2370.167],"sorting":1,"enabled":true},
+    {"id":915226620,"name":"Stone tread 1","kind":"main stair","floor":12,"bounds":[1483,2429.674,1507,2438.674],"sorting":1,"enabled":true},
+    {"id":160652136,"name":"Stone tread 2","kind":"main stair","floor":12,"bounds":[1483,2447.007,1507,2456.007],"sorting":1,"enabled":true},
+    {"id":763968086,"name":"Stone tread 3","kind":"main stair","floor":12,"bounds":[1483,2464.341,1507,2473.341],"sorting":1,"enabled":true},
+    {"id":797049980,"name":"Stone tread 1","kind":"main stair","floor":12,"bounds":[1483,2525.761,1507,2534.761],"sorting":1,"enabled":true},
+    {"id":1143738971,"name":"Stone tread 2","kind":"main stair","floor":12,"bounds":[1448.667,2550.427,1472.667,2559.427],"sorting":1,"enabled":true},
+    {"id":40450544,"name":"Stone tread 3","kind":"main stair","floor":12,"bounds":[1414.333,2575.094,1438.333,2584.094],"sorting":1,"enabled":true},
+    {"id":1723046090,"name":"Stone floor","kind":"platform","floor":13,"bounds":[345,2663,441.5,2691],"sorting":0,"enabled":true},
+    {"id":443871595,"name":"Stone floor","kind":"platform","floor":13,"bounds":[441.5,2663,538,2691],"sorting":0,"enabled":true},
+    {"id":1204714359,"name":"Stone floor","kind":"platform","floor":13,"bounds":[812,2663,937.6,2691],"sorting":0,"enabled":true},
+    {"id":1999437680,"name":"Stone floor","kind":"platform","floor":13,"bounds":[937.6,2663,1063.2,2691],"sorting":0,"enabled":true},
+    {"id":1303785904,"name":"Stone floor","kind":"platform","floor":13,"bounds":[1063.2,2663,1188.8,2691],"sorting":0,"enabled":true},
+    {"id":575661314,"name":"Stone floor","kind":"platform","floor":13,"bounds":[1188.8,2663,1314.4,2691],"sorting":0,"enabled":true},
+    {"id":194472104,"name":"Stone floor","kind":"platform","floor":13,"bounds":[1314.4,2663,1440,2691],"sorting":0,"enabled":true},
+    {"id":2111368979,"name":"West return wall","kind":"wall","floor":13,"bounds":[333,2525.5,345,2676.5],"sorting":-1,"enabled":true},
+    {"id":1441226291,"name":"East return wall","kind":"wall","floor":13,"bounds":[1440,2525.5,1452,2676.5],"sorting":-1,"enabled":true},
+    {"id":2012000129,"name":"Spikes 1","kind":"spikes","floor":13,"bounds":[537.5,2739,578.766,2761],"sorting":2,"enabled":true},
+    {"id":2012000132,"name":"Spikes 2","kind":"spikes","floor":13,"bounds":[576.456,2739,617.722,2761],"sorting":2,"enabled":true},
+    {"id":2012000135,"name":"Spikes 3","kind":"spikes","floor":13,"bounds":[615.411,2739,656.678,2761],"sorting":2,"enabled":true},
+    {"id":2012000138,"name":"Spikes 4","kind":"spikes","floor":13,"bounds":[654.367,2739,695.633,2761],"sorting":2,"enabled":true},
+    {"id":2012000141,"name":"Spikes 5","kind":"spikes","floor":13,"bounds":[693.322,2739,734.589,2761],"sorting":2,"enabled":true},
+    {"id":2012000144,"name":"Spikes 6","kind":"spikes","floor":13,"bounds":[732.278,2739,773.544,2761],"sorting":2,"enabled":true},
+    {"id":2012000147,"name":"Spikes 7","kind":"spikes","floor":13,"bounds":[771.234,2739,812.5,2761],"sorting":2,"enabled":true},
+    {"id":53819860,"name":"Stone tread 1","kind":"branch stair","floor":0,"bounds":[1213,114.5,1237,123.5],"sorting":1,"enabled":true},
+    {"id":791753542,"name":"Stone tread 2","kind":"branch stair","floor":0,"bounds":[1198.333,131.5,1222.333,140.5],"sorting":1,"enabled":true},
+    {"id":1834222503,"name":"Stone tread 3","kind":"branch stair","floor":0,"bounds":[1183.667,148.5,1207.667,157.5],"sorting":1,"enabled":true},
+    {"id":1321432504,"name":"Stair direction","kind":"branch stair","floor":0,"bounds":[1212.1,96.674,1237.9,109.326],"sorting":3,"enabled":true},
+    {"id":1857393235,"name":"Stone tread 1","kind":"branch stair","floor":0,"bounds":[1169,165.5,1193,174.5],"sorting":1,"enabled":true},
+    {"id":1709759378,"name":"Stone tread 2","kind":"branch stair","floor":0,"bounds":[1151.667,186.833,1175.667,195.833],"sorting":1,"enabled":true},
+    {"id":1517356743,"name":"Stone tread 3","kind":"branch stair","floor":0,"bounds":[1134.333,208.167,1158.333,217.167],"sorting":1,"enabled":true},
+    {"id":1687026561,"name":"Stone tread 1","kind":"branch stair","floor":0,"bounds":[1117,229.5,1141,238.5],"sorting":1,"enabled":true},
+    {"id":845261037,"name":"Stone tread 2","kind":"branch stair","floor":0,"bounds":[1096.333,252.5,1120.333,261.5],"sorting":1,"enabled":true},
+    {"id":675219505,"name":"Stone tread 3","kind":"branch stair","floor":0,"bounds":[1075.667,275.5,1099.667,284.5],"sorting":1,"enabled":true},
+    {"id":1263013426,"name":"Stone tread 1","kind":"branch stair","floor":1,"bounds":[998,298.5,1022,307.5],"sorting":1,"enabled":true},
+    {"id":2124529582,"name":"Stone tread 2","kind":"branch stair","floor":1,"bounds":[1012.667,315.5,1036.667,324.5],"sorting":1,"enabled":true},
+    {"id":2127710492,"name":"Stone tread 3","kind":"branch stair","floor":1,"bounds":[1027.333,332.5,1051.333,341.5],"sorting":1,"enabled":true},
+    {"id":1855395201,"name":"Stair direction","kind":"branch stair","floor":1,"bounds":[997.1,280.674,1022.9,293.326],"sorting":3,"enabled":true},
+    {"id":556018424,"name":"Stone tread 1","kind":"branch stair","floor":1,"bounds":[1042,349.5,1066,358.5],"sorting":1,"enabled":true},
+    {"id":808721461,"name":"Stone tread 2","kind":"branch stair","floor":1,"bounds":[1059.333,370.833,1083.333,379.833],"sorting":1,"enabled":true},
+    {"id":1944629390,"name":"Stone tread 3","kind":"branch stair","floor":1,"bounds":[1076.667,392.167,1100.667,401.167],"sorting":1,"enabled":true},
+    {"id":1678680564,"name":"Stone tread 1","kind":"branch stair","floor":1,"bounds":[1094,413.5,1118,422.5],"sorting":1,"enabled":true},
+    {"id":1169212929,"name":"Stone tread 2","kind":"branch stair","floor":1,"bounds":[1114.667,436.5,1138.667,445.5],"sorting":1,"enabled":true},
+    {"id":1145990348,"name":"Stone tread 3","kind":"branch stair","floor":1,"bounds":[1135.333,459.5,1159.333,468.5],"sorting":1,"enabled":true},
+    {"id":21492113,"name":"Stone tread 1","kind":"branch stair","floor":2,"bounds":[1058,482.5,1082,491.5],"sorting":1,"enabled":true},
+    {"id":951789821,"name":"Stone tread 2","kind":"branch stair","floor":2,"bounds":[1043.333,499.5,1067.333,508.5],"sorting":1,"enabled":true},
+    {"id":1888820393,"name":"Stone tread 3","kind":"branch stair","floor":2,"bounds":[1028.667,516.5,1052.667,525.5],"sorting":1,"enabled":true},
+    {"id":350464329,"name":"Stair direction","kind":"branch stair","floor":2,"bounds":[1057.1,464.674,1082.9,477.326],"sorting":3,"enabled":true},
+    {"id":1577245828,"name":"Stone tread 1","kind":"branch stair","floor":2,"bounds":[1014,533.5,1038,542.5],"sorting":1,"enabled":true},
+    {"id":66911691,"name":"Stone tread 2","kind":"branch stair","floor":2,"bounds":[996.667,554.833,1020.667,563.833],"sorting":1,"enabled":true},
+    {"id":697189651,"name":"Stone tread 3","kind":"branch stair","floor":2,"bounds":[979.333,576.167,1003.333,585.167],"sorting":1,"enabled":true},
+    {"id":1756799656,"name":"Stone tread 1","kind":"branch stair","floor":2,"bounds":[962,597.5,986,606.5],"sorting":1,"enabled":true},
+    {"id":183764366,"name":"Stone tread 2","kind":"branch stair","floor":2,"bounds":[941.333,620.5,965.333,629.5],"sorting":1,"enabled":true},
+    {"id":1040489098,"name":"Stone tread 3","kind":"branch stair","floor":2,"bounds":[920.667,643.5,944.667,652.5],"sorting":1,"enabled":true},
+    {"id":1401077586,"name":"Stone tread 1","kind":"branch stair","floor":6,"bounds":[1073,1218.5,1097,1227.5],"sorting":1,"enabled":true},
+    {"id":1890034649,"name":"Stone tread 2","kind":"branch stair","floor":6,"bounds":[1087.667,1235.5,1111.667,1244.5],"sorting":1,"enabled":true},
+    {"id":1803925854,"name":"Stone tread 3","kind":"branch stair","floor":6,"bounds":[1102.333,1252.5,1126.333,1261.5],"sorting":1,"enabled":true},
+    {"id":349813378,"name":"Stair direction","kind":"branch stair","floor":6,"bounds":[1072.1,1200.674,1097.9,1213.326],"sorting":3,"enabled":true},
+    {"id":1670321863,"name":"Stone tread 1","kind":"branch stair","floor":6,"bounds":[1117,1269.5,1141,1278.5],"sorting":1,"enabled":true},
+    {"id":2079365751,"name":"Stone tread 2","kind":"branch stair","floor":6,"bounds":[1134.333,1290.833,1158.333,1299.833],"sorting":1,"enabled":true},
+    {"id":844537336,"name":"Stone tread 3","kind":"branch stair","floor":6,"bounds":[1151.667,1312.167,1175.667,1321.167],"sorting":1,"enabled":true},
+    {"id":230859964,"name":"Stone tread 1","kind":"branch stair","floor":6,"bounds":[1169,1333.5,1193,1342.5],"sorting":1,"enabled":true},
+    {"id":1004422713,"name":"Stone tread 2","kind":"branch stair","floor":6,"bounds":[1189.667,1356.5,1213.667,1365.5],"sorting":1,"enabled":true},
+    {"id":1609516570,"name":"Stone tread 3","kind":"branch stair","floor":6,"bounds":[1210.333,1379.5,1234.333,1388.5],"sorting":1,"enabled":true},
+    {"id":319331930,"name":"Stone tread 1","kind":"branch stair","floor":8,"bounds":[1048,1586.5,1072,1595.5],"sorting":1,"enabled":true},
+    {"id":1147782154,"name":"Stone tread 2","kind":"branch stair","floor":8,"bounds":[1062.667,1603.5,1086.667,1612.5],"sorting":1,"enabled":true},
+    {"id":893451157,"name":"Stone tread 3","kind":"branch stair","floor":8,"bounds":[1077.333,1620.5,1101.333,1629.5],"sorting":1,"enabled":true},
+    {"id":137603772,"name":"Stair direction","kind":"branch stair","floor":8,"bounds":[1047.1,1568.674,1072.9,1581.326],"sorting":3,"enabled":true},
+    {"id":1725100372,"name":"Stone tread 1","kind":"branch stair","floor":8,"bounds":[1092,1637.5,1116,1646.5],"sorting":1,"enabled":true},
+    {"id":1107269171,"name":"Stone tread 2","kind":"branch stair","floor":8,"bounds":[1109.333,1658.833,1133.333,1667.833],"sorting":1,"enabled":true},
+    {"id":583567698,"name":"Stone tread 3","kind":"branch stair","floor":8,"bounds":[1126.667,1680.167,1150.667,1689.167],"sorting":1,"enabled":true},
+    {"id":1055079723,"name":"Stone tread 1","kind":"branch stair","floor":8,"bounds":[1144,1701.5,1168,1710.5],"sorting":1,"enabled":true},
+    {"id":946567161,"name":"Stone tread 2","kind":"branch stair","floor":8,"bounds":[1164.667,1724.5,1188.667,1733.5],"sorting":1,"enabled":true},
+    {"id":2113942453,"name":"Stone tread 3","kind":"branch stair","floor":8,"bounds":[1185.333,1747.5,1209.333,1756.5],"sorting":1,"enabled":true},
+    {"id":1270736562,"name":"Stone tread 1","kind":"branch stair","floor":10,"bounds":[1123,1954.5,1147,1963.5],"sorting":1,"enabled":true},
+    {"id":283983006,"name":"Stone tread 2","kind":"branch stair","floor":10,"bounds":[1137.667,1971.5,1161.667,1980.5],"sorting":1,"enabled":true},
+    {"id":521575591,"name":"Stone tread 3","kind":"branch stair","floor":10,"bounds":[1152.333,1988.5,1176.333,1997.5],"sorting":1,"enabled":true},
+    {"id":1702222434,"name":"Stair direction","kind":"branch stair","floor":10,"bounds":[1122.1,1936.674,1147.9,1949.326],"sorting":3,"enabled":true},
+    {"id":1850484510,"name":"Stone tread 1","kind":"branch stair","floor":10,"bounds":[1167,2005.5,1191,2014.5],"sorting":1,"enabled":true},
+    {"id":1510216634,"name":"Stone tread 2","kind":"branch stair","floor":10,"bounds":[1184.333,2026.833,1208.333,2035.833],"sorting":1,"enabled":true},
+    {"id":675451773,"name":"Stone tread 3","kind":"branch stair","floor":10,"bounds":[1201.667,2048.167,1225.667,2057.167],"sorting":1,"enabled":true},
+    {"id":992078777,"name":"Stone tread 1","kind":"branch stair","floor":10,"bounds":[1219,2069.5,1243,2078.5],"sorting":1,"enabled":true},
+    {"id":767287804,"name":"Stone tread 2","kind":"branch stair","floor":10,"bounds":[1239.667,2092.5,1263.667,2101.5],"sorting":1,"enabled":true},
+    {"id":831251260,"name":"Stone tread 3","kind":"branch stair","floor":10,"bounds":[1260.333,2115.5,1284.333,2124.5],"sorting":1,"enabled":true},
+    {"id":719937186,"name":"Stone tread 1","kind":"branch stair","floor":12,"bounds":[1118,2322.5,1142,2331.5],"sorting":1,"enabled":true},
+    {"id":1723023494,"name":"Stone tread 2","kind":"branch stair","floor":12,"bounds":[1132.667,2339.5,1156.667,2348.5],"sorting":1,"enabled":true},
+    {"id":214938797,"name":"Stone tread 3","kind":"branch stair","floor":12,"bounds":[1147.333,2356.5,1171.333,2365.5],"sorting":1,"enabled":true},
+    {"id":545043111,"name":"Stair direction","kind":"branch stair","floor":12,"bounds":[1117.1,2304.674,1142.9,2317.326],"sorting":3,"enabled":true},
+    {"id":214752071,"name":"Stone tread 1","kind":"branch stair","floor":12,"bounds":[1162,2416.739,1186,2425.739],"sorting":1,"enabled":true},
+    {"id":871624078,"name":"Stone tread 2","kind":"branch stair","floor":12,"bounds":[1179.333,2438.073,1203.333,2447.073],"sorting":1,"enabled":true},
+    {"id":945761001,"name":"Stone tread 3","kind":"branch stair","floor":12,"bounds":[1196.667,2459.406,1220.667,2468.406],"sorting":1,"enabled":true},
+    {"id":1061165081,"name":"Stone tread 1","kind":"branch stair","floor":12,"bounds":[1214,2535,1238,2544],"sorting":1,"enabled":true},
+    {"id":1440472969,"name":"Stone tread 2","kind":"branch stair","floor":12,"bounds":[1234.667,2558,1258.667,2567],"sorting":1,"enabled":true},
+    {"id":85518577,"name":"Stone tread 3","kind":"branch stair","floor":12,"bounds":[1255.333,2581,1279.333,2590],"sorting":1,"enabled":true},
+    {"id":2012000002,"name":"Jump Refill 01 - Red +1","kind":"refill","floor":0,"bounds":[610.6,82.6,639.4,111.4],"sorting":4,"enabled":true},
+    {"id":2012000005,"name":"Jump Refill 02 - Yellow +1","kind":"refill","floor":0,"bounds":[959.6,82.6,988.4,111.4],"sorting":4,"enabled":true},
+    {"id":2012000008,"name":"Jump Refill 03 - Blue +1","kind":"refill","floor":0,"bounds":[1105.6,82.6,1134.4,111.4],"sorting":4,"enabled":true},
+    {"id":2012000011,"name":"Jump Refill 04 - Green +1","kind":"refill","floor":0,"bounds":[1355.6,82.6,1384.4,111.4],"sorting":4,"enabled":true},
+    {"id":2012000014,"name":"Jump Refill 05 - Blue +1","kind":"refill","floor":1,"bounds":[910.6,266.6,939.4,295.4],"sorting":4,"enabled":true},
+    {"id":2012000017,"name":"Jump Refill 06 - Red +1","kind":"refill","floor":1,"bounds":[408.6,266.6,437.4,295.4],"sorting":4,"enabled":true},
+    {"id":2012000020,"name":"Jump Refill 07 - Red +1","kind":"refill","floor":2,"bounds":[365.6,450.6,394.4,479.4],"sorting":4,"enabled":true},
+    {"id":2012000023,"name":"Jump Refill 08 - Green +1","kind":"refill","floor":2,"bounds":[460.6,450.6,489.4,479.4],"sorting":4,"enabled":true},
+    {"id":2012000026,"name":"Jump Refill 09 - Blue +1","kind":"refill","floor":2,"bounds":[1295.6,450.6,1324.4,479.4],"sorting":4,"enabled":true},
+    {"id":2012000029,"name":"Jump Refill 10 - Yellow +1","kind":"refill","floor":2,"bounds":[1185.6,450.6,1214.4,479.4],"sorting":4,"enabled":true},
+    {"id":2012000032,"name":"Jump Refill 11 - Green +1","kind":"refill","floor":3,"bounds":[430.6,634.6,459.4,663.4],"sorting":4,"enabled":true},
+    {"id":2012000035,"name":"Jump Refill 12 - Yellow +1","kind":"refill","floor":3,"bounds":[822.6,634.6,851.4,663.4],"sorting":4,"enabled":true},
+    {"id":2012000038,"name":"Jump Refill 13 - Blue +1","kind":"refill","floor":4,"bounds":[911.6,818.6,940.4,847.4],"sorting":4,"enabled":true},
+    {"id":2012000041,"name":"Jump Refill 14 - Red +1","kind":"refill","floor":5,"bounds":[590.6,1002.6,619.4,1031.4],"sorting":4,"enabled":true},
+    {"id":2012000044,"name":"Jump Refill 15 - Green +1","kind":"refill","floor":5,"bounds":[841.6,1002.6,870.4,1031.4],"sorting":4,"enabled":true},
+    {"id":2012000047,"name":"Jump Refill 16 - Blue +1","kind":"refill","floor":5,"bounds":[1145.6,1002.6,1174.4,1031.4],"sorting":4,"enabled":true},
+    {"id":2012000050,"name":"Jump Refill 17 - Yellow +1","kind":"refill","floor":6,"bounds":[465.6,1186.6,494.4,1215.4],"sorting":4,"enabled":true},
+    {"id":2012000053,"name":"Jump Refill 18 - Blue +1","kind":"refill","floor":6,"bounds":[751.6,1098.6,780.4,1127.4],"sorting":4,"enabled":true},
+    {"id":2012000056,"name":"Jump Refill 19 - Green +1","kind":"refill","floor":6,"bounds":[995.6,1186.6,1024.4,1215.4],"sorting":4,"enabled":true},
+    {"id":2012000059,"name":"Jump Refill 20 - Yellow +1","kind":"refill","floor":7,"bounds":[530.6,1370.6,559.4,1399.4],"sorting":4,"enabled":true},
+    {"id":2012000062,"name":"Jump Refill 21 - Red +1","kind":"refill","floor":7,"bounds":[1070.6,1370.6,1099.4,1399.4],"sorting":4,"enabled":true},
+    {"id":2012000065,"name":"Jump Refill 22 - Blue +1","kind":"refill","floor":8,"bounds":[705.6,1554.6,734.4,1583.4],"sorting":4,"enabled":true},
+    {"id":2012000068,"name":"Jump Refill 23 - Green +1","kind":"refill","floor":8,"bounds":[1015.6,1554.6,1044.4,1583.4],"sorting":4,"enabled":true},
+    {"id":2012000071,"name":"Jump Refill 24 - Yellow +1","kind":"refill","floor":9,"bounds":[1345.6,1738.6,1374.4,1767.4],"sorting":4,"enabled":true},
+    {"id":2012000074,"name":"Jump Refill 25 - Red +1","kind":"refill","floor":10,"bounds":[447.6,1922.6,476.4,1951.4],"sorting":4,"enabled":true},
+    {"id":2012000077,"name":"Jump Refill 26 - Yellow +1","kind":"refill","floor":10,"bounds":[811.6,1922.6,840.4,1951.4],"sorting":4,"enabled":true},
+    {"id":2012000080,"name":"Jump Refill 27 - Blue +1","kind":"refill","floor":10,"bounds":[1095.6,1922.6,1124.4,1951.4],"sorting":4,"enabled":true},
+    {"id":2012000083,"name":"Jump Refill 28 - Yellow +1","kind":"refill","floor":11,"bounds":[535.6,2106.6,564.4,2135.4],"sorting":4,"enabled":true},
+    {"id":2012000086,"name":"Jump Refill 29 - Green +1","kind":"refill","floor":11,"bounds":[790.6,2106.6,819.4,2135.4],"sorting":4,"enabled":true},
+    {"id":2012000089,"name":"Jump Refill 30 - Blue +1","kind":"refill","floor":11,"bounds":[1200.6,2106.6,1229.4,2135.4],"sorting":4,"enabled":true},
+    {"id":2012000092,"name":"Jump Refill 31 - Red +1","kind":"refill","floor":12,"bounds":[510.6,2290.6,539.4,2319.4],"sorting":4,"enabled":true},
+    {"id":2012000095,"name":"Jump Refill 32 - Green +1","kind":"refill","floor":12,"bounds":[906.6,2290.6,935.4,2319.4],"sorting":4,"enabled":true},
+    {"id":2012000098,"name":"Jump Refill 33 - Yellow +1","kind":"refill","floor":12,"bounds":[1129.6,2290.6,1158.4,2319.4],"sorting":4,"enabled":true},
+    {"id":2012000101,"name":"Jump Refill 34 - Blue +1","kind":"refill","floor":13,"bounds":[970.6,2630.6,999.4,2659.4],"sorting":4,"enabled":true},
+    {"id":2012000150,"name":"Jump Refill 35 - Blue +1 (Exit chasm)","kind":"refill","floor":13,"bounds":[693.6,2543.6,722.4,2572.4],"sorting":4,"enabled":true},
+    {"id":1289528763,"name":"Exit","kind":"exit","floor":13,"bounds":[393,2567.281,457,2633.281],"sorting":2,"enabled":true}
+  ]
+};
+const map = COURSE.layout;
+const STEP = 1 / 120;
+const GRAVITY = 1850, JUMP_SPEED = 670, STAY_ON_FLOOR = -2;
+const PURSUIT_WOLF = 3, PURSUIT_START_FLOOR = 4;
+const SIDE_STAIRS = [[0,-1,15],[1,1,15],[2,-1,15],[6,1,10],[8,1,5],[10,1,9],[12,1,6]];
+const DEEP_SPEEDS = [318,252,307,248];
+const WOLF_STARTS = [[0,1,235],[0,-1,207],[2,1,156],[3,-1,151]];
+const COLORS = ['#ed7167','#69aaf0','#f0d071','#72c991'];
+const COLOR_NAMES = ['빨강','파랑','노랑','초록'];
+const WORLD_W = 1680, WORLD_H = 2820;
+const capacityFor = (count,slot) => slot < count ? Math.floor(4/count)+(slot < 4%count ? 1 : 0) : 0;
+const recoverySlot = (color,count) => count===2&&color===2?1:count<4&&color===3?0:color;
+const clamp = (value,low,high) => Math.max(low,Math.min(high,value));
+
+class MazeRun {
+  constructor(players) {
+    this.players=players;
+    this.capacity=COLORS.map((_,slot)=>capacityFor(players,slot));
+    this.remaining=this.capacity.slice();
+    this.playerStairs=map.floors.map(()=>STAY_ON_FLOOR);
+    this.tick=0;
+    this.result='playing';
+    this.bridges=0;
+    this.usedRefills=0n;
+    this.lastFloorEntrySide=-1;
+    this.player=this.spawn(0,0,1,245);
+    this.wolves=WOLF_STARTS.map(([floor,direction,speed],i)=>this.spawn(i+1,floor,direction,speed));
+    this.wolves[0].openingRun=true;
+  }
+
+  spawn(index,floor,direction,speed) {
+    const [x,y]=map.spawns[index];
+    return {x,y,floor,direction,speed,velocity:0,grounded:Math.abs(y-this.groundY(x,floor))<.01,
+      out:false,openingRun:false,onStair:false,turned:false,side:-1,stairProgress:0,lift:0,liftSpeed:0,lastCrate:-1,nextPursuitTurn:0};
+  }
+
+  jump(slot) {
+    if(this.result!=='playing'||slot<0||slot>=this.remaining.length||!this.remaining[slot])return false;
+    this.remaining[slot]--;
+    if(this.player.onStair)this.player.liftSpeed=JUMP_SPEED;
+    else {this.player.velocity=-JUMP_SPEED;this.player.grounded=false;}
+    return true;
+  }
+
+  step() {
+    if(this.result!=='playing')return;
+    this.tick++;
+    this.updateBridges();
+    for(let i=0;i<this.wolves.length;i++){
+      const wolf=this.wolves[i];
+      if(wolf.out)continue;
+      if(i===PURSUIT_WOLF&&(wolf.floor>=PURSUIT_START_FLOOR||this.player.floor>=PURSUIT_START_FLOOR)){
+        this.movePursuitWolf(wolf);continue;
+      }
+      if(wolf.openingRun){
+        if(wolf.floor===0&&wolf.x<780)wolf.speed=400;
+        else{wolf.openingRun=false;wolf.speed=235;}
+      }
+      if(wolf.floor>=5)wolf.speed=DEEP_SPEEDS[i];
+      this.move(wolf,i);
+    }
+    this.move(this.player,-1);
+    if(this.result!=='playing')return;
+    this.collectRefills();
+    const player=this.player;
+    for(const wolf of this.wolves){
+      if(!wolf.out&&Math.abs(wolf.x-player.x)<29&&player.y>wolf.y-31&&player.y-33<wolf.y-4){
+        this.result='wolf';return;
+      }
+    }
+    if(player.floor===map.floors.length-1&&Math.abs(player.x-map.exit[0])<14&&player.y>=map.exit[1]-28&&player.y<=map.exit[1]+35)this.result='cleared';
+  }
+
+  movePursuitWolf(wolf) {
+    const floorsBehind=this.player.floor-wolf.floor;
+    if(floorsBehind<0){this.move(wolf,PURSUIT_WOLF,STAY_ON_FLOOR);return;}
+    if(floorsBehind>0){
+      let stair=this.playerStairs[wolf.floor];
+      if(stair===STAY_ON_FLOOR||floorsBehind>1)stair=this.nearestStair(wolf);
+      if(!wolf.onStair)wolf.direction=stair<0?(map.floors[wolf.floor].exitRight?1:-1):(wolf.x<map.branchStairs[stair][0][0]?1:-1);
+      wolf.speed=floorsBehind>1?515:395;
+      this.move(wolf,PURSUIT_WOLF,stair);return;
+    }
+    const offset=this.player.x-wolf.x,distance=Math.abs(offset);
+    if(!wolf.onStair&&distance>65&&this.tick>=wolf.nextPursuitTurn&&Math.sign(offset)!==wolf.direction){
+      wolf.direction=Math.sign(offset);wolf.nextPursuitTurn=this.tick+48;
+    }
+    wolf.speed=distance>330?325:distance>145?265:221;
+    this.move(wolf,PURSUIT_WOLF,STAY_ON_FLOOR);
+  }
+
+  nearestStair(wolf) {
+    let stair=-1,shortest=Math.abs(wolf.x-map.mainStairs[wolf.floor][0][0]);
+    for(let i=0;i<SIDE_STAIRS.length;i++){
+      if(SIDE_STAIRS[i][0]!==wolf.floor)continue;
+      const distance=Math.abs(wolf.x-map.branchStairs[i][0][0]);
+      if(distance>=shortest)continue;
+      stair=i;shortest=distance;
+    }
+    return stair;
+  }
+
+  isUsed(index) {return (this.usedRefills&(1n<<BigInt(index)))!==0n;}
+
+  collectRefills() {
+    const player=this.player;
+    for(let i=0;i<map.refills.length;i++){
+      const [x,y,floor,color]=map.refills[i];
+      if(this.isUsed(i)||player.floor!==floor||Math.abs(player.x-x)>=23||Math.abs(player.y-15-y)>=38)continue;
+      const slot=recoverySlot(color,this.players);
+      if(this.remaining[slot]>=this.capacity[slot])continue;
+      this.remaining[slot]++;
+      this.usedRefills|=1n<<BigInt(i);
+    }
+  }
+
+  updateBridges() {
+    let next=0;
+    const player=this.player;
+    for(let i=0;i<map.bridges.length;i++){
+      const [left,right,y]=map.bridges[i], [westX,eastX,westY,eastY]=map.plates[i];
+      let occupied=(this.bridges&(1<<i))!==0&&player.floor===i&&player.grounded&&player.x>=left&&player.x<=right&&Math.abs(player.y-y)<.01;
+      for(const wolf of this.wolves){
+        if(wolf.out||wolf.floor!==i||!wolf.grounded)continue;
+        const onBridge=wolf.x>=left&&wolf.x<=right&&Math.abs(wolf.y-y)<.01;
+        const onWest=wolf.x>=westX-27&&wolf.x<=left&&Math.abs(wolf.y-westY)<=16;
+        const onEast=wolf.x<=eastX+27&&wolf.x>=right&&Math.abs(wolf.y-eastY)<=16;
+        occupied=occupied||onBridge||onWest||onEast;
+      }
+      if(occupied)next|=1<<i;
+    }
+    this.bridges=next;
+  }
+
+  groundY(x,floor) {
+    const f=map.floors[floor];
+    if(x<f.west||x>f.east)return Infinity;
+    if(x<=f.gapLeft)return f.y;
+    if(x>=f.gapRight)return f.eastY;
+    if(floor>=map.bridges.length)return Infinity;
+    const [left,right,y]=map.bridges[floor];
+    return (this.bridges&(1<<floor))!==0&&x>=left&&x<=right?y:Infinity;
+  }
+
+  moveOnStair(actor,isPlayer) {
+    actor.stairProgress=Math.min(3,actor.stairProgress+STEP*actor.speed/52);
+    const i=Math.min(2,Math.floor(actor.stairProgress)),fraction=actor.stairProgress-i;
+    const points=actor.side<0?map.mainStairs[actor.floor]:map.branchStairs[actor.side];
+    const from=points[i],to=points[i+1];
+    if(actor.lift>0||actor.liftSpeed>0){
+      actor.liftSpeed-=GRAVITY*STEP;
+      actor.lift=Math.max(0,actor.lift+actor.liftSpeed*STEP);
+    }
+    actor.x=from[0]+(to[0]-from[0])*fraction;
+    actor.y=from[1]+(to[1]-from[1])*fraction-actor.lift;
+    if(i>=1&&actor.side<0&&!actor.turned){actor.direction*=-1;actor.turned=true;}
+    if(actor.stairProgress<3)return;
+    actor.onStair=false;
+    actor.grounded=actor.lift===0&&Math.abs(actor.y-this.groundY(actor.x,actor.floor+1))<.01;
+    actor.velocity=actor.grounded?0:-actor.liftSpeed;
+    this.enterFloor(actor,actor.floor+1,isPlayer,actor.side);
+  }
+
+  enterFloor(actor,floor,isPlayer,side) {
+    actor.floor=floor;
+    if(isPlayer)this.lastFloorEntrySide=side;
+  }
+
+  startStair(actor,side) {
+    actor.onStair=true;actor.side=side;actor.turned=false;
+    actor.stairProgress=0;actor.lift=0;actor.liftSpeed=0;
+  }
+
+  move(actor,wolf,pursuitStair=null) {
+    const isPlayer=wolf<0;
+    if(actor.onStair){this.moveOnStair(actor,isPlayer);return;}
+    const previousX=actor.x,previousY=actor.y,floor=actor.floor,f=map.floors[floor];
+    const last=floor===map.floors.length-1;
+    actor.x+=actor.direction*actor.speed*STEP;
+    let minX=f.leftWall+9,maxX=f.rightWall-9;
+    if(pursuitStair===STAY_ON_FLOOR){
+      minX=Math.max(minX,f.west+1);maxX=Math.min(maxX,f.east-1);
+      if(last){
+        if(previousX>=f.gapRight&&actor.x<f.gapRight+1){actor.x=f.gapRight+1;return;}
+        if(previousX<=f.gapLeft&&actor.x>f.gapLeft-1){actor.x=f.gapLeft-1;return;}
+      }
+    }
+    if(actor.x<minX||actor.x>maxX){actor.x=clamp(actor.x,minX,maxX);actor.direction*=-1;}
+
+    const [boxX,boxTop,boxBottom,boxHalf]=map.crates[floor];
+    if(isPlayer&&boxHalf>0){
+      if(Math.abs(actor.x-boxX)<=boxHalf+12&&actor.y-30<=boxBottom&&actor.y>=boxTop&&actor.lastCrate!==floor){
+        actor.direction*=-1;actor.x=previousX;actor.lastCrate=floor;
+      }
+      if(actor.lastCrate>=0){
+        const old=map.crates[actor.lastCrate];
+        if(Math.abs(actor.x-old[0])>old[3]+20)actor.lastCrate=-1;
+      }
+    }
+
+    if(!last&&(pursuitStair===null||pursuitStair===-1)){
+      const start=map.mainStairs[floor][0];
+      if((f.exitRight?actor.x>start[0]:actor.x<start[0])&&actor.y>=start[1]-1){
+        if(isPlayer)this.playerStairs[floor]=-1;
+        this.startStair(actor,-1);return;
+      }
+    }
+    if(actor.grounded){
+      for(let i=0;i<SIDE_STAIRS.length;i++){
+        const [stairFloor,direction,wolfMask]=SIDE_STAIRS[i],start=map.branchStairs[i][0];
+        const canUse=pursuitStair!==null?pursuitStair===i:direction===actor.direction&&(isPlayer||(wolfMask&(1<<wolf))!==0);
+        if(stairFloor!==floor||!canUse||Math.abs(actor.y-start[1])>12||
+          (previousX-start[0])*actor.direction>0||(actor.x-start[0])*actor.direction<=0)continue;
+        if(isPlayer)this.playerStairs[floor]=i;
+        actor.direction=direction;this.startStair(actor,i);return;
+      }
+      if(Math.abs(this.groundY(actor.x,floor)-actor.y)<.01)return;
+      actor.grounded=false;actor.velocity=0;
+    }
+
+    actor.velocity+=GRAVITY*STEP;
+    actor.y+=actor.velocity*STEP;
+    if(actor.velocity<0)return;
+    const [pitLeft,pitRight,pitTop,pitBottom]=map.pits[floor];
+    if(pitRight>pitLeft&&actor.y>=pitTop&&previousY<=pitBottom&&actor.x+10>pitLeft&&actor.x-10<pitRight){
+      if(isPlayer)this.result='spikes';else actor.out=true;
+      return;
+    }
+    for(let i=floor;i<map.floors.length;i++){
+      const y=this.groundY(actor.x,i);
+      if(previousY>y||actor.y<y)continue;
+      if(i>floor)this.enterFloor(actor,i,isPlayer,-1);
+      actor.y=y;actor.grounded=true;actor.velocity=0;return;
+    }
+    if(isPlayer&&actor.y>map.floors.at(-1).y+140)this.result='fall';
+  }
+}
+
+// Optional verified input recordings are selected by team size.
+const REPLAYS = {
+  "2": [[80,0],[336,1],[608,0],[784,1],[1900,1],[2129,1],[2305,0],[2551,0],[2695,1],[2759,1],[3093,0],[3253,1],[3658,1],[3746,0],[4081,0],[4369,0],[4497,1],[4553,0],[4993,1],[5105,1],[5493,0],[5565,1],[6077,0],[6213,1],[6579,1],[7355,0],[7451,1],[7539,1],[8097,1],[8185,0]],
+  "3": [[88,0],[336,2],[608,0],[800,2],[1900,1],[2129,2],[2321,0],[2401,1],[2740,0],[2908,1],[3242,0],[3402,2],[3815,1],[3895,0],[3975,0],[4559,0],[4687,2],[5183,1],[5295,1],[5683,0],[6187,2],[6267,0],[6579,1],[6755,1],[6947,2],[7561,0],[7633,0],[7713,0],[8271,1],[8359,1]],
+  "4": [[88,0],[336,2],[608,3],[784,1],[1495,1],[1623,0],[2069,3],[2229,0],[2679,0],[2799,1],[2863,1],[3197,3],[3357,2],[3778,1],[3858,0],[4185,1],[4257,2],[4473,0],[4569,3],[5081,2],[5209,1],[5597,3],[6085,0],[6181,2],[6317,1],[6683,1],[6867,3],[7459,0],[7555,2],[7643,3],[8201,1],[8289,1]]
+};
+
+const $=id=>document.getElementById(id);
+const game=$('game'),mini=$('minimap'),fullmap=$('fullmap');
+const ui=Object.fromEntries(['board','count','speed','guide','map','pause','restart','floor','time','rights','status','players','jump','overlay','result-title','result-text','start','zoom','floor-select','current-floor','show-trails','map-scroll'].map(id=>[id,$(id)]));
+let run=new MazeRun(Number(ui.count.value)),mode='ready',mapOpen=false,mapZoom=.5,mapWasRunning=false;
+let accumulator=0,lastFrame=0,replay=null,replayIndex=0,playerTrail=[],wolfTrails=run.wolves.map(()=>[]);
+const geometry=COURSE.visuals.filter(v=>v.kind!=='refill').sort((a,b)=>a.sorting-b.sorting);
+const labels=map.floors.map((f,i)=>({x:(f.leftWall+f.rightWall)/2,y:f.y-144,text:`${i+1}층`}));
+const resultText={wolf:'늑대에게 잡혔습니다.',spikes:'가시에 닿았습니다.',fall:'아래로 추락했습니다.',cleared:'늑대의 미궁을 탈출했습니다.'};
+
+function stock(){return run.remaining.reduce((sum,n)=>sum+n,0);}
+function pickSlot(){return run.remaining.reduce((best,amount,i)=>amount>0&&(best<0||amount>run.remaining[best])?i:best,-1);}
+function sendJump(slot=-1){
+  if(mode==='ready'){start();return;}
+  if(mode!=='running'||replay)return;
+  run.jump(slot<0?pickSlot():slot);
+}
+function start(){mode='running';accumulator=0;updateUi();}
+function reset(autoplay=false){
+  run=new MazeRun(Number(ui.count.value));mode=autoplay?'running':'ready';accumulator=0;replay=null;replayIndex=0;mapWasRunning=false;
+  playerTrail=[];wolfTrails=run.wolves.map(()=>[]);updateUi();
+}
+function togglePause(){
+  if(mode==='running'){mode='paused';accumulator=0;}else if(mode==='paused')mode='running';
+  updateUi();
+}
+function toggleMap(){
+  mapOpen=!mapOpen;ui.board.classList.toggle('map-open',mapOpen);
+  ui.map.textContent=mapOpen?'플레이 화면':'전체 맵';
+  if(mapOpen){mapWasRunning=mode==='running';if(mapWasRunning)mode='paused';setMapZoom();focusFloor(run.player.floor);}
+  else if(mapWasRunning){mode='running';mapWasRunning=false;}
+  updateUi();
+}
+function setMapZoom(){
+  const zoom=ui.zoom.value;
+  mapZoom=zoom==='fit'?Math.min((ui['map-scroll'].clientWidth-8)/WORLD_W,Math.min(innerHeight*.72,780)/WORLD_H):Number(zoom);
+  fullmap.width=Math.ceil(WORLD_W*mapZoom);fullmap.height=Math.ceil(WORLD_H*mapZoom);renderMap();
+}
+function focusFloor(index){
+  ui['floor-select'].value=String(index);
+  const f=map.floors[index];
+  ui['map-scroll'].scrollTop=Math.max(0,(f.y-92)*mapZoom-ui['map-scroll'].clientHeight*.5);
+  ui['map-scroll'].scrollLeft=Math.max(0,(f.leftWall+f.rightWall)*.5*mapZoom-ui['map-scroll'].clientWidth*.5);
+}
+function startReplay(){
+  const recording=REPLAYS[ui.count.value];if(!recording)return;
+  if(replay&&run.result==='playing'){replay=null;mode='paused';accumulator=0;updateUi();return;}
+  if(mapOpen)toggleMap();
+  reset(true);replay=recording;replayIndex=0;updateUi();
+}
+function updateUi(){
+  ui.floor.textContent=`${run.player.floor+1}/${map.floors.length}층 · ${run.player.direction>0?'→':'←'} 자동 이동`;
+  ui.time.textContent=`${(run.tick*STEP).toFixed(1)}초`;
+  ui.rights.innerHTML='<b>점프권</b>'+run.remaining.slice(0,run.players).map((n,i)=>`<span class="right" style="--color:${COLORS[i]}"><b>◆</b> ${n}/${run.capacity[i]}</span>`).join('');
+  ui.players.querySelectorAll('button').forEach((button,i)=>{button.hidden=i>=run.players;button.disabled=!run.remaining[i]||mode!=='running'||!!replay;});
+  ui.jump.disabled=mode==='paused'||run.result!=='playing'||(mode!=='ready'&&(!stock()||!!replay));
+  ui.pause.textContent=mode==='paused'?'재개':'일시정지';
+  ui.pause.disabled=mode==='ready'||run.result!=='playing'||mapOpen;
+  ui.guide.hidden=!REPLAYS[run.players];
+  ui.guide.textContent=replay&&run.result==='playing'?'공략 중지':'공략 재생';
+  ui.status.textContent=run.result!=='playing'?resultText[run.result]:mode==='ready'?'준비 · 원본 씬 14층 / 늑대 4마리 / 회복권 35개':`${replay?'공략 재생 · ':''}${mode==='paused'?'일시정지 · ':''}활동 늑대 ${run.wolves.filter(w=>!w.out).length}/4 · 남은 권한 ${stock()}`;
+  ui.overlay.hidden=mode!=='ready'&&run.result==='playing';
+  if(run.result!=='playing'){
+    ui['result-title'].textContent=run.result==='cleared'?'스테이지 클리어':'실패';ui['result-text'].textContent=resultText[run.result];ui.start.textContent='처음부터';
+  }else if(mode==='ready'){
+    ui['result-title'].textContent='늑대의 미궁';ui['result-text'].textContent='Space 키로 점프하며 아래층으로 이동하세요.';ui.start.textContent='시작';
+  }
+}
+
+function fillRect(ctx,x,y,w,h,fill,stroke=null){ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.strokeRect(x+.5,y+.5,Math.max(0,w-1),Math.max(0,h-1));}}
+function line(ctx,points,color,width=2,dash=[]){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.restore();}
+function polygon(ctx,points,color,stroke=null){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.3;ctx.stroke();}}
+function textAt(ctx,text,x,y,color='#cbdbe0',size=14){ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`650 ${size}px "Malgun Gothic",sans-serif`;ctx.fillText(text,x,y);}
+
+function drawGeometry(ctx,visual,detail){
+  const [x1,y1,x2,y2]=visual.bounds,w=x2-x1,h=y2-y1,x=(x1+x2)/2;
+  switch(visual.kind){
+    case 'platform': fillRect(ctx,x1,y1,w,h,'#62727f','#96a6b1');if(detail)fillRect(ctx,x1,y1,w,Math.min(3,h),'#a3b2b8');break;
+    case 'wall': fillRect(ctx,x1,y1,w,h,'#536773','#8498a3');break;
+    case 'crate': fillRect(ctx,x1,y1,w,h,'#a28666','#d8b38b');if(detail)textAt(ctx,'↶',x,(y1+y2)/2,'#fff0d8',18);break;
+    case 'spikes': polygon(ctx,[[x1,y2],[x,y1],[x2,y2]],'#d97067','#f1b3a8');break;
+    case 'plate': fillRect(ctx,x1,y1,w,h,(run.bridges&(1<<visual.floor))?'#f3cd88':'#947c61','#d2b58f');break;
+    case 'bridge': if(run.bridges&(1<<visual.floor))fillRect(ctx,x1,y1,w,h,'#c4a16a','#eed6a6');break;
+    case 'main stair': fillRect(ctx,x1,y1,w,h,'#b59b6c','#e0cda5');break;
+    case 'branch stair': fillRect(ctx,x1,y1,w,h,visual.name==='Stair direction'?'#abcfc3':'#79b6ae','#c8e5db');break;
+    case 'exit': fillRect(ctx,x1,y1,w,h,'#bf9a55','#ffe0a0');if(detail)textAt(ctx,'출구',x,y1-12,'#ffe3a4',14);break;
+  }
+}
+function drawActor(ctx,actor,color,label,miniView=false){
+  if(actor.out)return;
+  const wolf=label!=='플레이어',w=wolf?40:25,h=wolf?33:32;
+  fillRect(ctx,actor.x-w/2,actor.y-h,w,h-2,color,'#eee4d0');
+  polygon(ctx,[[actor.x+actor.direction*w/2,actor.y-h+6],[actor.x+actor.direction*(w/2+8),actor.y-h/2],[actor.x+actor.direction*w/2,actor.y-5]],color);
+  if(!miniView)textAt(ctx,`${label} ${actor.direction>0?'→':'←'}`,actor.x,actor.y-h-14,color,13);
+}
+function drawWorld(ctx,detail=true,showTrails=false,viewport=null){
+  fillRect(ctx,0,-600,WORLD_W,WORLD_H+1000,'#15232d');
+  for(const f of map.floors)fillRect(ctx,f.leftWall,f.y-145,f.rightWall-f.leftWall,145,'#22343e');
+  const visible=visual=>!viewport||(visual.bounds[2]>=viewport.left&&visual.bounds[0]<=viewport.right&&visual.bounds[3]>=viewport.top&&visual.bounds[1]<=viewport.bottom);
+  geometry.filter(visible).forEach(visual=>drawGeometry(ctx,visual,detail));
+  for(let i=0;i<map.refills.length;i++){
+    const [x,y,,color]=map.refills[i];if(run.isUsed(i))continue;
+    polygon(ctx,[[x,y-9],[x+9,y],[x,y+9],[x-9,y]],COLORS[recoverySlot(color,run.players)],'#f2e5d4');
+    if(detail)textAt(ctx,'+',x,y,'#27323a',13);
+  }
+  if(detail){
+    for(const label of labels)textAt(ctx,label.text,label.x,label.y,'#bdcfd9',16);
+    for(let i=0;i<map.mainStairs.length;i++){
+      const path=map.mainStairs[i],start=path[0];
+      textAt(ctx,`반환 ${map.floors[i].exitRight?'→':'←'}`,start[0]+(map.floors[i].exitRight?-65:65),start[1]-22,'#e0cba1',13);
+      const bridge=map.bridges[i];textAt(ctx,'압력 다리',(bridge[0]+bridge[1])/2,bridge[2]-24,'#e6bb80',12);
+    }
+    for(let i=0;i<map.branchStairs.length;i++){
+      const path=map.branchStairs[i],start=path[0];
+      textAt(ctx,`분기 ${SIDE_STAIRS[i][1]>0?'→':'←'}`,start[0],start[1]-24,'#a6e2d1',13);
+    }
+  }
+  if(showTrails){line(ctx,playerTrail,'#f6d17caa',4,[10,6]);wolfTrails.forEach((trail,i)=>line(ctx,trail,['#eb997c88','#c1d7de88','#8ed5c288','#ec9db188'][i],3,[8,5]));}
+  const wolfColors=['#e5a17e','#d1d6da','#9ed1c0','#e5a3b4'];
+  run.wolves.forEach((wolf,i)=>drawActor(ctx,wolf,wolfColors[i],`늑대 ${String.fromCharCode(65+i)}${i===3&&wolf.floor>=PURSUIT_START_FLOOR?' · 추격':''}`,!detail));
+  drawActor(ctx,run.player,'#f0d071','플레이어',!detail);
+}
+function renderGame(){
+  const ctx=game.getContext('2d'),p=run.player;
+  const horizontal=clamp(p.x+p.direction*90,game.width/2,WORLD_W-game.width/2)-game.width/2;
+  const vertical=p.y-85-game.height/2;
+  ctx.fillStyle='#15232d';ctx.fillRect(0,0,game.width,game.height);
+  ctx.save();ctx.translate(-horizontal,-vertical);drawWorld(ctx,true,false,{left:horizontal,right:horizontal+game.width,top:vertical,bottom:vertical+game.height});ctx.restore();
+  const m=mini.getContext('2d'),scale=Math.min(mini.width/WORLD_W,mini.height/WORLD_H);
+  m.fillStyle='#14232c';m.fillRect(0,0,mini.width,mini.height);m.save();m.translate((mini.width-WORLD_W*scale)/2,0);m.scale(scale,scale);drawWorld(m,false,false);
+  m.strokeStyle='#f3d482';m.lineWidth=8;m.strokeRect(horizontal,vertical,game.width,game.height);m.restore();
+}
+function renderMap(){
+  if(!mapOpen)return;
+  const ctx=fullmap.getContext('2d');ctx.setTransform(mapZoom,0,0,mapZoom,0,0);drawWorld(ctx,true,ui['show-trails'].checked);
+}
+function frame(now){
+  if(!lastFrame)lastFrame=now;
+  const elapsed=Math.min(.25,(now-lastFrame)/1000);lastFrame=now;
+  if(mode==='running'&&!mapOpen&&run.result==='playing'){
+    accumulator+=elapsed*Number(ui.speed.value);
+    while(accumulator>=STEP&&run.result==='playing'){
+      if(replay)while(replayIndex<replay.length&&replay[replayIndex][0]===run.tick){run.jump(replay[replayIndex][1]);replayIndex++;}
+      run.step();accumulator-=STEP;
+      if(run.tick%12===0){
+        playerTrail.push([run.player.x,run.player.y]);if(playerTrail.length>3000)playerTrail.shift();
+        run.wolves.forEach((wolf,i)=>{if(!wolf.out){const trail=wolfTrails[i];trail.push([wolf.x,wolf.y]);if(trail.length>3000)trail.shift();}});
+      }
+    }
+    if(run.result!=='playing')mode='ended';
+  }
+  updateUi();if(mapOpen)renderMap();else renderGame();requestAnimationFrame(frame);
+}
+COLOR_NAMES.forEach((name,i)=>{const button=document.createElement('button');button.textContent=`${i+1} ${name}`;button.style.setProperty('--color',COLORS[i]);button.onclick=()=>sendJump(i);ui.players.append(button);});
+map.floors.forEach((_,i)=>{const option=document.createElement('option');option.value=i;option.textContent=`${i+1}층`;ui['floor-select'].append(option);});
+ui.start.onclick=()=>{if(mode==='ready')start();else reset(true);};
+ui.restart.onclick=()=>reset(false);ui.pause.onclick=togglePause;ui.map.onclick=toggleMap;mini.onclick=toggleMap;
+ui.jump.onclick=()=>sendJump();ui.guide.onclick=startReplay;ui.count.onchange=()=>reset(false);
+ui.zoom.onchange=()=>{setMapZoom();focusFloor(Number(ui['floor-select'].value));};ui['floor-select'].onchange=()=>focusFloor(Number(ui['floor-select'].value));
+ui['current-floor'].onclick=()=>focusFloor(run.player.floor);ui['show-trails'].onchange=renderMap;
+window.addEventListener('resize',()=>{if(mapOpen&&ui.zoom.value==='fit')setMapZoom();});
+document.addEventListener('keydown',event=>{
+  if(event.repeat||event.target.matches('select,input'))return;
+  const number=/^(?:Digit|Numpad)([1-4])$/.exec(event.code);
+  if(event.code==='Space'){event.preventDefault();sendJump();}
+  else if(number){event.preventDefault();sendJump(Number(number[1])-1);}
+  else if(event.code==='KeyR')reset(false);
+  else if(event.code==='KeyP')togglePause();
+});
+updateUi();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

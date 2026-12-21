@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter C · 3스테이지 석상 수호자</title>
+<style>
+:root{color-scheme:dark;font-family:"Malgun Gothic",system-ui,sans-serif;background:#141b23;color:#edf0ec}
+*{box-sizing:border-box}body{margin:0}main{width:min(1330px,calc(100% - 28px));margin:20px auto 30px}
+header,.hud,.controls,.foot,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header{justify-content:space-between;margin-bottom:13px;align-items:end}h1{font-size:clamp(22px,3vw,32px);margin:0;letter-spacing:-.04em}
+button,select{border:1px solid #566977;background:#293945;color:#edf1ef;padding:8px 12px;border-radius:6px;font:inherit;font-size:13px;cursor:pointer;min-height:38px}
+button:hover{background:#3b4e59}button:focus-visible,select:focus-visible{outline:2px solid #f0cf82;outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed="true"]{background:#54482d;border-color:#efcf86}button.primary{background:#edc773;color:#28231c;font-weight:800;border-color:#fbe4a9}
+.board{border:1px solid #526272;border-radius:10px;overflow:hidden;background:#1b2834}
+.hud{min-height:57px;padding:9px 15px;gap:12px 24px;border-bottom:1px solid #485b67}.phase{font-weight:800;color:#f0cb7a;min-width:100px}.health{display:flex;gap:5px;align-items:center}.health i{width:22px;height:14px;border:1px solid #668070;border-radius:3px;background:#273c38}.health i.alive{background:#8bd79f}.health.blue i.alive{background:#75c7f2;border-color:#9ed8f2}.health i.broken{background:#35424a;border-color:#59646a}
+.rights{display:flex;align-items:center;gap:6px;margin-left:auto}.right{display:inline-block;width:17px;height:17px;border-radius:3px;border:1px solid #d3d8ce;background:var(--c)}.right.empty{background:#32434d;border-color:#576976}
+.hud small,.legend,.desc,.status{color:#bfccd1;font-size:13px}.timer{font-variant-numeric:tabular-nums}.pattern{padding:11px 15px;background:#26333e;border-bottom:1px solid #495b66;display:flex;gap:10px;align-items:center;min-height:54px}.pattern strong{color:#f2d087;font-size:15px;white-space:nowrap}.pattern div{font-size:14px;line-height:1.45}.pattern.warning{background:#463731}.pattern.warning strong{color:#ffbe8a}
+.view{position:relative;background:#202d39}canvas{display:block;width:100%;height:auto}#game{aspect-ratio:1200/700}
+.overlay{position:absolute;inset:0;background:#10181db8;display:none;align-items:center;justify-content:center;padding:18px}.overlay.visible{display:flex}.result{width:min(450px,100%);padding:23px;text-align:center;border:1px solid #789099;border-radius:9px;background:#1e3039}.result h2{margin:0 0 9px;font-size:25px}.result p{font-size:14px;line-height:1.6;color:#cbd9db;margin:0 0 15px;word-break:keep-all}
+.foot{padding:9px 14px;gap:8px 14px;border-top:1px solid #485b67}.status{flex:1;min-width:200px}.players{display:flex;gap:5px;flex-wrap:wrap}.players button{border-bottom:3px solid var(--c);min-width:60px}
+.map-view{display:none;padding:12px;background:#192732}.board[data-view="map"] .view{display:none}.board[data-view="map"] .map-view{display:block}.maps{display:grid;grid-template-columns:1fr 1fr;gap:12px}.map-card{background:#212f3a;border:1px solid #526574;border-radius:7px;overflow:hidden}.map-card h2{margin:0;padding:9px 12px;font-size:15px;color:#eed093}.map-card canvas{background:#22313c}
+.legend{gap:8px 18px;padding:10px 0 2px}.chip{width:13px;height:13px;display:inline-block;background:var(--c);vertical-align:middle;margin-right:5px;border:1px solid #ced7d2}.desc{line-height:1.75;margin-top:10px}.desc kbd{font:inherit;padding:2px 6px;border:1px solid #627782;border-radius:4px;background:#263846;color:#fff}
+@media(max-width:800px){.maps{grid-template-columns:1fr}.rights{margin-left:0}.pattern{align-items:start}.pattern strong{white-space:normal}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Chapter C · 3스테이지 석상 수호자</h1><div class="controls">
+<button id="guide" aria-pressed="false">공략 재생</button><select id="speed" aria-label="공략 재생 속도"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<button id="map" aria-pressed="false">전체 맵</button><button id="pause">일시정지</button><button id="restart">처음부터 (R)</button></div></header>
+<section class="board" id="board" data-view="play">
+<div class="hud"><span id="phase" class="phase"></span><div id="health" class="health"></div><small id="timer" class="timer"></small><small id="count"></small><div class="rights"><small>팀 점프권</small><div id="rights"></div><small id="stock"></small></div></div>
+<div class="pattern" id="pattern"><strong id="pattern-name"></strong><div id="pattern-desc"></div></div>
+<div class="view"><canvas id="game" width="1200" height="700" aria-label="보스 전투의 전체 발판과 패턴"></canvas><div id="overlay" class="overlay"><div class="result"><h2 id="result-title"></h2><p id="result-text"></p><button class="primary" id="result-action">시작</button></div></div></div>
+<section class="map-view"><div class="maps"><article class="map-card"><h2>1페이즈 · 돌갑옷 석상 (다이아 2개 파괴 후 바닥 가시 추가)</h2><canvas id="map1" width="1200" height="700"></canvas></article><article class="map-card"><h2>2페이즈 · 용암 석상</h2><canvas id="map2" width="1200" height="700"></canvas></article></div>
+<div class="legend"><span><i class="chip" style="--c:#96a9ae"></i>일방통행 발판</span><span><i class="chip" style="--c:#b5a582"></i>방향 전환벽</span><span><i class="chip" style="--c:#6ac4eb"></i>발사구</span><span><i class="chip" style="--c:#87de9d"></i>1페이즈 다이아 / 몬스터</span><span><i class="chip" style="--c:#77b9fc"></i>2페이즈 다이아</span><span><i class="chip" style="--c:#e9c979"></i>팀 회복</span><span><i class="chip" style="--c:#ed795c"></i>가시 / 용암</span></div></section>
+<div class="foot"><div class="status" id="status"></div><div class="players" id="players"></div><button id="jump" class="primary">Space · 점프</button></div>
+</section>
+<p class="desc"><kbd>Space</kbd> 남은 점프권 사용　<kbd>1~4</kbd> 각 색상 플레이어의 Space　<kbd>R</kbd> 처음부터　<kbd>P</kbd> 일시정지<br>캐릭터는 자동으로 이동합니다. 낮은 방향 전환벽에서 돌아서고 아래에서 발판을 통과할 수 있습니다. 다이아몬드는 옆에서 방향이 바뀌고, 아래에서 부딪히면 떨어지며, 위에서 밟으면 자동으로 튕깁니다. 금색 + 아이템과 보스 피해 시 팀 점프권 네 개가 회복됩니다. 사망 시 1페이즈부터 재시작합니다.</p>
+</main>
+<script>
+'use strict';
+const W=1200,H=700,L=62,R=1138,TOP=42,FLOOR=650,STEP=1/60,SPEED=230,GRAVITY=1650,JUMP=670,HALF=13,BODY=30;
+const GEM_RADIUS=15,GEM_BOUNCE=320,GEM_HEAD_FALL=250;
+const COLORS=['#f17c71','#75aef6','#efd079','#71cc92'],NAMES=['빨강','파랑','노랑','초록'];
+const platform=(id,x1,x2,y,wall=0)=>({id,x1,x2,y,wall});
+const MAPS={
+  1:{
+    platforms:[
+      platform('tL',158,310,163,-1),platform('tR',890,1042,163,1),
+      platform('uL',348,496,272),platform('uR',704,852,272),
+      platform('mL',158,310,345,-1),platform('mC',518,682,345,2),platform('mR',890,1042,345,1),
+      platform('lL',348,496,454),platform('lR',704,852,454),
+      platform('bL',158,310,526,-1),platform('bC',518,682,526,2),platform('bR',890,1042,526,1)
+    ],
+    gems:[{x:600,y:143},{x:600,y:274},{x:600,y:438},{x:600,y:618}],
+    ports:[80,248,424,627],pickups:[['floor',230],['floor',970],['tL',250],['tR',950],['uL',425],['uR',775],['bC',600],['bL',240],['bR',960]]
+  },
+  2:{
+    platforms:[
+      platform('tL',274,486,207,-1),platform('tR',714,926,207,1),
+      platform('mL',158,310,337,-1),platform('mC',460,740,337),platform('mR',890,1042,337,1),
+      platform('lL',274,478,459),platform('lR',722,926,459),
+      platform('bL',62,244,548,1),platform('bC',492,708,517,2),platform('bR',956,1138,548,-1)
+    ],
+    gems:[{x:600,y:203},{x:600,y:423}],ports:[80,248,422],
+    pickups:[['tL',380],['tR',820],['mL',235],['mC',600],['mR',965],['lL',370],['lR',830],['bC',600]],
+    monsters:[['mC',600],['lL',376],['lR',824]],lava:597,rise:411
+  }
+};
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*clamp(t,0,1);
+function rnd(s){s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0;return s.seed/4294967296;}
+function shuffle(s,arr){const out=arr.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(rnd(s)*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;}
+function pick(s,a){return a[Math.floor(rnd(s)*a.length)];}
+// 가까운 후보 몇 개에서 첫 위치를 정하고 나머지 위치의 무작위성은 유지합니다.
+function preferNear(s,values,distance,slack){
+  const order=shuffle(s,values);
+  if(!distance||!order.length)return order;
+  const best=Math.min(...order.map(distance));
+  const index=order.findIndex(v=>distance(v)<=best+slack);
+  const [first]=order.splice(index,1);return [first,...order];
+}
+function spaced(s,values,n,min,distance=null,slack=0){
+  const order=preferNear(s,values,distance,slack);
+  // 남은 후보를 왼쪽부터 배치해 필요한 개수를 담을 수 있는지 먼저 확인합니다.
+  function canComplete(start,selected){
+    const available=order.slice(start).filter(v=>selected.every(a=>Math.abs(v-a)>=min)).sort((a,b)=>a-b);
+    let last=-Infinity,count=selected.length;
+    for(const v of available)if(v-last>=min){last=v;if(++count===n)return true;}
+    return count>=n;
+  }
+  function choose(start,selected){
+    if(selected.length===n)return selected;
+    if(!canComplete(start,selected))return null;
+    for(let i=start;i<order.length;i++)if(selected.every(v=>Math.abs(v-order[i])>=min)){
+      const result=choose(i+1,[...selected,order[i]]);if(result)return result;
+    }
+    return null;
+  }
+  return choose(0,[])||[];
+}
+function playerAt(x,y,dir=1){return {x,y,dir,vy:0,ground:true,air:false,lastJump:-100};}
+function createRun(seed=1,phase=1){
+  const s={seed:seed>>>0,initialSeed:seed>>>0,time:0,tick:0,phase,mode:'running',rights:[1,1,1,1],jumpCount:0,lastSlot:3,
+    patternCount:0,pattern:'준비',patternAt:0,detail:'보스의 첫 번째 공격을 준비합니다.',nextPattern:2.4,deck:[],events:[],hazards:[],target:null,
+    lavaMotion:null,lavaY:MAPS[2].lava,gems:[],pickups:[],monsters:[],waveActive:false,shieldOpen:false,spikeAt:Infinity,
+    transition:null,flash:0,reason:'',damage:0,stomps:0};
+  initPhase(s,phase);return s;
+}
+function initPhase(s,phase){
+  const m=MAPS[phase];s.phase=phase;s.gems=m.gems.map(g=>({...g,broken:false}));
+  s.pickups=m.pickups.map(([id,x])=>({x,y:(id==='floor'?FLOOR:m.platforms.find(p=>p.id===id).y)-23,ready:0}));
+  s.player=phase===1?playerAt(650,FLOOR,1):playerAt(600,517,1);
+  s.rights=[1,1,1,1];s.patternCount=0;s.deck=[];s.events=[];s.hazards=[];s.target=null;s.monsters=[];s.waveActive=false;s.shieldOpen=false;
+  s.lavaMotion=null;s.lavaY=m.lava||FLOOR;s.spikeAt=Infinity;s.nextPattern=s.time+2.4;
+}
+function recover(s){if(s.rights.some(n=>!n)){s.rights=[1,1,1,1];s.flash=Math.max(s.flash,s.time+.3);}}
+function canJump(s){const p=s.player;return s.mode==='running'&&(p.ground||p.air)&&s.rights.some(Boolean)&&s.time-p.lastJump>.12;}
+function jump(s,slot=-1){
+  if(!canJump(s))return false;
+  if(slot<0){for(let i=1;i<=4;i++){const a=(s.lastSlot+i)%4;if(s.rights[a]){slot=a;break;}}}
+  if(!s.rights[slot])return false;
+  const p=s.player;p.vy=-JUMP;p.ground=false;p.air=true;p.lastJump=s.time;s.lastSlot=slot;s.rights[slot]=0;s.jumpCount++;return true;
+}
+function fail(s,reason){if(s.mode!=='running')return;s.mode='dead';s.reason=reason;}
+function damageGem(s,g){
+  if(g.broken)return;g.broken=true;s.damage++;s.flash=s.time+.8;recover(s);
+  if(s.phase===1){
+    if(s.gems.filter(x=>x.broken).length===2){
+      s.spikeAt=s.time+1.25;
+      // 강화 직후 세 가지 일반 패턴을 모두 한 번씩 보여줍니다.
+      s.deck=[];
+    }
+    if(s.gems.every(x=>x.broken)){
+      s.mode='transition';s.transition={time:s.time,x:s.player.x,y:s.player.y};s.events=[];s.hazards=[];s.target=null;
+      s.pattern='돌갑옷 붕괴';s.patternAt=s.time;s.detail='가운데 아래 발판으로 이동한 뒤 보스가 바닥을 내려칩니다.';
+    }
+  }else{
+    s.shieldOpen=false;s.waveActive=false;s.patternCount=0;s.monsters=[];
+    if(s.gems.every(x=>x.broken)){s.mode='clear';s.reason='석상 수호자를 쓰러뜨렸습니다.';}
+  }
+}
+function rectHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+function playerRect(p){return{x:p.x-HALF,y:p.y-BODY,w:HALF*2,h:BODY};}
+function circleHit(p,x,y,r){const a=playerRect(p),dx=x-clamp(x,a.x,a.x+a.w),dy=y-clamp(y,a.y,a.y+a.h);return dx*dx+dy*dy<r*r;}
+function platformData(s){return MAPS[s.phase].platforms;}
+function isEnraged(s){return s.phase===1&&Number.isFinite(s.spikeAt);}
+function overlapsGemX(p,g){return p.x+HALF>g.x-GEM_RADIUS&&p.x-HALF<g.x+GEM_RADIUS;}
+function movePlayer(s,dt){
+  const p=s.player,old={x:p.x,y:p.y,vy:p.vy,ground:p.ground,gemStomp:null},ps=platformData(s);
+  let x=p.x+p.dir*SPEED*dt;
+  if(x<L+HALF){x=L+HALF;p.dir=1;}else if(x>R-HALF){x=R-HALF;p.dir=-1;}
+  walls: for(const f of ps){
+    if(!f.wall||p.y<=f.y-34+2||p.y-BODY>=f.y+2)continue;
+    const ends=f.wall===2?[f.x1,f.x2]:[f.wall<0?f.x1:f.x2];
+    for(const wall of ends){
+      if(p.dir>0&&p.x+HALF<=wall+2&&x+HALF>=wall){x=wall-HALF;p.dir=-1;break walls;}
+      if(p.dir<0&&p.x-HALF>=wall-2&&x-HALF<=wall){x=wall+HALF;p.dir=1;break walls;}
+    }
+  }
+  // 깨지지 않은 다이아몬드는 옆면에서 방향 전환을 일으키는 단단한 지형입니다.
+  for(const g of s.gems){
+    if(g.broken||p.y<=g.y-GEM_RADIUS||p.y-BODY>=g.y+GEM_RADIUS)continue;
+    const left=g.x-GEM_RADIUS,right=g.x+GEM_RADIUS;
+    if(x>old.x&&old.x+HALF<=left+.05&&x+HALF>=left){x=left-HALF;p.dir=-1;break;}
+    if(x<old.x&&old.x-HALF>=right-.05&&x-HALF<=right){x=right+HALF;p.dir=1;break;}
+  }
+  p.x=x;p.vy+=GRAVITY*dt;p.y+=p.vy*dt;p.ground=false;
+  if(p.vy>=0){
+    let landing=Infinity,gem=null;
+    for(const f of ps)if(old.y<=f.y+.05&&p.y>=f.y&&p.x+HALF>f.x1&&p.x-HALF<f.x2)landing=Math.min(landing,f.y);
+    if(s.phase===1&&old.y<=FLOOR&&p.y>=FLOOR)landing=Math.min(landing,FLOOR);
+    for(const g of s.gems){
+      const top=g.y-GEM_RADIUS;
+      if(!g.broken&&overlapsGemX(p,g)&&old.y<=top+.05&&p.y>=top&&top<landing){landing=top;gem=g;}
+    }
+    if(gem){
+      // 착지하는 대신 몬스터를 밟았을 때처럼 바로 튕기며 공중 점프 상태를 유지합니다.
+      p.y=landing;p.vy=-GEM_BOUNCE;p.air=true;old.gemStomp=gem;
+    }else if(landing<Infinity){p.y=landing;p.vy=0;p.ground=true;p.air=false;}
+  }else{
+    let hitCeiling=-Infinity;
+    for(const g of s.gems){
+      const bottom=g.y+GEM_RADIUS;
+      if(!g.broken&&overlapsGemX(p,g)&&old.y-BODY>=bottom-.05&&p.y-BODY<=bottom)hitCeiling=Math.max(hitCeiling,bottom);
+    }
+    if(hitCeiling>-Infinity){p.y=hitCeiling+BODY;p.vy=GEM_HEAD_FALL;}
+  }
+  if(p.y-BODY<TOP+18){fail(s,'천장 가시에 닿았습니다.');return old;}
+  if(s.phase===2&&p.y>=s.lavaY){fail(s,'용암에 빠졌습니다.');return old;}
+  if(s.phase===1&&s.time>=s.spikeAt&&[325,600,875].some(x=>rectHit(playerRect(p),{x:x-20,y:FLOOR-28,w:40,h:28})))fail(s,'바닥 가시에 닿았습니다.');
+  for(const r of s.pickups)if(s.time>=r.ready&&r.y<s.lavaY&&circleHit(p,r.x,r.y,16)&&s.rights.some(n=>!n)){recover(s);r.ready=s.time+7.5;}
+  return old;
+}
+// 입력 없이 잠깐 진행할 때의 위치를 참고하며 공격 예고 이후에는 조준을 바꾸지 않습니다.
+function forecastPlayer(s,seconds){
+  const preview={...s,player:{...s.player},pickups:[],spikeAt:Infinity,mode:'running'};
+  for(let i=0;i<Math.round(seconds/STEP);i++){
+    preview.time+=STEP;movePlayer(preview,STEP);
+    if(preview.mode!=='running')break;
+  }
+  return preview.player;
+}
+function addEvent(s,type,delay,data={},warning=.9){s.events.push({type,at:s.time+delay,warn:warning,...data});}
+function addHazard(s,data){s.hazards.push(data);}
+function standingArrowLanes(s,surface=s.lavaY){
+  const heights=platformData(s).filter(p=>p.y<surface).map(p=>p.y);
+  if(s.phase===1)heights.push(FLOOR);
+  return [...new Set(heights)].sort((a,b)=>a-b).map(y=>y-BODY/2);
+}
+function scheduleArrows(s,n,first,interval,lanes,min=150){
+  const aim=forecastPlayer(s,.45);
+  const ys=spaced(s,lanes,n,min,y=>Math.abs(y-(aim.y-BODY/2)),35);
+  let side=s.player.dir,at=first,previous=null;
+  while(ys.length){
+    // 첫 번째는 플레이어 근처에서 발사하고 다음 발사는 가능한 한 멀리 떨어진 높이를 선택합니다.
+    const far=previous===null?0:ys.findIndex(y=>Math.abs(y-previous)>=170);
+    const [y]=ys.splice(Math.max(0,far),1);
+    if(previous!==null){
+      const apart=Math.abs(y-previous)>=170;
+      // 높이 간격이 좁으면 같은 방향으로 충분한 시간차를 두어 한 번의 점프로 두 화살을 맞는 상황을 줄입니다.
+      at+=apart?interval:Math.max(interval,1.65);
+      if(apart)side=rnd(s)<.5?-1:1;
+    }
+    addEvent(s,'arrow',at,{y,side},.85);
+    previous=y;
+  }
+  return at;
+}
+function smashSites(s){
+  const sites=platformData(s).map(p=>({x:(p.x1+p.x2)/2,y:p.y}));
+  if(s.phase===1)for(const x of [150,245,450,720,970,1070])sites.push({x,y:FLOOR});
+  return sites;
+}
+function planSmashWave(s,sites,previous,delay){
+  const aim=forecastPlayer(s,delay*.8),distance=site=>Math.hypot(site.x-aim.x,(site.y-aim.y)*1.2);
+  const selected=[];
+  const available=preferNear(s,sites.filter(site=>!previous.includes(site)),distance,85);
+  for(const site of available)if(selected.every(a=>Math.hypot(a.x-site.x,a.y-site.y)>=90)&&selected.length<8)selected.push(site);
+  // 용암 방은 발판 수가 적어 두 번째 타격 때만 일부 위치를 다시 사용합니다.
+  if(selected.length<8)for(const site of preferNear(s,sites,distance,85)){
+    if(!selected.includes(site)&&selected.every(a=>Math.hypot(a.x-site.x,a.y-site.y)>=90)&&selected.length<8)selected.push(site);
+  }
+  for(const site of selected)addEvent(s,'smash',delay,site,1.0);
+  return selected;
+}
+function scheduleFallingSpikes(s,count,first,interval,min=145){
+  const aim=forecastPlayer(s,Math.min(1.65,first+.55)),near=forecastPlayer(s,.5);
+  // 실제 천장 가시 위치를 후보로 사용해 7개까지도 최소 간격을 지키며 랜덤하게 배치할 수 있습니다.
+  const columns=[];
+  for(let x=L+13;x<R;x+=23)columns.push(x);
+  const xs=spaced(s,columns,count,min,
+    x=>Math.min(Math.abs(x-aim.x),Math.abs(x-near.x)+45),65);
+  xs.forEach((x,i)=>addEvent(s,'spike',first+i*interval,{x},.85));
+}
+function scheduleSmash(s,fire=false){
+  // 바닥 가시가 생겨도 그 위의 타격 지점이 낭비되지 않도록 가시 사이에서 내려칩니다.
+  const sites=smashSites(s),first=planSmashWave(s,sites,[],1.25);
+  // 첫 타격을 피한 뒤 이동한 플레이어를 두 번째 예고에서 다시 참고합니다.
+  addEvent(s,'smashPlan',2.0,{sites,previous:first},0);
+  if(fire){
+    const columns=[...new Set(sites.map(site=>site.x))];
+    const aim=forecastPlayer(s,1.0);
+    const xs=spaced(s,columns,3,215,x=>Math.abs(x-aim.x),65);
+    for(const x of xs)addEvent(s,'fire',1.45,{x,height:pick(s,[305,360,410])},1.0);
+  }
+  if(fire||isEnraged(s))scheduleFallingSpikes(s,3,1.05,.87,145);
+  s.nextPattern=s.time+(fire?6.5:isEnraged(s)?5.35:4.25);
+}
+function makeRock(s,side,y){
+  const low=s.phase===1&&y===627;
+  const top=MAPS[s.phase].ports[0],bottom=s.phase===1?FLOOR:s.lavaY;
+  const heightRatio=clamp((bottom-18-y)/(bottom-18-top),0,1);
+  const speed=low?235:265+235*heightRatio,accel=low?0:110+320*heightRatio;
+  return {type:'rock',x:side<0?L+11:R-11,y:low?FLOOR-18:y,
+    vx:-side*speed,ax:-side*accel,vy:low?0:-35,r:18,rolling:low,dropHeight:y,angle:0};
+}
+function advanceRock(s,h,dt){
+  h.vx=clamp(h.vx+h.ax*dt,-820,820);
+  h.x+=h.vx*dt;h.angle+=h.vx*dt/h.r;
+  if(!h.rolling){h.vy+=1000*dt;h.y+=h.vy*dt;}
+  if(s.phase===1&&h.y+h.r>=FLOOR){
+    h.y=FLOOR-h.r;h.ax=0;
+    if(h.vy>100){h.vy=-Math.min(520,h.vy*.48);}else{h.vy=0;h.rolling=true;}
+  }
+  if(s.phase===2&&h.y+h.r>=s.lavaY)return 'lava';
+  return h.x<=L-15||h.x>=R+15?'wall':'moving';
+}
+const rockPaths=new Map();
+function rockRoute(s,side,y){
+  const key=[s.phase,s.lavaY,side,y].join(':');
+  if(rockPaths.has(key))return rockPaths.get(key);
+  const rock=makeRock(s,side,y),points=[];
+  for(let i=0;i<360;i++){
+    if(i%4===0)points.push({x:rock.x,y:rock.y});
+    if(advanceRock(s,rock,STEP)!=='moving')break;
+  }
+  rockPaths.set(key,points);return points;
+}
+function scheduleRocks(s,fire=false){
+  const aim=forecastPlayer(s,1.35),ports=MAPS[s.phase].ports;
+  // 발사구는 높은 곳부터 정렬되어 있으므로 아래쪽 두 곳을 제외한 높이를 반드시 포함합니다.
+  const upperPorts=ports.slice(0,ports.length-2),targetSide=s.player.dir;
+  for(const side of [-1,1]){
+    const distance=y=>Math.min(...rockRoute(s,side,y).map(p=>Math.hypot(p.x-aim.x,p.y-(aim.y-BODY/2))));
+    // 한쪽 돌은 플레이어 주변을 노리고 반대편 돌은 3층 이상의 발사구에서 떨어집니다.
+    const y=side===targetSide?preferNear(s,ports,distance,85)[0]:pick(s,upperPorts);
+    addEvent(s,'rock',1.05,{side,y},.9);
+    if(isEnraged(s)){
+      const other=pick(s,ports.filter(port=>port!==y));
+      addEvent(s,'rock',1.05,{side,y:other},.9);
+    }
+  }
+  const lastArrow=fire?scheduleArrows(s,3,2.0,1.4,standingArrowLanes(s),120):0;
+  if(fire)scheduleFallingSpikes(s,3,1.15,.85,145);
+  s.nextPattern=s.time+Math.max(6.2,lastArrow+3.25);
+}
+function scheduleSpikes(s,fire=false){
+  const enhanced=fire||isEnraged(s),spikeCount=enhanced?7:5,arrowCount=enhanced?4:3;
+  scheduleFallingSpikes(s,spikeCount,1.0,.64);
+  const lanes=standingArrowLanes(s);
+  // 화살 네 개의 높이를 모두 멀리 떨어뜨릴 공간이 부족한 만큼 시간차를 넉넉하게 확보합니다.
+  const lastArrow=scheduleArrows(s,arrowCount,1.55,fire?1.45:enhanced?1.3:1.2,lanes,fire?55:enhanced?105:178);
+  const lastSpike=1.0+(spikeCount-1)*.64;
+  s.nextPattern=s.time+Math.max(lastArrow+3.25,lastSpike+(fire?3.7:2.15));
+}
+function scheduleLava(s){
+  const start=s.time+2.5,upEnd=start+2.5,holdEnd=upEnd+10,downEnd=holdEnd+1.5;
+  s.lavaMotion={start,upEnd,holdEnd,downEnd};
+  // 용암이 가장 높을 때 남아 있는 두 층의 플레이어 몸통을 번갈아 겨냥합니다.
+  const lanes=shuffle(s,standingArrowLanes(s,MAPS[2].rise));
+  for(let i=0;i<7;i++)addEvent(s,'arrow',5.3+i*1.36,{y:lanes[i%lanes.length],side:i%2===0?-1:1},.9);
+  s.nextPattern=downEnd+1.1;
+}
+function startPattern(s){
+  s.patternAt=s.time;
+  if(s.phase===1&&++s.patternCount===3){
+    s.patternCount=0;s.pattern='가로 주먹';s.detail='조준선이 플레이어를 따라옵니다. 초록 다이아몬드 높이로 유도하세요.';
+    s.target={y:s.player.y-BODY/2,side:rnd(s)<.5?-1:1,lockAt:s.time+1.8,fireAt:s.time+2.7,locked:false};
+    s.nextPattern=s.time+5.6;return;
+  }
+  if(s.phase===2&&!s.waveActive&&++s.patternCount===4){
+    s.patternCount=0;s.waveActive=true;s.shieldOpen=false;s.monsters=[];s.pattern='석상 몬스터 소환';s.detail='초록 반원의 세 발판에 몬스터가 나타납니다. 위에서 밟아 처치하세요.';
+    addEvent(s,'monsters',1.0,{},1);s.nextPattern=s.time+2.8;return;
+  }
+  if(!s.deck.length)s.deck=shuffle(s,s.phase===1?['smash','rock','spikes']:['lava','smash','rock','spikes']);
+  const type=s.deck.shift(),fire=s.phase===2,enraged=isEnraged(s);
+  if(type==='smash'){s.pattern=fire?'주먹과 불 구체':enraged?'강화 · 발판 내리치기':'발판 내리치기';s.detail='표시된 위험 구역을 점프해 피하세요. 두 번 연속 내리칩니다.'+(fire?' 불 구체가 솟아오르고 가시 3개도 떨어집니다.':enraged?' 위에서 가시 3개도 떨어집니다.':'');scheduleSmash(s,fire);}
+  if(type==='rock'){s.pattern=fire?'낙석과 용암 분출':enraged?'강화 · 벽에서 굴러오는 돌':'벽에서 굴러오는 돌';s.detail=fire?'낙석이 용암에 닿아 불기둥이 생깁니다. 화살 3개와 낙하 가시 3개도 시간차로 등장합니다.':enraged?'양쪽에서 두 개씩, 총 4개의 돌이 동시에 나옵니다. 최소 한 개는 높은 발사구에서 떨어집니다.':'양쪽에서 돌이 나오며 최소 한 개는 높은 발사구에서 떨어집니다.';scheduleRocks(s,fire);}
+  if(type==='spikes'){s.pattern=fire?'낙하 가시와 불 구체':enraged?'강화 · 천장 가시와 화살':'천장 가시와 화살';s.detail=fire?'가시 7개와 화살 4개가 시간차를 두고 날아옵니다. 가시가 용암에 닿으면 불 구체가 나옵니다.':enraged?'가시 7개와 화살 4개가 시간차를 두고 날아옵니다.':'가시 5개와 화살 3개가 시간차를 두고 날아옵니다.';scheduleSpikes(s,fire);}
+  if(type==='lava'){s.pattern='용암 상승';s.detail='용암이 아래 두 층을 잠급니다. 위의 두 층으로 올라가 10초 동안 화살을 피하세요.';scheduleLava(s);}
+}
+function spawnFire(s,x,height,type='fire'){
+  height=clamp(height,100,430);addHazard(s,{type,x,y:s.lavaY-13,vy:-Math.sqrt(2*950*height),r:type==='plume'?23:16,age:0,height,origin:s.lavaY});
+}
+function spawnEvent(s,e){
+  switch(e.type){
+    case 'smashPlan':planSmashWave(s,e.sites,e.previous,1.0);break;
+    case 'smash':addHazard(s,{type:'smash',x:e.x,y:e.y,until:s.time+.32});break;
+    case 'arrow':addHazard(s,{type:'arrow',x:e.side<0?L-20:R+20,y:e.y,vx:-e.side*485,side:e.side});break;
+    case 'rock':addHazard(s,makeRock(s,e.side,e.y));break;
+    case 'spike':addHazard(s,{type:'spike',x:e.x,y:TOP+15,vy:110});break;
+    case 'fire':spawnFire(s,e.x,e.height);break;
+    case 'monsters':s.monsters=MAPS[2].monsters.map(([id,x],i)=>{
+      const f=MAPS[2].platforms.find(p=>p.id===id);return {id,x,y:f.y,dir:i===1?-1:1,left:f.x1+18,right:f.x2-18,alive:true};
+    });break;
+  }
+}
+function updateLava(s){
+  const a=s.lavaMotion;if(!a)return;
+  const map=MAPS[2],t=s.time;
+  if(t<a.start)s.lavaY=map.lava;
+  else if(t<a.upEnd)s.lavaY=lerp(map.lava,map.rise,(t-a.start)/(a.upEnd-a.start));
+  else if(t<a.holdEnd)s.lavaY=map.rise;
+  else if(t<a.downEnd)s.lavaY=lerp(map.rise,map.lava,(t-a.holdEnd)/(a.downEnd-a.holdEnd));
+  else{s.lavaY=map.lava;s.lavaMotion=null;}
+}
+function updateAttacks(s,dt){
+  if(s.target){
+    const a=s.target;if(s.time<a.lockAt)a.y=s.player.y-BODY/2;
+    else if(!a.locked){a.locked=true;s.detail='조준 고정! 조준선 높이에서 실제 주먹을 피하세요.';}
+    if(s.time>=a.fireAt){addHazard(s,{type:'sweep',x:a.side<0?L-40:R+40,y:a.y,vx:-a.side*610,side:a.side});s.target=null;s.detail='주먹이 지나가는 순간 피하세요. 주먹이 초록 다이아에 닿으면 보스가 피해를 입습니다.';}
+  }
+  const due=[],future=[];
+  for(const e of s.events){if(s.time+1e-7>=e.at)due.push(e);else future.push(e);}
+  s.events=future;
+  for(const e of due)spawnEvent(s,e);
+  const hit=playerRect(s.player),next=[],generated=[];
+  const original=s.hazards;s.hazards=generated;
+  for(const h of original){
+    let alive=true,collision=false,reason='';
+    if(h.type==='smash'){alive=s.time<h.until;collision=alive&&rectHit(hit,{x:h.x-39,y:h.y-23,w:78,h:23});reason='발판을 내려치는 주먹에 맞았습니다.';}
+    if(h.type==='sweep'){
+      h.x+=h.vx*dt;alive=h.x>L-95&&h.x<R+95;
+      const fist={x:h.x-39,y:h.y-25,w:78,h:50};
+      collision=rectHit(hit,fist);reason='가로로 휘두르는 주먹에 맞았습니다.';
+      if(!collision)for(const g of s.gems)if(!g.broken&&rectHit(fist,{x:g.x-16,y:g.y-16,w:32,h:32}))damageGem(s,g);
+    }
+    if(h.type==='arrow'){h.x+=h.vx*dt;alive=h.x>L-65&&h.x<R+65;collision=alive&&rectHit(hit,{x:h.x-23,y:h.y-4,w:46,h:8});reason='화살에 맞았습니다.';}
+    if(h.type==='rock'){
+      const result=advanceRock(s,h,dt);
+      if(result==='lava')spawnFire(s,clamp(h.x,L+25,R-25),(s.lavaY-h.dropHeight)*.82+45,'plume');
+      alive=result==='moving';
+      collision=alive&&circleHit(s.player,h.x,h.y,h.r);reason='굴러오는 돌에 맞았습니다.';
+    }
+    if(h.type==='spike'){
+      h.vy=Math.min(515,h.vy+850*dt);h.y+=h.vy*dt;
+      const bottom=s.phase===1?FLOOR:s.lavaY;
+      if(h.y+33>=bottom){alive=false;if(s.phase===2)spawnFire(s,h.x,290);}
+      collision=alive&&rectHit(hit,{x:h.x-10,y:h.y,w:20,h:33});reason='떨어지는 가시에 맞았습니다.';
+    }
+    if(h.type==='fire'||h.type==='plume'){
+      h.age+=dt;h.vy+=950*dt;h.y+=h.vy*dt;alive=h.age<3.5&&!(h.vy>0&&h.y+h.r>=s.lavaY);
+      collision=alive&&(h.type==='plume'?rectHit(hit,{x:h.x-20,y:h.y-12,w:40,h:Math.max(15,s.lavaY-h.y+12)}):circleHit(s.player,h.x,h.y,h.r));reason=h.type==='plume'?'용암 불기둥에 맞았습니다.':'불 구체에 맞았습니다.';
+    }
+    if(collision)fail(s,reason);
+    if(alive)next.push(h);
+    if(s.mode!=='running')break;
+  }
+  if(s.mode==='running')s.hazards=next.concat(generated);
+}
+function updateMonsters(s,dt,old){
+  if(s.phase!==2||!s.monsters.length)return;
+  const p=s.player;
+  for(const m of s.monsters){
+    if(!m.alive)continue;
+    m.x+=m.dir*52*dt;
+    if(m.x<m.left){m.x=m.left;m.dir=1;}if(m.x>m.right){m.x=m.right;m.dir=-1;}
+    // 용암에 잠긴 몬스터는 사라지지 않으며 다시 드러날 때 순찰합니다.
+    if(m.y>=s.lavaY)continue;
+    if(old.y<=m.y-23+1&&p.y>=m.y-23&&old.vy>=-10&&Math.abs(p.x-m.x)<HALF+16){
+      m.alive=false;s.stomps++;p.y=m.y-23;p.vy=-270;p.ground=false;p.air=true;
+    }else if(rectHit(playerRect(p),{x:m.x-15,y:m.y-23,w:30,h:23}))fail(s,'순찰 몬스터의 옆면에 닿았습니다.');
+  }
+  if(s.waveActive&&s.monsters.every(m=>!m.alive)&&!s.shieldOpen){s.shieldOpen=true;s.detail='몬스터를 모두 처치했습니다. 파란 다이아몬드의 보호막이 사라졌습니다!';}
+}
+function step(s,dt=STEP){
+  if(s.mode==='dead'||s.mode==='clear')return;
+  s.tick++;s.time+=dt;
+  if(s.mode==='transition'){
+    const t=s.time-s.transition.time;
+    if(t<1.45){const k=t/1.45;s.player.x=lerp(s.transition.x,600,k);s.player.y=lerp(s.transition.y,526,k)-Math.sin(Math.PI*k)*55;}
+    if(t>=2.65&&s.phase===1){initPhase(s,2);s.mode='transition';s.pattern='돌갑옷 붕괴';s.detail='바닥이 무너지며 용암 방이 나타납니다.';}
+    if(t>=4.1){s.mode='running';s.transition=null;s.pattern='2페이즈 시작';s.detail='보호막을 깨려면 소환된 몬스터 세 마리를 모두 밟으세요.';s.nextPattern=s.time+2.0;}
+    return;
+  }
+  if(s.phase===2)updateLava(s);
+  if(s.time+1e-7>=s.nextPattern)startPattern(s);
+  const old=movePlayer(s,dt);
+  if(s.mode!=='running')return;
+  updateMonsters(s,dt,old);
+  if(s.mode!=='running')return;
+  if(s.phase===2&&s.shieldOpen&&old.gemStomp)damageGem(s,old.gemStomp);
+  if(s.mode!=='running')return;
+  updateAttacks(s,dt);
+}
+const GUIDE_SEED=531701;
+// 1페이즈부터 클리어까지 동일한 물리에서 재생하는 실제 Space 입력 시점입니다.
+const GUIDE_INPUTS=[336,368,728,1116,1148,1212,1328,2012,2032,2112,2124,2172,2844,2884,3088,3156,3500,3640,3796,3912,4424,4812,4868,4928,4992,5128,5136,5216,5312,5364,5424,5480,5532,5568,5700,5848,6012,6172,6228,6300,6396,6452,6504,6556,6608,6644,6736,6744,6848,6856,6908,6968,7020,7080,7136,7148,7320,7400,7472,7568,7616,7624,7696,7828,7844,7920,8016,8072,8144,8244,8408,8568,8620,8684,8732,8816,8824,8928,8940,9016,9112,9168,9216,9260,9364,9372,9476,9484,9564,9660,9708,9768,9984,10016,10024,10048];
+if(typeof module!=='undefined')module.exports={createRun,step,jump,canJump,MAPS,STEP,GUIDE_SEED,GUIDE_INPUTS,playerRect,rectHit};
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const ui=Object.fromEntries(['board','phase','health','timer','count','rights','stock','pattern','pattern-name','pattern-desc','status','players','jump','guide','speed','map','pause','restart','game','map1','map2','overlay','result-title','result-text','result-action'].map(id=>[id,$(id)]));
+let run=createRun(Math.floor(Math.random()*4294967296)),ctx=ui.game.getContext('2d'),paused=false,ready=true,guide=false,guideIndex=0,fullMap=false;
+function fill(x,y,w,h,color,stroke){ctx.fillStyle=color;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.4;ctx.strokeRect(x,y,w,h);}}
+function line(x1,y1,x2,y2,color,width=1,dash=[]){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();}
+function poly(points,color,stroke){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
+function circle(x,y,r,color,stroke){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
+function text(x,y,v,color='#d4e0df',size=13,align='center'){ctx.fillStyle=color;ctx.font='bold '+size+'px "Malgun Gothic",sans-serif';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(v,x,y);}
+function diamond(x,y,r,color,stroke){poly([[x,y-r],[x+r,y],[x,y+r],[x-r,y]],color,stroke);}
+function boss(s){
+  const armor=s.phase===1,center=600,t=s.time-s.patternAt;
+  const pulse=(at,width)=>Math.max(0,1-Math.abs(t-at)/width);
+  const wall=s.pattern.includes('돌')||s.pattern.includes('낙석')?pulse(1.05,.65):0;
+  const slam=s.pattern.includes('가시')?pulse(1.0,.65):s.pattern.includes('붕괴')?pulse(1.8,.5):s.pattern==='용암 상승'?pulse(2.5,.7):0;
+  const smash=s.pattern.includes('내리치기')||s.pattern==='주먹과 불 구체'?Math.max(pulse(1.25,.5),pulse(3,.5)):0;
+  const handY=400+slam*179+smash*36;
+  const handOffset=267+wall*298;
+  const outer=armor?'#44545e':'#684a45',inner=armor?'#53606a':'#806057',edge=armor?'#5f7078':'#946e5f';
+  fill(center-66,96,132,104,outer,edge);fill(center-49,120,98,65,inner);fill(center-38,142,22,8,armor?'#98c3b8':'#f9b274');fill(center+16,142,22,8,armor?'#98c3b8':'#f9b274');
+  poly([[center-68,200],[center-182,245],[center-170,490],[center-64,570],[center+64,570],[center+170,490],[center+182,245],[center+68,200]],outer,edge);
+  poly([[center-95,224],[center-100,470],[center,540],[center+100,470],[center+95,224]],inner,edge);
+  poly([[center-190,241],[center-153,270],[center-handOffset+81,handY+24],[center-handOffset+21,handY+22]],outer,edge);
+  poly([[center+190,241],[center+153,270],[center+handOffset-81,handY+24],[center+handOffset-21,handY+22]],outer,edge);
+  fill(center-handOffset,handY,103,69,inner,edge);fill(center+handOffset-103,handY,103,69,inner,edge);
+  fill(center-110,525,100,87,outer,edge);fill(center+10,525,100,87,outer,edge);
+  if(armor){line(555,211,580,285,edge,3);line(650,200,627,279,edge,3);line(545,322,600,359,edge,3);line(661,342,623,401,edge,3);fill(center-80,267,160,39,'#66737b',edge);}
+  else{circle(center,302,37,'#965c44','#b78a65');circle(center,302,19,'#d18a55');}
+  text(center,80,armor?'돌갑옷 석상':'갑옷이 무너진 석상',armor?'#9baeb5':'#bb9585',16);
+}
+function platformDraw(p){
+  fill(p.x1,p.y,p.x2-p.x1,10,'#869aa5','#c5d5d7');line(p.x1,p.y,p.x2,p.y,'#e0e7e1',1.5);
+  if(p.wall)for(const x of p.wall===2?[p.x1,p.x2]:[p.wall<0?p.x1:p.x2])fill(x-4,p.y-34,8,34,'#ad9b79','#e2ceac');
+}
+function spikeShape(x,y,w=20,h=18,down=true,col='#e69986'){poly(down?[[x-w/2,y],[x+w/2,y],[x,y+h]]:[[x-w/2,y],[x+w/2,y],[x,y-h]],col,'#f8c4aa');}
+function lava(s,y){
+  fill(L,y,R-L,H-y,'#7e3029');fill(L,y,R-L,13,'#e46b42');
+  for(let x=L;x<R;x+=38)line(x,y+9+Math.sin(x*.04+s.time*3)*2,x+24,y+9,'#f6a25e',2);
+  text(600,Math.min(H-15,y+25),'용암','#ffd2a0',14);
+}
+function drawArena(s,map=false){
+  const m=MAPS[s.phase];fill(0,0,W,H,'#1e2a36');fill(L,TOP,R-L,FLOOR-TOP,'#283745');
+  for(let y=TOP+45;y<FLOOR;y+=74)line(L,y,R,y,'#34434d',1);
+  boss(s);fill(35,TOP,27,FLOOR-TOP+21,'#536772','#8a9ca1');fill(R,TOP,27,FLOOR-TOP+21,'#536772','#8a9ca1');fill(35,TOP-18,R-L+54,18,'#536772','#8a9ca1');
+  for(let x=L+13;x<R;x+=23)if(!s.hazards.some(h=>h.type==='spike'&&Math.abs(h.x-x)<12))spikeShape(x,TOP,18,18,true,'#aebdbb');
+  for(const y of m.ports)for(const side of [-1,1]){
+    const x=side<0?L:R;fill(x-11,y-20,22,40,'#264d73','#8bd8ff');
+    poly([[x-10,y-19],[x+10,y-12],[x-10,y-5],[x+10,y+2],[x-10,y+10],[x+10,y+18]],'#65abe0','#a7d9ed');
+  }
+  for(const p of m.platforms)platformDraw(p);
+  if(s.phase===1){
+    fill(L,FLOOR,R-L,21,'#7e9099','#bac8c9');
+    if(map||Number.isFinite(s.spikeAt))for(const x of [325,600,875]){
+      if(map||s.time>=s.spikeAt)spikeShape(x,FLOOR,40,28,false,map?'#b66b60':'#ed8b77');
+      else{fill(x-22,FLOOR-28,44,28,'#f57d6140');line(x-22,FLOOR-28,x+22,FLOOR-28,'#f3a085',2,[5,3]);}
+    }
+  }
+  if(s.phase===2){
+    if(map){line(L,m.rise,R,m.rise,'#efad6e',2,[10,6]);text(R-16,m.rise-13,'용암 최대 높이','#f3a970',13,'right');}
+    lava(s,s.lavaY);
+    if(map||!s.monsters.length)for(const [id,x] of m.monsters){
+      const f=m.platforms.find(p=>p.id===id);
+      if(!map&&f.y>=s.lavaY)continue;
+      ctx.beginPath();ctx.arc(x,f.y,15,Math.PI,0);ctx.fillStyle=map?'#69ce83':'#69ce833d';ctx.fill();ctx.strokeStyle=map?'#c1f2b9':'#86bca3';ctx.stroke();
+    }
+  }
+  for(const g of s.gems){
+    if(g.broken){line(g.x-11,g.y-12,g.x+11,g.y+12,'#788c89',1.5);line(g.x+11,g.y-12,g.x-11,g.y+12,'#788c89',1.5);continue;}
+    if(s.phase===2&&!s.shieldOpen){circle(g.x,g.y,24,'#79a7f123','#b2c8fb');line(g.x-19,g.y+14,g.x+19,g.y-14,'#a9c8f160',1.5);}
+    diamond(g.x,g.y,GEM_RADIUS,s.phase===1?'#71d894':'#73b9f5',s.phase===1?'#c1f5cd':'#c6e7ff');
+  }
+  for(const r of s.pickups){
+    if(s.phase===2&&r.y>=s.lavaY&&!map)continue;
+    if(map||s.time>=r.ready){diamond(r.x,r.y,12,'#efd17b','#fff0ad');text(r.x,r.y+1,'+', '#5e4822',17);}
+    else{diamond(r.x,r.y,9,'#d1c38315','#a99c6a');text(r.x,r.y,Math.ceil(r.ready-s.time),'#d1c383',10);}
+  }
+}
+function warning(e,s){
+  if(s.time<e.at-e.warn)return;
+  ctx.save();ctx.globalAlpha=.28+.32*(.5+.5*Math.sin(s.time*19));
+  if(e.type==='smash'){fill(e.x-42,e.y-26,84,26,'#f0846b','#ffcf9a');line(e.x,e.y-64,e.x,e.y-32,'#ffc78b',2);poly([[e.x-6,e.y-37],[e.x+6,e.y-37],[e.x,e.y-28]],'#ffc78b');}
+  if(e.type==='arrow'){
+    fill(L,e.y-7,R-L,14,'#e7ac63');line(L,e.y,R,e.y,'#ffce8c',2,[12,8]);
+    const x=e.side<0?L+10:R-10;poly([[x,e.y-12],[x,e.y+12],[x-e.side*20,e.y]],'#ffda9a');
+  }
+  if(e.type==='rock'){const x=e.side<0?L:R;circle(x,e.y,28,'#e8b475','#fff0b2');}
+  if(e.type==='spike'){fill(e.x-14,TOP,28,38,'#ec765e');line(e.x,TOP+42,e.x,Math.min(s.lavaY,FLOOR),'#f69b75',1,[7,9]);}
+  if(e.type==='fire'){fill(e.x-19,s.lavaY-e.height,38,e.height,'#ef8a47');line(e.x,s.lavaY-e.height,e.x,s.lavaY,'#ffcc7e',2,[8,9]);}
+  if(e.type==='monsters')for(const [id,x] of MAPS[2].monsters){const p=MAPS[2].platforms.find(f=>f.id===id);circle(x,p.y-12,23,'#78d88e','#e2ffd1');}
+  ctx.restore();
+  // 내려오는 모션과 바닥의 실제 낮은 타격 범위를 구분하여 표시합니다.
+  if(e.type==='smash'&&e.at-s.time<.22){
+    const top=lerp(e.y-87,e.y-23,1-(e.at-s.time)/.22);
+    fill(e.x-39,top,78,23,'#9c9085','#e2c5a4');
+  }
+}
+function drawHazard(h){
+  if(h.type==='smash'){fill(h.x-39,h.y-23,78,23,'#b89d84','#f7d8b5');for(let i=0;i<3;i++)line(h.x-20+i*20,h.y-22,h.x-20+i*20,h.y-4,'#806b58',2);}
+  if(h.type==='sweep'){fill(h.x-39,h.y-25,78,50,'#a9a19a','#f4d1a8');for(let i=0;i<3;i++)line(h.x-20+i*20,h.y-24,h.x-20+i*20,h.y+13,'#756c64',2);line(h.x-h.vx*.10,h.y,h.x-h.vx*.16,h.y,'#d5bb9d70',5);}
+  if(h.type==='arrow'){line(h.x-23,h.y,h.x+23,h.y,'#ead2a8',3.5);const d=Math.sign(h.vx),x=h.x+23*d;poly([[x,h.y],[x-10*d,h.y-6],[x-10*d,h.y+6]],'#f5d9aa','#f7e8c7');}
+  if(h.type==='rock'){circle(h.x,h.y,h.r,'#a1a2a1','#d9d4c8');line(h.x-12*Math.cos(h.angle),h.y-12*Math.sin(h.angle),h.x+12*Math.cos(h.angle),h.y+12*Math.sin(h.angle),'#666f73',3);}
+  if(h.type==='spike')poly([[h.x-10,h.y],[h.x+10,h.y],[h.x,h.y+33]],'#f0a38f','#ffd0b2');
+  if(h.type==='fire'||h.type==='plume'){
+    if(h.type==='plume')poly([[h.x-20,run.lavaY],[h.x-16,h.y],[h.x,h.y-12],[h.x+16,h.y],[h.x+20,run.lavaY]],'#e87c42','#f9ac63');
+    circle(h.x,h.y,h.r,'#f6a049','#ffdf8b');circle(h.x,h.y,h.r*.52,'#ffdb78');
+  }
+}
+function drawPlayer(s){
+  const p=s.player,y=p.y-BODY;
+  fill(p.x-HALF,y,HALF*2,BODY,'#f2d078','#fff2c2');circle(p.x+p.dir*5,y+9,2.7,'#283239');
+  poly([[p.x+p.dir*HALF,y+10],[p.x+p.dir*(HALF+7),y+15],[p.x+p.dir*HALF,y+19]],'#f0b974');
+  text(p.x,y-11,'플레이어','#fff0ab',12);if(s.flash>s.time)circle(p.x,p.y-BODY/2,22,'#f4e6a523','#f9e6ab');
+}
+function render(){
+  ctx=ui.game.getContext('2d');drawArena(run);
+  if(run.lavaMotion&&run.time<run.lavaMotion.start){ctx.save();ctx.globalAlpha=.65;line(L,MAPS[2].rise,R,MAPS[2].rise,'#ffb36b',3,[14,9]);text(600,MAPS[2].rise-15,'용암 상승 예고','#ffaf74',15);ctx.restore();}
+  for(const e of run.events)warning(e,run);
+  if(run.target){
+    const a=run.target,col=a.locked?'#f47a64':'#e7cc74';fill(L,a.y-25,R-L,50,a.locked?'#f4776435':'#efd16a26');
+    line(L,a.y-25,R,a.y-25,col,2,[12,7]);line(L,a.y+25,R,a.y+25,col,2,[12,7]);
+    text(600,a.y-36,a.locked?'조준 고정 · 주먹이 발사됩니다':'추적 조준 · 다이아몬드 높이로 유도하기',col,16);
+    const x=a.side<0?L+10:R-10;poly([[x,a.y-15],[x,a.y+15],[x-a.side*22,a.y]],col);
+  }
+  for(const h of run.hazards)drawHazard(h);
+  for(const m of run.monsters)if(m.alive&&m.y<run.lavaY){ctx.beginPath();ctx.ellipse(m.x,m.y,15,23,0,Math.PI,0);ctx.fillStyle='#73c98c';ctx.fill();ctx.strokeStyle='#c9efb5';ctx.stroke();circle(m.x+4*m.dir,m.y-10,2,'#243935');}
+  drawPlayer(run);
+  if(run.mode==='transition'&&run.transition){
+    const t=run.time-run.transition.time;
+    if(t>1.45&&t<3.7){
+      const alpha=t<2.3?clamp((t-1.45)/.85,0,1):t<2.85?1:clamp((3.7-t)/.85,0,1);
+      ctx.save();ctx.globalAlpha=alpha;fill(0,0,W,H,'#2b3440');
+      for(let i=0;i<24;i++){const x=(i*173)%1200,y=((i*119)+Math.floor(t*240))%800;poly([[x,y],[x+50,y-16],[x+79,y+36],[x+21,y+70]],'#78858b','#aab3b4');}
+      ctx.restore();
+    }
+  }
+}
+function drawMaps(){const save=ctx;for(const ph of [1,2]){ctx=ui['map'+ph].getContext('2d');const m=createRun(1,ph);drawArena(m,true);}ctx=save;}
+function status(){
+  if(run.mode==='clear'||run.mode==='dead')guide=false;
+  ui.phase.textContent=run.phase+'페이즈 · '+(run.phase===1?(isEnraged(run)?'돌갑옷 강화':'돌갑옷'):'용암');
+  ui.health.classList.toggle('blue',run.phase===2);
+  ui.health.innerHTML='<small>보스 체력</small>'+run.gems.map(g=>'<i class="'+(g.broken?'broken':'alive')+'"></i>').join('')+'<small>'+run.gems.filter(g=>!g.broken).length+'/'+run.gems.length+'</small>';
+  const elapsed=Math.floor(run.time);ui.timer.textContent=Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
+  ui.count.textContent=run.phase===1?'다음 가로 주먹 '+(3-run.patternCount)+'번째':run.waveActive?(run.shieldOpen?'보호막 해제':'몬스터 '+run.monsters.filter(m=>m.alive).length+'마리 · 패턴 집계 정지'):'다음 소환 '+(4-run.patternCount)+'번째';
+  ui.rights.innerHTML=run.rights.map((n,i)=>'<i class="right '+(!n?'empty':'')+'" style="--c:'+COLORS[i]+'"></i>').join(' ');ui.stock.textContent=run.rights.reduce((a,b)=>a+b,0)+'/4';
+  ui['pattern-name'].textContent=run.pattern;
+  const hold=run.lavaMotion&&run.time>=run.lavaMotion.upEnd&&run.time<run.lavaMotion.holdEnd;
+  ui['pattern-desc'].textContent=run.detail+(hold?' (최대 수위 '+Math.ceil(run.lavaMotion.holdEnd-run.time)+'초 남음)':'');
+  ui.pattern.classList.toggle('warning',!!run.target||!!(run.lavaMotion&&run.time<run.lavaMotion.start));
+  ui.status.textContent=(guide?'공략 재생 · ':'')+(paused?'일시정지 · ':'')+(ready?'시작 대기':run.mode==='dead'?run.reason:run.mode==='clear'?run.reason:run.mode==='transition'?'페이즈 전환 연출':'점프 '+run.jumpCount+'회 · 다이아 파괴 '+run.damage+'개 · 몬스터 처치 '+run.stomps+'마리');
+  ui.jump.disabled=paused||guide||run.mode==='dead'||run.mode==='clear'||(!ready&&!canJump(run));
+  [...ui.players.children].forEach((b,i)=>b.disabled=paused||guide||(!ready&&(!canJump(run)||!run.rights[i])));
+  ui.guide.textContent=guide?'공략 중지':'공략 재생';ui.guide.setAttribute('aria-pressed',guide);
+  ui.pause.textContent=paused?'재개':'일시정지';ui.pause.disabled=ready||run.mode==='dead'||run.mode==='clear';
+  const show=ready||run.mode==='dead'||run.mode==='clear';ui.overlay.classList.toggle('visible',show);
+  if(show){
+    ui['result-title'].textContent=ready?'석상 수호자':run.mode==='clear'?'스테이지 클리어':'사망';
+    ui['result-text'].textContent=ready?'두 번의 보스 전투에서 공격을 피하고 다이아몬드를 깨세요. Space로 시작합니다.':run.reason;
+    ui['result-action'].textContent=ready?'시작':'처음부터';
+  }
+}
+function reset(auto=false){run=createRun(auto?GUIDE_SEED:Math.floor(Math.random()*4294967296));ready=!auto;guide=auto;guideIndex=0;paused=false;render();status();}
+function input(slot=-1){if(guide||paused||fullMap)return;if(ready){ready=false;return;}if(run.mode==='dead'||run.mode==='clear')return;jump(run,slot);}
+function toggleGuide(){if(guide){guide=false;return;}if(fullMap)toggleMap();reset(true);}
+function toggleMap(){fullMap=!fullMap;ui.board.dataset.view=fullMap?'map':'play';ui.map.textContent=fullMap?'플레이 화면':'전체 맵';ui.map.setAttribute('aria-pressed',fullMap);if(fullMap)drawMaps();}
+function togglePause(){if(!ready&&run.mode!=='dead'&&run.mode!=='clear')paused=!paused;}
+ui.guide.onclick=toggleGuide;ui.pause.onclick=togglePause;ui.map.onclick=toggleMap;ui.restart.onclick=()=>reset();ui.jump.onclick=()=>input();
+ui['result-action'].onclick=()=>{if(ready){ready=false;}else reset(false);};
+NAMES.forEach((name,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' '+name;b.style.setProperty('--c',COLORS[i]);b.onclick=()=>input(i);ui.players.append(b);});
+document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches('select,input'))return;const digit=/^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+  if(e.code==='Space'||digit||e.code==='KeyR'||e.code==='KeyP')e.preventDefault();
+  if(e.code==='Space'||digit)input(digit?Number(digit[1])-1:-1);if(e.code==='KeyR')reset();if(e.code==='KeyP')togglePause();});
+function guideInput(){while(guideIndex<GUIDE_INPUTS.length&&GUIDE_INPUTS[guideIndex]===run.tick){jump(run);guideIndex++;}}
+let last=null,acc=0;
+function frame(now){if(last===null)last=now;const elapsed=Math.min(.05,(now-last)/1000);last=now;
+  if(!ready&&!paused&&!fullMap&&run.mode!=='dead'&&run.mode!=='clear'){
+    acc+=elapsed*(guide?Number(ui.speed.value):1);while(acc>=STEP){if(guide)guideInput();step(run);acc-=STEP;}
+  }else acc=0;
+  render();status();requestAnimationFrame(frame);
+}
+reset(false);drawMaps();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
