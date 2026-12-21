@@ -1,0 +1,109 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 754474fb6cf8d8b6e865ec02fd56b66e, type: 3}
+  m_Name: GameAudioCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Audio.GameAudioCatalog
+  stageCatalog: {fileID: 11400000, guid: a034bbb93378457d8337325cc5bb97e2, type: 2}
+  defaultJumpSetId:
+  testJumpSetId: TEST_Set_A
+  testSceneNames:
+  - C01_S01
+  - C01_S02
+  - C01_S03
+  - C01_S04
+  jumpSets:
+  - {fileID: 11400000, guid: 4fcc17bcfbab8609619f2bfa6c6c2746, type: 2}
+  - {fileID: 11400000, guid: bffa6f30ce0a3a1a8f72a1f89bc877e2, type: 2}
+  - {fileID: 11400000, guid: 2dc010e6a7da2e524de205d32a6d4f05, type: 2}
+  - {fileID: 11400000, guid: b1a547a293512bf77cca8a259ceed617, type: 2}
+  - {fileID: 11400000, guid: b624b639c85a5ce54003d4519d8a4a61, type: 2}
+  effects:
+  - id: System.PersonalRecovery
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.TeamRecovery
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.StageStart
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.StageRestart
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.StageFail
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.StageClear
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.Hit
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.Collision
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.Success
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.Incorrect
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: System.Warning
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: UI.Select
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: UI.Click
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: UI.Cancel
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: UI.Popup
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1
+  - id: UI.Error
+    cue:
+      clip: {fileID: 0}
+      pitch: 1
+      volume: 1

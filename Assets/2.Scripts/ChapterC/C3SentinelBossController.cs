@@ -203,6 +203,7 @@ namespace JumpJumpJumpJump.ChapterC
 
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
+            GameAudioChannel.AttachSfx(audioSource);
             hudFont = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 18);
         }
 

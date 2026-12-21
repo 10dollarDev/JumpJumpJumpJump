@@ -184,9 +184,11 @@ namespace JumpJumpJumpJump.ChapterC
             warningArrow = CreateEdgeWarningGlyph(false);
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
+            GameAudioChannel.AttachSfx(audioSource);
             lavaAudio = gameObject.AddComponent<AudioSource>();
             lavaAudio.playOnAwake = false;
             lavaAudio.pitch = .56f;
+            GameAudioChannel.AttachSfx(lavaAudio);
         }
 
         private void BuildSecondRoof()

@@ -1,4 +1,5 @@
 using System;
+using JumpJumpJumpJump.Audio;
 using JumpJumpJumpJump.Networking;
 using Unity.Netcode;
 using UnityEngine;
@@ -220,8 +221,35 @@ public class JumpPermissionManager : NetworkBehaviour
         current.Set(playerIndex, remaining - 1);
         lastJumpFrame = Time.frameCount;
         CurrentBalances = current;
+        PlayApprovedActionSound(playerIndex);
         return true;
     }
+
+    // Stage simulations may call this once, after confirming an action. Role is the server's current role.
+    public void PlayApprovedActionSound(int slot, string role = "", bool actualJump = true)
+    {
+        if (!HasBalanceAuthority || slot < 0 || slot >= PlayerCount) return;
+        string setId = AudioManager.AuthoritySetId(gameObject.scene.name);
+        if (localPlaytest)
+            AudioManager.ReceiveApprovedAction(gameObject.scene.name, slot, role, actualJump, setId);
+        else
+            PlayApprovedActionSoundRpc(slot, role ?? string.Empty, actualJump, setId);
+    }
+
+    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+    private void PlayApprovedActionSoundRpc(int slot, string role, bool actualJump, string setId)
+        => AudioManager.ReceiveApprovedAction(gameObject.scene.name, slot, role, actualJump, setId);
+
+    // Use after a stage or system event has been confirmed by the authority.
+    public void PlayApprovedEffect(string id)
+    {
+        if (!HasBalanceAuthority || string.IsNullOrEmpty(id)) return;
+        if (localPlaytest) AudioManager.PlayEffect(id);
+        else PlayApprovedEffectRpc(id);
+    }
+
+    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+    private void PlayApprovedEffectRpc(string id) => AudioManager.PlayEffect(id);
 
     // 개인 회복은 1개, 전원 회복은 모두 상한까지 채웁니다. 가득 차도 아이템은 획득합니다.
     public bool TryRecover(bool wholeTeam, JumpPlayerColor color)
