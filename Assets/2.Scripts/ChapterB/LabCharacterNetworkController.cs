@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -56,6 +57,7 @@ namespace JumpJumpJumpJump.ChapterB
         private bool movementAllowed;
         private bool localPressed;
         private bool menuPauseObserved;
+        private bool attemptSoundPending, hasPlayedStartSound;
 
         public LabGamePhase Phase => phase.Value;
         public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
@@ -85,6 +87,7 @@ namespace JumpJumpJumpJump.ChapterB
         // 유지 중인 NetworkSystem의 방 정보를 읽고 시작·권한·진행 상태 알림을 연결합니다.
         public override void OnNetworkSpawn()
         {
+            attemptSoundPending = hasPlayedStartSound = false;
             connection = NetworkManager.GetComponent<RoomConnection>();
             if (connection) connection.Changed += OnRoomChanged;
             phase.OnValueChanged += OnPhaseChanged;
@@ -150,10 +153,14 @@ namespace JumpJumpJumpJump.ChapterB
             => SubmitJumpInputRpc(++localSequence, inputWindow.Value, pressed);
 
         // 낙사와 가시가 같은 호스트 재시도 경로를 사용합니다.
-        public bool TryFailStage()
+        public bool TryFailStage() => TryFailStage(null);
+
+        internal bool TryFailStage(string causeSound)
         {
             if (!CanResolveStage()) return false;
             BeginRetry();
+            if (!string.IsNullOrEmpty(causeSound)) permissions.PlayApprovedEffect(causeSound);
+            permissions.PlayApprovedEffect(SoundIds.StageFail);
             return true;
         }
 
@@ -163,6 +170,7 @@ namespace JumpJumpJumpJump.ChapterB
             SetPhase(LabGamePhase.Cleared);
             RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
             continueAt = Time.timeAsDouble + clearTransitionDelaySeconds;
+            permissions.PlayApprovedEffect(SoundIds.StageClear);
             return true;
         }
 
@@ -298,6 +306,7 @@ namespace JumpJumpJumpJump.ChapterB
                 return;
             }
             started = true;
+            attemptSoundPending = true;
             if (stageRoleRules?.NeedsSelection == true) SetPhase(LabGamePhase.WaitingForStageSetup);
             else SetPhase(AllPlayersResponsive(now) ? LabGamePhase.Playing : LabGamePhase.WaitingForConnection);
         }
@@ -333,6 +342,12 @@ namespace JumpJumpJumpJump.ChapterB
             }
             phase.Value = value;
             ApplyGameplayState();
+            if (value == LabGamePhase.Playing && attemptSoundPending)
+            {
+                attemptSoundPending = false;
+                permissions.PlayApprovedEffect(hasPlayedStartSound ? SoundIds.StageRestart : SoundIds.StageStart);
+                hasPlayedStartSound = true;
+            }
         }
 
         // 진행 단계 수신 시 각 PC의 물리와 입력 허용 상태를 반영합니다.

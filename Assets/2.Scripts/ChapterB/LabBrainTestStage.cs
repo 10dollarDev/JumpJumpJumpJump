@@ -1,4 +1,5 @@
 using System;
+using JumpJumpJumpJump.Audio;
 using JumpJumpJumpJump.Networking;
 using Netcode.Transports;
 using Steamworks;
@@ -81,6 +82,8 @@ namespace JumpJumpJumpJump.ChapterB
 
             public RoundRun(System.Random random) { this.random = random; Reset(); }
             public Frame View => frame;
+            public event Action<int, bool> AnswerEvaluated;
+            public event Action InputStarted;
             public int ExpectedSlot => frame.Status == Mode.Input ? targets[frame.Progress] : -1;
             public static int Length(int round) => round == 1 ? 30 : round == 2 ? 10 : 20;
 
@@ -135,6 +138,7 @@ namespace JumpJumpJumpJump.ChapterB
                 frame.Status = round == 2 ? Mode.Watch : Mode.Input;
                 showStarted = now + ShowLead;
                 RefreshPrompt();
+                if (frame.Status == Mode.Input) InputStarted?.Invoke();
             }
 
             private void FillWordDeck()
@@ -205,6 +209,7 @@ namespace JumpJumpJumpJump.ChapterB
                     {
                         frame.Cue = NoColor;
                         frame.Status = elapsed >= end + MemoryDelay ? Mode.Input : Mode.MemoryPause;
+                        if (frame.Status == Mode.Input) InputStarted?.Invoke();
                     }
                     else if (elapsed >= 0d)
                     {
@@ -251,6 +256,7 @@ namespace JumpJumpJumpJump.ChapterB
                     frame.EndsAt = now + PassDelay;
                 }
                 else RefreshPrompt();
+                AnswerEvaluated?.Invoke(slot, true);
                 return true;
             }
 
@@ -260,6 +266,7 @@ namespace JumpJumpJumpJump.ChapterB
                 frame.ErrorSlot = errorSlot;
                 if (frame.Round == 2) frame.Cue = errorSlot;
                 frame.EndsAt = now + RetryDelay;
+                AnswerEvaluated?.Invoke(errorSlot == NoColor ? -1 : errorSlot, false);
             }
         }
 
@@ -267,6 +274,7 @@ namespace JumpJumpJumpJump.ChapterB
         private NetworkList<PlayerLabel> labels;
         private RoomConnection room;
         private LabCharacterNetworkController character;
+        private LabJumpPermissionManager permissions;
         private RoundRun run;
         private bool sentName, clearReported;
 
@@ -288,8 +296,19 @@ namespace JumpJumpJumpJump.ChapterB
         private void Awake()
         {
             character = GetComponent<LabCharacterNetworkController>();
+            permissions = GetComponent<LabJumpPermissionManager>();
             labels = new NetworkList<PlayerLabel>();
             run = new RoundRun(new System.Random());
+            run.AnswerEvaluated += PlayAnswerSound;
+            run.InputStarted += () => permissions.PlayApprovedEffect(SoundIds.Button);
+        }
+
+        private void PlayAnswerSound(int slot, bool correct)
+        {
+            if (slot >= 0) permissions.PlayApprovedActionSound(slot, "BrainAnswer", actualJump: false);
+            permissions.PlayApprovedEffect(correct
+                ? run.View.Status == Mode.Passed ? SoundIds.RoundPassed : SoundIds.Success
+                : SoundIds.Incorrect);
         }
 
         public override void OnNetworkSpawn()
@@ -348,6 +367,11 @@ namespace JumpJumpJumpJump.ChapterB
         private void Publish()
         {
             Frame view = run.View;
+            Frame previous = published.Value;
+            if (previous.Status != view.Status)
+            {
+                if (view.Status == Mode.Briefing && view.Round != 2) permissions.PlayApprovedEffect(SoundIds.Order);
+            }
             if (!published.Value.Equals(view)) published.Value = view;
         }
 

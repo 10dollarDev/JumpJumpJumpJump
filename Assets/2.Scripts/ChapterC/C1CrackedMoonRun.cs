@@ -51,6 +51,7 @@ namespace JumpJumpJumpJump.ChapterC
         internal bool CanJump => Failure == Mistake.None && !Cleared && !Descending
             && !falling && Array.Exists(remaining, static count => count > 0);
         internal int PlayerCount { get; }
+        internal event Action TeamRecoveryGranted;
         internal float Distance => DistanceAt(Tick, DropTick);
         internal bool Underground => DropTick >= 0 && Tick - DropTick >= DescentTicks;
         private bool Descending => DropTick >= 0 && !Underground;
@@ -98,27 +99,27 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal void ReleaseHold() => holding = -1;
 
-        internal void Input(int slot, bool pressed)
+        internal bool Input(int slot, bool pressed)
         {
             if (!pressed)
             {
                 if (holding == slot) ReleaseHold();
-                return;
+                return false;
             }
-            if (slot < 0 || slot >= PlayerCount || Failure != Mistake.None || Cleared || Descending) return;
+            if (slot < 0 || slot >= PlayerCount || Failure != Mistake.None || Cleared || Descending) return false;
             Presses++;
             used[slot]++;
             if (section == 3)
             {
                 Failure = Mistake.Noise;
-                return;
+                return false;
             }
             if (grounded && section == 6 && firstPadJump && !IsSet(Activated, 2))
             {
                 Failure = Mistake.Interrupted;
-                return;
+                return false;
             }
-            if (falling || remaining[slot] == 0) return;
+            if (falling || remaining[slot] == 0) return false;
             remaining[slot]--;
             velocity = 422;
             holding = slot;
@@ -127,7 +128,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (volleyJump) LineId = Cue.Again;
                 else if (spikeJump) LineId = Cue.HighJump;
-                return;
+                return true;
             }
             grounded = false;
             if (Underground)
@@ -155,6 +156,7 @@ namespace JumpJumpJumpJump.ChapterC
                     5 => Cue.Plates, 7 => Cue.Descending, _ => LineId
                 };
             }
+            return true;
         }
 
         internal void Step()
@@ -199,8 +201,11 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void Recover()
         {
+            bool recovered = false;
+            for (int slot = 0; slot < remaining.Length; slot++) recovered |= remaining[slot] < capacity[slot];
             Array.Copy(capacity, remaining, capacity.Length);
             Recovered++;
+            if (recovered) TeamRecoveryGranted?.Invoke();
         }
 
         private void Move(bool gap)

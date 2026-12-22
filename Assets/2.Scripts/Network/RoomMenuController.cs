@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using JumpJumpJumpJump.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -74,6 +75,7 @@ namespace JumpJumpJumpJump.Networking
             BindButton(inviteFriendsButton, OnInviteFriendsClicked);
             BindButton(startButton, OnStartGameClicked);
             BindButton(unlockAllStagesButton, OnUnlockAllStagesClicked);
+            UISoundEmitter.Attach(connectionInput);
             if (copyButton) copyLabel = copyButton.GetComponentInChildren<TMP_Text>(true);
             if (unlockAllStagesButton) unlockAllStagesLabel = unlockAllStagesButton.GetComponentInChildren<TMP_Text>(true);
             if (connection) connection.Changed += Refresh;
@@ -97,6 +99,7 @@ namespace JumpJumpJumpJump.Networking
         private void BindButton(Button button, UnityAction callback)
         {
             if (!button) return;
+            UISoundEmitter.Attach(button, button == leaveButton || button == quitButton);
 
             // 다시 활성화되어도 같은 실행 중 이벤트를 중복 등록하지 않습니다.
             button.onClick.RemoveListener(callback);
@@ -143,7 +146,7 @@ namespace JumpJumpJumpJump.Networking
             bool useCode = connection.UsesRoomCode;
             if (!connection.CanCopyConnectionInfo)
             {
-                ShowMessage(useCode ? "No room code is available to copy." : "No connection address is available to copy.");
+                ShowMessage(useCode ? "No room code is available to copy." : "No connection address is available to copy.", true);
                 return;
             }
             GUIUtility.systemCopyBuffer = connection.ConnectionInfo;
@@ -152,12 +155,15 @@ namespace JumpJumpJumpJump.Networking
 
         public void OnInviteFriendsClicked()
         {
-            if (connection && !connection.TryOpenInviteDialog(out string error)) ShowMessage(error);
+            if (!connection) return;
+            if (connection.TryOpenInviteDialog(out string error)) UISoundEmitter.PlayLocal(SoundIds.UiPopup);
+            else ShowMessage(error, true);
         }
 
-        private void ShowMessage(string message)
+        private void ShowMessage(string message, bool error = false)
         {
             if (statusText) statusText.text = message;
+            if (error) UISoundEmitter.PlayLocal(SoundIds.UiError);
         }
 
         private async Task ExecuteAsync(Func<Task> action)
@@ -167,7 +173,7 @@ namespace JumpJumpJumpJump.Networking
             catch (Exception exception)
             {
                 // UI 이벤트에서 처리되지 않은 예외가 밖으로 전파되지 않게 합니다.
-                if (this && statusText) statusText.text = "Unable to process the room request.";
+                if (this) ShowMessage("Unable to process the room request.", true);
                 _ = exception;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Debug.LogException(exception);

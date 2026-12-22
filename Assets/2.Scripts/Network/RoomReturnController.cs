@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using JumpJumpJumpJump.Audio;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -127,12 +128,12 @@ namespace JumpJumpJumpJump.Networking
                 string sceneName = titleSceneName?.Trim();
                 if (string.IsNullOrWhiteSpace(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
                 {
-                    SetStatus("Add the title scene to the Scene List and check Title Scene Name.");
+                    SetStatus("Add the title scene to the Scene List and check Title Scene Name.", true);
                     return;
                 }
                 if (connection.IsBusy)
                 {
-                    SetStatus("Please wait for the current room request to finish.");
+                    SetStatus("Please wait for the current room request to finish.", true);
                     return;
                 }
 
@@ -143,7 +144,7 @@ namespace JumpJumpJumpJump.Networking
                 if (destroyed || quitting) return;
                 if (!connection.IsNetworkStopped)
                 {
-                    SetStatus("Network shutdown has not finished. Please try leaving again shortly.");
+                    SetStatus("Network shutdown has not finished. Please try leaving again shortly.", true);
                     return;
                 }
                 failed |= connection.State == RoomState.Failed;
@@ -178,7 +179,7 @@ namespace JumpJumpJumpJump.Networking
             }
             catch (Exception exception)
             {
-                if (!destroyed) SetStatus("Unable to return to the title. Check the Scene List and try again.");
+                if (!destroyed) SetStatus("Unable to return to the title. Check the Scene List and try again.", true);
                 _ = exception;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Debug.LogException(exception);
@@ -194,8 +195,9 @@ namespace JumpJumpJumpJump.Networking
         }
 
         // 직접 만든 게임 UI에 진행 중 상태나 재시도 안내를 알립니다.
-        private void SetStatus(string message)
+        private void SetStatus(string message, bool error = false)
         {
+            if (error && status != message) UISoundEmitter.PlayLocal(SoundIds.UiError);
             status = message;
             Changed?.Invoke();
         }
