@@ -6,63 +6,63 @@ using UnityEngine.UI;
 
 namespace JumpJumpJumpJump.UI
 {
-    // Purely visual panel transitions. The room controller still owns panel activation.
+    // The room controller switches panels immediately. Fade only the artwork on the wood.
     internal sealed class WoodenSignTransition : IDisposable
     {
-        private const float ExitDuration = 0.16f;
-        private const float EnterDuration = 0.32f;
-        private const float InitialDuration = 0.40f;
+        private const float FadeOut = 0.09f;
+        private const float FadeIn = 0.13f;
         private readonly Sign entry, lobby;
         private Sign current, departing;
-        private float startedAt, enterDelay, duration;
-        private bool settled;
+        private float startedAt;
+        private bool transitioning;
 
-        public WoodenSignTransition(GameObject entryPanel, RectTransform entryCard, RectTransform entryPost,
-            GameObject lobbyPanel, RectTransform lobbyCard, RectTransform lobbyPost)
+        public WoodenSignTransition(GameObject entryPanel, RectTransform entryCard,
+            GameObject lobbyPanel, RectTransform lobbyCard)
         {
-            entry = new Sign(entryPanel, entryCard, entryPost);
-            lobby = new Sign(lobbyPanel, lobbyCard, lobbyPost);
+            entry = new Sign(entryPanel, entryCard);
+            lobby = new Sign(lobbyPanel, lobbyCard);
         }
 
-        public float LobbyReadyAt => current == lobby ? startedAt + enterDelay + duration : 0f;
+        public bool EnteringLobby => current == lobby && transitioning;
 
         public void Tick(float now)
         {
             Sign desired = lobby.IsActive ? lobby : entry.IsActive ? entry : null;
             if (desired != current)
             {
-                if (departing != null) departing.HideSnapshot();
-                departing = current != null && current.HasSnapshot ? current : null;
-                if (departing != null) departing.ShowSnapshot();
+                departing?.HideSnapshot();
+                departing = desired != null && current != null && current.HasSnapshot ? current : null;
                 current?.RestoreLive();
                 current = desired;
+                transitioning = departing != null;
                 startedAt = now;
-                enterDelay = departing != null ? ExitDuration : 0f;
-                duration = departing != null ? EnterDuration : InitialDuration;
-                settled = false;
-                current?.HideSnapshot();
+                departing?.ShowSnapshot();
             }
 
+            if (!transitioning) return;
             float elapsed = now - startedAt;
-            if (departing != null)
+            if (elapsed < FadeOut)
             {
-                float t = Mathf.Clamp01(elapsed / ExitDuration);
-                departing.AnimateSnapshot(t);
-                if (t >= 1f)
-                {
-                    departing.HideSnapshot();
-                    departing = null;
-                }
+                departing.FadeSnapshot(Mathf.SmoothStep(1f, 0f, elapsed / FadeOut));
+                current.FadeLive(0f);
+                return;
             }
 
-            if (current == null || settled) return;
-            float progress = Mathf.Clamp01((elapsed - enterDelay) / duration);
-            current.AnimateLive(progress);
-            settled = progress >= 1f;
+            departing?.HideSnapshot();
+            departing = null;
+            if (elapsed < FadeOut + FadeIn)
+            {
+                current.FadeLive(Mathf.SmoothStep(0f, 1f, (elapsed - FadeOut) / FadeIn));
+                return;
+            }
+            current.RestoreLive();
+            transitioning = false;
         }
 
-        // Capture after all live UI feedback has been updated. Only graphics are mirrored.
-        public void Capture() => current?.Capture();
+        public void Capture()
+        {
+            if (departing == null) current?.Capture();
+        }
 
         public void Reset()
         {
@@ -71,7 +71,7 @@ namespace JumpJumpJumpJump.UI
             entry.HideSnapshot();
             lobby.HideSnapshot();
             current = departing = null;
-            settled = false;
+            transitioning = false;
         }
 
         public void Dispose()
@@ -83,97 +83,70 @@ namespace JumpJumpJumpJump.UI
 
         private sealed class Sign : IDisposable
         {
-            private static readonly Vector2 Travel = new Vector2(0f, 220f);
             private readonly GameObject panel;
-            private readonly RectTransform card, post;
-            private readonly Vector2 cardHome, postHome;
-            private readonly Quaternion cardRotation, postRotation;
-            private readonly CanvasGroup liveGroup;
-            private readonly float liveAlpha;
-            private readonly bool liveInteractable, liveRaycasts;
-            private readonly RectTransform snapshotRoot;
+            private readonly RectTransform card, snapshotRoot;
             private readonly CanvasGroup snapshotGroup;
             private readonly List<VisualNode> nodes = new List<VisualNode>();
-            private float snapshotAlpha;
+            private readonly List<(CanvasGroup group, float alpha, bool interactable, bool raycasts)> content = new List<(CanvasGroup, float, bool, bool)>();
+            private float opacity = 1f, capturedOpacity;
             public bool HasSnapshot { get; private set; }
             public bool IsActive => panel && panel.activeInHierarchy;
 
-            public Sign(GameObject panel, RectTransform card, RectTransform post)
+            public Sign(GameObject panel, RectTransform card)
             {
                 this.panel = panel;
                 this.card = card;
-                this.post = post;
-                if (card) { cardHome = card.anchoredPosition; cardRotation = card.localRotation; }
-                if (post) { postHome = post.anchoredPosition; postRotation = post.localRotation; }
-                if (!panel || !(panel.transform is RectTransform panelRect) || !panelRect.parent) return;
-                liveGroup = panel.GetComponent<CanvasGroup>();
-                if (!liveGroup) liveGroup = panel.AddComponent<CanvasGroup>();
-                liveAlpha = liveGroup.alpha;
-                liveInteractable = liveGroup.interactable;
-                liveRaycasts = liveGroup.blocksRaycasts;
+                if (!panel || !card || !panel.transform.parent) return;
 
-                var root = new GameObject(panel.name + " (visual transition only)", typeof(RectTransform), typeof(CanvasGroup));
+                var root = new GameObject(panel.name + " (content only)", typeof(RectTransform), typeof(CanvasGroup));
                 root.layer = panel.layer;
                 root.SetActive(false);
                 snapshotRoot = (RectTransform)root.transform;
-                snapshotRoot.SetParent(panelRect.parent, false);
-                snapshotRoot.SetSiblingIndex(panelRect.GetSiblingIndex() + 1);
-                CopyRect(panelRect, snapshotRoot);
+                snapshotRoot.SetParent(panel.transform.parent, false);
+                snapshotRoot.SetSiblingIndex(panel.transform.GetSiblingIndex() + 1);
                 snapshotGroup = root.GetComponent<CanvasGroup>();
                 snapshotGroup.interactable = false;
                 snapshotGroup.blocksRaycasts = false;
-                if (post) nodes.Add(new VisualNode(post, snapshotRoot));
-                if (card) nodes.Add(new VisualNode(card, snapshotRoot));
+
+                // Card and post stay opaque. Only their foreground controls participate.
+                foreach (Transform child in card)
+                {
+                    if (!(child is RectTransform rect)) continue;
+                    var group = rect.GetComponent<CanvasGroup>();
+                    if (!group) group = rect.gameObject.AddComponent<CanvasGroup>();
+                    content.Add((group, group.alpha, group.interactable, group.blocksRaycasts));
+                    nodes.Add(new VisualNode(rect, snapshotRoot));
+                }
             }
 
-            public void AnimateLive(float t)
+            public void FadeLive(float alpha)
             {
-                // Back easing gives the wooden sign a small, controlled overshoot.
-                float x = t - 1f;
-                float eased = 1f + 2.15f * x * x * x + 1.15f * x * x;
-                Vector2 offset = Travel * (eased - 1f);
-                float tilt = 1.25f * Mathf.Sin(t * Mathf.PI * 2f) * (1f - t);
-                if (card)
+                opacity = alpha;
+                foreach (var item in content)
                 {
-                    card.anchoredPosition = cardHome + offset;
-                    card.localRotation = cardRotation * Quaternion.Euler(0f, 0f, tilt);
-                }
-                if (post)
-                {
-                    post.anchoredPosition = postHome + offset;
-                    post.localRotation = postRotation * Quaternion.Euler(0f, 0f, tilt);
-                }
-                if (liveGroup)
-                {
-                    liveGroup.alpha = liveAlpha * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.72f));
-                    // Do not let hidden controls receive clicks or keyboard submits mid-transition.
-                    liveGroup.interactable = liveInteractable && t >= 1f;
-                    liveGroup.blocksRaycasts = liveRaycasts && t >= 1f;
+                    if (!item.group) continue;
+                    item.group.alpha = item.alpha * alpha;
+                    item.group.interactable = false;
+                    item.group.blocksRaycasts = false;
                 }
             }
 
             public void Capture()
             {
-                if (!IsActive || !snapshotRoot || snapshotRoot.gameObject.activeSelf) return;
+                if (!IsActive || !snapshotRoot || !card) return;
+                CopyRect(card, snapshotRoot);
                 foreach (VisualNode node in nodes) node.Capture();
-                snapshotAlpha = liveGroup ? liveGroup.alpha : 1f;
+                capturedOpacity = opacity;
                 HasSnapshot = true;
             }
 
             public void ShowSnapshot()
             {
-                if (!snapshotRoot || !HasSnapshot) return;
-                snapshotRoot.anchoredPosition = Vector2.zero;
-                snapshotGroup.alpha = snapshotAlpha;
+                snapshotGroup.alpha = capturedOpacity;
                 snapshotRoot.gameObject.SetActive(true);
             }
 
-            public void AnimateSnapshot(float t)
-            {
-                if (!snapshotRoot) return;
-                snapshotRoot.anchoredPosition = -Travel * (t * t);
-                snapshotGroup.alpha = snapshotAlpha * (1f - Mathf.SmoothStep(0f, 1f, t));
-            }
+            public void FadeSnapshot(float alpha) => snapshotGroup.alpha = capturedOpacity * alpha;
 
             public void HideSnapshot()
             {
@@ -183,13 +156,13 @@ namespace JumpJumpJumpJump.UI
 
             public void RestoreLive()
             {
-                if (card) { card.anchoredPosition = cardHome; card.localRotation = cardRotation; }
-                if (post) { post.anchoredPosition = postHome; post.localRotation = postRotation; }
-                if (liveGroup)
+                opacity = 1f;
+                foreach (var item in content)
                 {
-                    liveGroup.alpha = liveAlpha;
-                    liveGroup.interactable = liveInteractable;
-                    liveGroup.blocksRaycasts = liveRaycasts;
+                    if (!item.group) continue;
+                    item.group.alpha = item.alpha;
+                    item.group.interactable = item.interactable;
+                    item.group.blocksRaycasts = item.raycasts;
                 }
             }
 

@@ -28,6 +28,10 @@ namespace JumpJumpJumpJump.UI
         [SerializeField] private Image[] landingDust = Array.Empty<Image>();
         [SerializeField, Min(0f)] private float hopHeight = 76f;
         [SerializeField, Min(0.2f)] private float hopDuration = 0.76f;
+        [SerializeField] private TMP_Text title;
+        [SerializeField] private TMP_Text titleShadow;
+        [SerializeField, Min(0f)] private float titleHopHeight = 14f;
+        private float titlePhase = 1f;
 
         [Header("UI feedback")]
         [SerializeField] private GameObject entryPanel;
@@ -109,7 +113,7 @@ namespace JumpJumpJumpJump.UI
             for (int i = 0; i < landingDust.Length; i++)
                 if (landingDust[i]) { dustColors[i] = landingDust[i].color; landingDust[i].enabled = false; }
 
-            signTransition = new WoodenSignTransition(entryPanel, entryCard, entryPost, lobbyPanel, lobbyCard, lobbyPost);
+            signTransition = new WoodenSignTransition(entryPanel, entryCard, lobbyPanel, lobbyCard);
 
             buttonScales = new Vector3[buttons.Length];
             buttonMotion = new RoomButtonMotionTarget[buttons.Length];
@@ -150,6 +154,8 @@ namespace JumpJumpJumpJump.UI
 
         private void OnEnable()
         {
+            if (title) title.OnPreRenderText += HopTitleWords;
+            if (titleShadow) titleShadow.OnPreRenderText += HopTitleWords;
             clock = 0f;
             nextHop = RandomBetween(3f, 5.5f);
             nextLeaf = RandomBetween(6f, 10f);
@@ -195,6 +201,9 @@ namespace JumpJumpJumpJump.UI
 
         private void OnDisable()
         {
+            if (title) title.OnPreRenderText -= HopTitleWords;
+            if (titleShadow) titleShadow.OnPreRenderText -= HopTitleWords;
+            SetTitlePhase(1f);
             // Returning to the menu or disabling this effect restores its original layout.
             if (buttonListeners == null) return;
             if (observedConnection) observedConnection.Changed -= OnConnectionChanged;
@@ -272,9 +281,10 @@ namespace JumpJumpJumpJump.UI
                 float min = -w * 0.5f - half, span = w + half * 2f;
                 float x = min + Mathf.Repeat(cloudHome[i].x - min + clock * (8f + i * 5f), span);
                 cloud.rectTransform.anchoredPosition = new Vector2(x, cloudHome[i].y);
-                // The clouds are scenery, not a second foreground layer over the colorful logo.
+                // Leave the sky above the chick clear around the centered title.
                 Color tint = cloudColors[i];
-                tint.a *= Mathf.Lerp(0.28f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-w * 0.38f, -w * 0.18f, x)));
+                float distance = Mathf.Abs(x - chickHome.x);
+                tint.a *= Mathf.SmoothStep(0.35f, 1f, Mathf.InverseLerp(half, half + 235f, distance));
                 cloud.color = tint;
             }
 
@@ -293,7 +303,7 @@ namespace JumpJumpJumpJump.UI
                 bool onRight = i % 2 == 0;
                 float t = clock + i * 7.4f;
                 // Stays to the sides of the menu rather than crossing the buttons or text.
-                float x = onRight ? 0.87f + 0.055f * Mathf.Sin(t * 0.36f) : 0.092f + 0.043f * Mathf.Sin(t * 0.41f);
+                float x = onRight ? 0.87f + 0.055f * Mathf.Sin(t * 0.36f) : 0.053f + 0.027f * Mathf.Sin(t * 0.41f);
                 float y = onRight ? 0.48f + 0.125f * Mathf.Sin(t * 0.47f) : 0.30f + 0.13f * Mathf.Sin(t * 0.37f);
                 y += 0.012f * Mathf.Sin(t * 2.1f);
                 butterfly.rectTransform.anchoredPosition = new Vector2((x - 0.5f) * w, (y - 0.5f) * h);
@@ -322,6 +332,36 @@ namespace JumpJumpJumpJump.UI
             }
         }
 
+        private void SetTitlePhase(float phase)
+        {
+            if (phase == titlePhase) return;
+            titlePhase = phase;
+            if (title) title.havePropertiesChanged = true;
+            if (titleShadow) titleShadow.havePropertiesChanged = true;
+        }
+
+        // TMP supplies fresh vertices for both layers, so offsets never accumulate.
+        private void HopTitleWords(TMP_TextInfo info)
+        {
+            if (titlePhase >= 1f) return;
+            const float stagger = 0.18f;
+            const float duration = 1f - 3f * stagger;
+            for (int i = 0; i < Mathf.Min(4, info.wordCount); i++)
+            {
+                float t = (titlePhase - i * stagger) / duration;
+                if (t <= 0f || t >= 1f) continue;
+                float lift = titleHopHeight * 4f * t * (1f - t);
+                TMP_WordInfo word = info.wordInfo[i];
+                for (int j = word.firstCharacterIndex; j <= word.lastCharacterIndex; j++)
+                {
+                    TMP_CharacterInfo glyph = info.characterInfo[j];
+                    if (!glyph.isVisible) continue;
+                    Vector3[] vertices = info.meshInfo[glyph.materialReferenceIndex].vertices;
+                    for (int k = 0; k < 4; k++) vertices[glyph.vertexIndex + k].y += lift;
+                }
+            }
+        }
+
         private void AnimateChick()
         {
             if (!chick) return;
@@ -332,6 +372,7 @@ namespace JumpJumpJumpJump.UI
             }
             float t = (clock - hopAt) / Mathf.Max(hopDuration, 0.2f);
             bool hopping = t >= 0f && t < 1f;
+            SetTitlePhase(hopping ? t : 1f);
             if (hopping)
             {
                 float arc = 4f * t * (1f - t);
@@ -400,8 +441,8 @@ namespace JumpJumpJumpJump.UI
                 bool visible = badge.isActiveAndEnabled;
                 if (visible && !badgeWasVisible[i])
                 {
-                    float ready = signTransition != null ? signTransition.LobbyReadyAt : clock;
-                    badgePulseAt[i] = clock < ready ? ready + i * 0.055f : clock;
+                    // During a panel change the entire player list fades in together.
+                    badgePulseAt[i] = signTransition != null && signTransition.EnteringLobby ? clock - 0.27f : clock;
                 }
                 badgeWasVisible[i] = visible;
                 float t = Mathf.Clamp01((clock - badgePulseAt[i]) / 0.27f);
