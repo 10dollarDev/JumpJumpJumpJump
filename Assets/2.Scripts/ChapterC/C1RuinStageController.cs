@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 using static JumpJumpJumpJump.ChapterC.C1CrackedMoonRun;
@@ -132,6 +133,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
                 run = new C1CrackedMoonRun(permissions.PlayerCount);
+                run.TeamRecoveryGranted += () => permissions.PlayApprovedEffect(SoundIds.TeamRecovery);
             }
             accumulator += Time.fixedDeltaTime;
             while (accumulator >= StepSeconds && run.Failure == Mistake.None && !run.Cleared)
@@ -140,7 +142,8 @@ namespace JumpJumpJumpJump.ChapterC
                 while (inputs.Count > 0)
                 {
                     var input = inputs.Dequeue();
-                    run.Input(input.Slot, input.Pressed);
+                    if (run.Input(input.Slot, input.Pressed))
+                        permissions.PlayApprovedActionSound(input.Slot);
                 }
                 run.Step();
             }
@@ -148,7 +151,14 @@ namespace JumpJumpJumpJump.ChapterC
             transform.position = startPosition + Vector3.up * (run.Height * Units - DropOffset(run.Tick, run.DropTick));
             permissions.PublishStageBalances(run.Remaining(0), run.Remaining(1), run.Remaining(2), run.Remaining(3));
             CurrentState = CaptureView();
-            if (run.Failure != Mistake.None) character.TryFailStage();
+            if (run.Failure != Mistake.None)
+                character.TryFailStage(run.Failure switch
+                {
+                    Mistake.Fall => SoundIds.Fall,
+                    Mistake.Rock or Mistake.Arrow or Mistake.Spikes or Mistake.Volley
+                        or Mistake.FallingRock or Mistake.Club => SoundIds.Hit,
+                    _ => null
+                });
             else if (run.Cleared) character.TryClearStage();
         }
 

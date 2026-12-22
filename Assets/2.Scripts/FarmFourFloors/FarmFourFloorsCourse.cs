@@ -1,5 +1,6 @@
 using System;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -154,7 +155,7 @@ public sealed class FarmFourFloorsCourse : NetworkBehaviour
             turned = false;
             if (drop.reset)
             {
-                permissions.ResetForStageRestart();
+                permissions.ResetForStageRestart(true);
             }
             else
             {
@@ -218,7 +219,7 @@ public sealed class FarmFourFloorsCourse : NetworkBehaviour
             float x2 = launcher.Position(age);
             float dx = Mathf.Max(0, Mathf.Max(bounds.min.x - Mathf.Max(x1, x2), Mathf.Min(x1, x2) - bounds.max.x));
             float dy = Mathf.Max(0, Mathf.Max(bounds.min.y - launcher.muzzle.y, launcher.muzzle.y - bounds.max.y));
-            if (dx * dx + dy * dy < launcher.radius * launcher.radius && character.TryFailStage()) return;
+            if (dx * dx + dy * dy < launcher.radius * launcher.radius && character.TryFailStage(SoundIds.Hit)) return;
         }
     }
 

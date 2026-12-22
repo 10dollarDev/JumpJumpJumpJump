@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Netcode;
+using JumpJumpJumpJump.Audio;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterB
@@ -197,6 +198,7 @@ namespace JumpJumpJumpJump.ChapterB
             state.LastSlotPlusOne = (byte)(slot + 1);
             SetGravity(state.Up ? 1 : -1, false);
             display.Value = state;
+            permissions.PlayApprovedActionSound(slot, state.Up ? "GravityUp" : "GravityDown", actualJump: false);
             return true;
         }
 
@@ -337,12 +339,13 @@ namespace JumpJumpJumpJump.ChapterB
                 if (!TryApplyProjectileHit(ref state, shooter)) return;
                 other.gameObject.SetActive(false);
                 display.Value = state;
+                permissions.PlayApprovedEffect(SoundIds.Hit);
             }
             else if (hazards.TryGetValue(other, out string failure))
             {
                 if (!IsLethalContact(other)) return;
                 retryStatus = failure;
-                character.TryFailStage();
+                character.TryFailStage(SoundIds.Hit);
             }
             else if (buttonFaces.TryGetValue(other, out bool ceiling)
                 && GravityUp == ceiling && FindSupport(ceiling ? 1 : -1))

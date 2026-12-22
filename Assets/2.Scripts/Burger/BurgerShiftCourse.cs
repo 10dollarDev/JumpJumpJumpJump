@@ -1,6 +1,7 @@
 ﻿using System;
 using JJJJ.ChapterA.StageA02;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -183,7 +184,7 @@ namespace JumpJumpJumpJump.Burger
                 preserveOrders = true;
                 EmptyPlate();
                 Publish();
-                character.TryFailStage();
+                character.TryFailStage(SoundIds.Fall);
                 return;
             }
 

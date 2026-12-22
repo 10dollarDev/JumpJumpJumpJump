@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac17217cd25929715d8ac4b40197c937, type: 3}
+  m_Name: TEST_CB_S05_BrainTest_AudioProfile
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Audio.StageAudioProfile
+  defaultPolicy: 1
+  defaultReplacement:
+    clip: {fileID: 0}
+    pitch: 1
+    volume: 1
+  testOnly: 1
+  rules:
+  - slot: 0
+    role: BrainAnswer
+    policy: 2
+    replacement:
+      clip: {fileID: 8300000, guid: 46f6b13323603a547a34a270a58134b4, type: 3}
+      pitch: 1
+      volume: 0.36
+  - slot: 1
+    role: BrainAnswer
+    policy: 2
+    replacement:
+      clip: {fileID: 8300000, guid: 46f6b13323603a547a34a270a58134b4, type: 3}
+      pitch: 1.259921
+      volume: 0.36
+  - slot: 2
+    role: BrainAnswer
+    policy: 2
+    replacement:
+      clip: {fileID: 8300000, guid: 46f6b13323603a547a34a270a58134b4, type: 3}
+      pitch: 1.498307
+      volume: 0.36
+  - slot: 3
+    role: BrainAnswer
+    policy: 2
+    replacement:
+      clip: {fileID: 8300000, guid: 46f6b13323603a547a34a270a58134b4, type: 3}
+      pitch: 1.887749
+      volume: 0.36

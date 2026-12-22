@@ -1,5 +1,6 @@
 using System;
 using Unity.Netcode;
+using JumpJumpJumpJump.Audio;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterB
@@ -191,6 +192,7 @@ namespace JumpJumpJumpJump.ChapterB
             {
                 direction = -direction;
                 ApplyHorizontalVelocity();
+                permissions.PlayApprovedActionSound(slot, "DirectionOperator", actualJump: false);
             }
             return true;
         }
@@ -243,7 +245,7 @@ namespace JumpJumpJumpJump.ChapterB
             }
 
             view.Value = state;
-            if (state.Failure != 0) character.TryFailStage();
+            if (state.Failure != 0) character.TryFailStage(SoundIds.Hit);
             else if (state.Hits == BossHealth) character.TryClearStage();
         }
 

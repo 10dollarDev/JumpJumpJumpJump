@@ -144,6 +144,7 @@ namespace JumpJumpJumpJump.ChapterB
                 // 획득 전에 보낸 누르기가 새 점프권을 소비하지 않게 입력 구간을 먼저 바꿉니다.
                 PermissionsGranted?.Invoke();
                 balances.Value = recovered;
+                PlayApprovedEffect(wholeTeam ? SoundIds.TeamRecovery : SoundIds.PersonalRecovery);
             }
             return true;
         }

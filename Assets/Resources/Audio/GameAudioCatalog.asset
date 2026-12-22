@@ -20,90 +20,123 @@ MonoBehaviour:
   - C01_S02
   - C01_S03
   - C01_S04
+  - CA_S01_Parcel
+  - CA_S02_Burger
+  - CA_S03_WindowCleaning
+  - CA_S04_Conveyor
+  - CB_S01_Shutter
+  - CB_S02_GravityRelay
+  - CB_S03_ColorLink
+  - CB_S04_RotationChamber
+  - CB_S05_BrainTest
+  - CC_S01_RiddleDungeon
+  - CC_S02_WolfPatrol
+  - CC_S03_RisingLava
+  - CC_S04_BossChase
   jumpSets:
   - {fileID: 11400000, guid: 4fcc17bcfbab8609619f2bfa6c6c2746, type: 2}
   - {fileID: 11400000, guid: bffa6f30ce0a3a1a8f72a1f89bc877e2, type: 2}
-  - {fileID: 11400000, guid: 2dc010e6a7da2e524de205d32a6d4f05, type: 2}
-  - {fileID: 11400000, guid: b1a547a293512bf77cca8a259ceed617, type: 2}
   - {fileID: 11400000, guid: b624b639c85a5ce54003d4519d8a4a61, type: 2}
   effects:
   - id: System.PersonalRecovery
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 6f09102db43e832545dab8a71b6f5a3a, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.6
+    testOnly: 1
   - id: System.TeamRecovery
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 4aa1964a494698e07b9f269dc84ef3f1, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.65
+    testOnly: 1
   - id: System.StageStart
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 9f594de85d4676db5b72fb3cdfe9b6ea, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.62
+    testOnly: 1
   - id: System.StageRestart
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 9fec36e0cc4b6040919e5833d4f8fafa, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.6
+    testOnly: 1
   - id: System.StageFail
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: e2668aff94f06f9bc7c8cce9b0a988a9, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.61
+    testOnly: 1
   - id: System.StageClear
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 12e6910273910a3617f0721e8aa1d4ff, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.68
+    testOnly: 1
   - id: System.Hit
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 9a6c52cc295b1307f57b0a6cf0c6b71a, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.52
+    testOnly: 1
+  - id: System.Fall
+    cue:
+      clip: {fileID: 8300000, guid: a819d8068fb36f281ec5471c91ab560a, type: 3}
+      pitch: 1
+      volume: 0.55
+    testOnly: 1
   - id: System.Collision
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 950c55e3c2aba3eb05773477b2b40d81, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.36
+    testOnly: 1
   - id: System.Success
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 111288193136b6a4c37c39ca0b35618e, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.55
+    testOnly: 1
   - id: System.Incorrect
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 02f0b87a4cb3d3c59bb985db9bb8618c, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.54
+    testOnly: 1
   - id: System.Warning
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 9039d9b23496e85e35f2087f56848474, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.52
+    testOnly: 1
   - id: UI.Select
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 75c053fa9dcae5604d49240025917b63, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.42
+    testOnly: 1
   - id: UI.Click
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 1a6d8258328d71390b487bb35860d69e, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.48
+    testOnly: 1
   - id: UI.Cancel
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 9121bc3a0420ae30e50a0cfabeaf1695, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.48
+    testOnly: 1
   - id: UI.Popup
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: 421e557ea379559d28bc234a487df44a, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.48
+    testOnly: 1
   - id: UI.Error
     cue:
-      clip: {fileID: 0}
+      clip: {fileID: 8300000, guid: f8c6c83b508cd3e6bbbba49d3d1c0b84, type: 3}
       pitch: 1
-      volume: 1
+      volume: 0.5
+    testOnly: 1

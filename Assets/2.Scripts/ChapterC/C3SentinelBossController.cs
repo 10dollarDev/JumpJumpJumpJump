@@ -1,5 +1,6 @@
 using System;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -356,7 +357,7 @@ namespace JumpJumpJumpJump.ChapterC
             UpdateFractures(ref current, now, time);
             if (player.max.y < -3.2f || HitsAttack(current, time, player) || HitsBarrage(current, time, player))
             {
-                character.TryFailStage();
+                character.TryFailStage(player.max.y < -3.2f ? SoundIds.Fall : null);
                 return;
             }
 

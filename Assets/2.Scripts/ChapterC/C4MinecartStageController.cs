@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 using static JumpJumpJumpJump.ChapterC.C4MinecartRun;
@@ -539,6 +540,8 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
                 run = new C4MinecartRun(permissions.PlayerCount);
+                run.RecoveryGranted += wholeTeam => permissions.PlayApprovedEffect(
+                    wholeTeam ? SoundIds.TeamRecovery : SoundIds.PersonalRecovery);
             }
             carry += Time.fixedDeltaTime;
             while (carry >= StepSeconds && run.Failed == Failure.None && !run.Cleared)
@@ -547,7 +550,8 @@ namespace JumpJumpJumpJump.ChapterC
                 while (inputs.Count != 0)
                 {
                     var input = inputs.Dequeue();
-                    run.Input(input.Slot, input.Pressed);
+                    if (run.Input(input.Slot, input.Pressed))
+                        permissions.PlayApprovedActionSound(input.Slot);
                 }
                 run.Step();
             }
@@ -568,7 +572,8 @@ namespace JumpJumpJumpJump.ChapterC
                 RelayLand = run.RelayLandingTick, RelayX = run.RelayLandingX, RelayJump = run.RelayJumpTick,
                 CartAirJumps = (byte)run.CartAirJumps, LastCartJump = run.LastCartJumpTick
             };
-            if (run.Failed != Failure.None) character.TryFailStage();
+            if (run.Failed != Failure.None)
+                character.TryFailStage(run.Failed == Failure.Fall ? SoundIds.Fall : null);
             else if (run.Cleared) character.TryClearStage();
         }
 

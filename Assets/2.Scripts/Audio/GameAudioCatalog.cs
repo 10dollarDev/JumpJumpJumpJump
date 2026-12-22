@@ -13,6 +13,8 @@ namespace JumpJumpJumpJump.Audio
         {
             public string id;
             public SoundCue cue = new();
+            [Tooltip("Temporary sound for Editor and Development builds only.")]
+            public bool testOnly;
         }
 
         [SerializeField, Tooltip("Used when no room-specific StageCatalog is available.")]
@@ -58,7 +60,8 @@ namespace JumpJumpJumpJump.Audio
         {
             if (string.IsNullOrEmpty(id)) return null;
             foreach (Entry entry in effects)
-                if (entry != null && string.Equals(entry.id, id, StringComparison.Ordinal)) return entry.cue;
+                if (entry != null && (!entry.testOnly || Application.isEditor || Debug.isDebugBuild)
+                    && string.Equals(entry.id, id, StringComparison.Ordinal)) return entry.cue;
             return null;
         }
     }

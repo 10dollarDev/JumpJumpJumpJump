@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using Unity.Netcode;
+using JumpJumpJumpJump.Audio;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterB
@@ -120,6 +121,7 @@ namespace JumpJumpJumpJump.ChapterB
         private bool gliding;
         private float liftY, accumulated, animationTime, halfWidth, halfHeight, flightGravityScale = 1f;
         private string failure;
+        private string failureSound;
 
         bool IStageRoleRules.NeedsSelection => false;
         void IStageRoleRules.ResetSelection() { }
@@ -193,6 +195,7 @@ namespace JumpJumpJumpJump.ChapterB
                 OverlapsX(spawn.x, floor) && Mathf.Abs(spawn.y + halfHeight - floor.yMin) < .5f);
             activeColor = Channel.Neutral;
             failure = null;
+            failureSound = null;
             liftY = floorBounds[liftIndex].yMin;
             gliding = false;
             flightGravityScale = 1f;
@@ -202,8 +205,11 @@ namespace JumpJumpJumpJump.ChapterB
 
         bool IStageRoleRules.TryHandleSpacePress(int slot)
         {
+            Channel previous = activeColor;
             if (!SelectForSlot(slot, permissions.PlayerCount)) return false;
             Publish();
+            if (activeColor != previous)
+                permissions.PlayApprovedActionSound(slot, "ColorActivate", actualJump: false);
             return true;
         }
 
@@ -245,7 +251,7 @@ namespace JumpJumpJumpJump.ChapterB
                 accumulated -= Tick;
                 if (Advance(Tick)) continue;
                 body.position = ToWorld(position);
-                if (failure != null) character.TryFailStage();
+                if (failure != null) character.TryFailStage(failureSound);
                 else character.TryClearStage();
                 Publish();
                 return;
@@ -269,13 +275,18 @@ namespace JumpJumpJumpJump.ChapterB
             FindSupport(nextX, direction, previousLiftY, ref nextY);
             position = new Vector2(nextX, nextY);
 
-            if (-position.y * Unit < fallLimit.position.y) failure = "Fell out of the chamber.";
+            if (-position.y * Unit < fallLimit.position.y)
+            {
+                failure = "Fell out of the chamber.";
+                failureSound = SoundIds.Fall;
+            }
             else
             {
                 foreach (Rect area in dangerBounds)
                 {
                     if (!area.Contains(position)) continue;
                     failure = "Spike contact.";
+                    failureSound = SoundIds.Hit;
                     break;
                 }
             }

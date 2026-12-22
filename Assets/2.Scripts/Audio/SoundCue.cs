@@ -25,6 +25,7 @@ namespace JumpJumpJumpJump.Audio
         public const string StageFail = "System.StageFail";
         public const string StageClear = "System.StageClear";
         public const string Hit = "System.Hit";
+        public const string Fall = "System.Fall";
         public const string Collision = "System.Collision";
         public const string Success = "System.Success";
         public const string Incorrect = "System.Incorrect";

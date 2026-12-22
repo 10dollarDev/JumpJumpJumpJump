@@ -1,4 +1,5 @@
 using System;
+using JumpJumpJumpJump.Audio;
 using JumpJumpJumpJump.Networking;
 using Netcode.Transports;
 using Steamworks;
@@ -81,6 +82,7 @@ namespace JumpJumpJumpJump.ChapterB
 
             public RoundRun(System.Random random) { this.random = random; Reset(); }
             public Frame View => frame;
+            public event Action<int, bool> AnswerEvaluated;
             public int ExpectedSlot => frame.Status == Mode.Input ? targets[frame.Progress] : -1;
             public static int Length(int round) => round == 1 ? 30 : round == 2 ? 10 : 20;
 
@@ -251,6 +253,7 @@ namespace JumpJumpJumpJump.ChapterB
                     frame.EndsAt = now + PassDelay;
                 }
                 else RefreshPrompt();
+                AnswerEvaluated?.Invoke(slot, true);
                 return true;
             }
 
@@ -260,6 +263,7 @@ namespace JumpJumpJumpJump.ChapterB
                 frame.ErrorSlot = errorSlot;
                 if (frame.Round == 2) frame.Cue = errorSlot;
                 frame.EndsAt = now + RetryDelay;
+                AnswerEvaluated?.Invoke(errorSlot == NoColor ? -1 : errorSlot, false);
             }
         }
 
@@ -267,6 +271,7 @@ namespace JumpJumpJumpJump.ChapterB
         private NetworkList<PlayerLabel> labels;
         private RoomConnection room;
         private LabCharacterNetworkController character;
+        private LabJumpPermissionManager permissions;
         private RoundRun run;
         private bool sentName, clearReported;
 
@@ -288,8 +293,16 @@ namespace JumpJumpJumpJump.ChapterB
         private void Awake()
         {
             character = GetComponent<LabCharacterNetworkController>();
+            permissions = GetComponent<LabJumpPermissionManager>();
             labels = new NetworkList<PlayerLabel>();
             run = new RoundRun(new System.Random());
+            run.AnswerEvaluated += PlayAnswerSound;
+        }
+
+        private void PlayAnswerSound(int slot, bool correct)
+        {
+            if (slot >= 0) permissions.PlayApprovedActionSound(slot, "BrainAnswer", actualJump: false);
+            permissions.PlayApprovedEffect(correct ? SoundIds.Success : SoundIds.Incorrect);
         }
 
         public override void OnNetworkSpawn()

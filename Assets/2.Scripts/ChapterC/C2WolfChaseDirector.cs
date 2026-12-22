@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 using static JumpJumpJumpJump.ChapterC.C2MazeRun;
@@ -170,13 +171,18 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
                 run = new C2MazeRun(permissions.PlayerCount, layout);
+                run.PersonalRecoveryGranted += () => permissions.PlayApprovedEffect(SoundIds.PersonalRecovery);
             }
 
             accumulator += Time.fixedDeltaTime + 1e-9;
             while (accumulator >= StepSeconds && run.Result == Outcome.Playing)
             {
                 accumulator -= StepSeconds;
-                while (pending.Count > 0) run.Jump(pending.Dequeue());
+                while (pending.Count > 0)
+                {
+                    int slot = pending.Dequeue();
+                    if (run.Jump(slot)) permissions.PlayApprovedActionSound(slot);
+                }
                 run.Step();
             }
             transform.position = Point(run.Player.X, run.Player.Y - 15);
@@ -185,7 +191,8 @@ namespace JumpJumpJumpJump.ChapterC
             if (character.IsLocalPlaytest) localFrame = frame;
             else state.Value = frame;
             if (run.Result == Outcome.Cleared) character.TryClearStage();
-            else if (run.Result != Outcome.Playing) character.TryFailStage();
+            else if (run.Result != Outcome.Playing)
+                character.TryFailStage(run.Result == Outcome.Fall ? SoundIds.Fall : SoundIds.Hit);
         }
 
         private Frame Capture()

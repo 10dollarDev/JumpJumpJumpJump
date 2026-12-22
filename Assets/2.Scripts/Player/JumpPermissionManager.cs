@@ -277,6 +277,7 @@ public class JumpPermissionManager : NetworkBehaviour
             // 획득 전에 보낸 누르기가 새 점프권을 소비하지 않게 입력 구간을 먼저 바꿉니다.
             PermissionsGranted?.Invoke();
             CurrentBalances = recovered;
+            PlayApprovedEffect(wholeTeam ? SoundIds.TeamRecovery : SoundIds.PersonalRecovery);
         }
         return true;
     }
@@ -317,9 +318,13 @@ public class JumpPermissionManager : NetworkBehaviour
     };
 
     // 착지에서는 이 함수를 호출하지 않습니다. 한 시도를 새로 시작할 때만 전체를 복구합니다.
-    public void ResetForStageRestart()
+    public void ResetForStageRestart() => ResetForStageRestart(false);
+
+    // A course can use this reset for a genuine in-stage refill, separately from a new attempt.
+    internal void ResetForStageRestart(bool playRecoverySound)
     {
         if (!HasBalanceAuthority) return;
+        var previous = CurrentBalances;
         lastJumpFrame = -1;
         playerJump.ResetForStageRestart();
         PermissionsGranted?.Invoke();
@@ -329,6 +334,13 @@ public class JumpPermissionManager : NetworkBehaviour
         foreach (var pickup in FindObjectsByType<JumpPermissionPickup>(FindObjectsSortMode.None))
         {
             if (pickup.gameObject.scene == gameObject.scene) pickup.ResetForAttempt(playerCount, localPlaytest);
+        }
+        if (!playRecoverySound) return;
+        for (int slot = 0; slot < PlayerCount; slot++)
+        {
+            if (CurrentBalances.Get(slot) <= previous.Get(slot)) continue;
+            PlayApprovedEffect(SoundIds.TeamRecovery);
+            break;
         }
     }
 

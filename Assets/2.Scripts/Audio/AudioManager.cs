@@ -157,7 +157,7 @@ namespace JumpJumpJumpJump.Audio
             {
                 JumpSoundPolicy policy = profile.Resolve(slot, role, out SoundCue replacement);
                 if (policy == JumpSoundPolicy.Disabled) return false;
-                if (policy == JumpSoundPolicy.Override) return PlayCue(replacement, GameAudioBus.Jump);
+                if (policy == JumpSoundPolicy.Override) return profile.CanPlayReplacement && PlayCue(replacement, GameAudioBus.Jump);
             }
             if (!actualJump || !catalog) return false;
             JumpSoundSet set = catalog.FindJumpSet(setId);
@@ -181,12 +181,6 @@ namespace JumpJumpJumpJump.Audio
 
         [ContextMenu("Test/B")]
         private void SelectTestSetB() => SelectTestSet("TEST_Set_B");
-
-        [ContextMenu("Test/C")]
-        private void SelectTestSetC() => SelectTestSet("TEST_Set_C");
-
-        [ContextMenu("Test/D")]
-        private void SelectTestSetD() => SelectTestSet("TEST_Set_D");
 
         [ContextMenu("Test/E")]
         private void SelectTestSetE() => SelectTestSet("TEST_Set_E");

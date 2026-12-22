@@ -33,8 +33,12 @@ namespace JumpJumpJumpJump.Audio
 
         [SerializeField] private JumpSoundPolicy defaultPolicy;
         [SerializeField] private SoundCue defaultReplacement = new();
+        [SerializeField, Tooltip("Replacement sounds are temporary and can play only in Editor and Development builds.")]
+        private bool testOnly;
         [SerializeField, Tooltip("Role + slot takes priority over role, slot, then stage. First rule wins on a tie.")]
         private Rule[] rules = Array.Empty<Rule>();
+
+        internal bool CanPlayReplacement => !testOnly || Application.isEditor || Debug.isDebugBuild;
 
         public JumpSoundPolicy Resolve(int slot, string role, out SoundCue replacement)
         {

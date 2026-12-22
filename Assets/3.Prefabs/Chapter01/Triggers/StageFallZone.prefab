@@ -92,3 +92,4 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.StageOutcomeTrigger
   outcome: 0
+  failureAudio: 2

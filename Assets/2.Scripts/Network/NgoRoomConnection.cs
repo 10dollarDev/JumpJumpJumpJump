@@ -118,7 +118,7 @@ namespace JumpJumpJumpJump.Networking
             {
                 if (!IsBusy && !IsInRoom && IsNetworkStopped) _ = ConnectAsync(null, invitedLobby);
                 else if (State == RoomState.Hosting || State == RoomState.Joined)
-                    SetState(State, "Leave the current room before accepting another Steam invite.", ConnectionInfo);
+                    SetState(State, "Leave the current room before accepting another Steam invite.", ConnectionInfo, playErrorSound: true);
             }
             if (!lobbyReturnPending) return;
             lobbyReturnPending = false;
@@ -324,7 +324,7 @@ namespace JumpJumpJumpJump.Networking
             {
                 if (!IsCurrentHost(version)) return;
                 // 주소 조회 실패로 이미 열린 방과 참가자 연결을 종료하지 않습니다.
-                SetState(RoomState.Hosting, $"Could not retrieve the public IP. The room is still open. Port: {port}.");
+                SetState(RoomState.Hosting, $"Could not retrieve the public IP. The room is still open. Port: {port}.", playErrorSound: true);
                 _ = exception;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 Debug.LogException(exception, this);
@@ -418,7 +418,7 @@ namespace JumpJumpJumpJump.Networking
             if (!CanOpenStageSelection && !CanReturnToStageSelection) return Task.CompletedTask;
             if (!Catalog || !IsStageUnlocked(Catalog.FirstStageId))
             {
-                SetState(State, "Assign a Stage Catalog with a valid first stage.", ConnectionInfo);
+                SetState(State, "Assign a Stage Catalog with a valid first stage.", ConnectionInfo, playErrorSound: true);
                 return Task.CompletedTask;
             }
             LoadRoomScene(stageSelectionSceneName, RoomState.LoadingStageSelection);
@@ -431,7 +431,7 @@ namespace JumpJumpJumpJump.Networking
             if (!CanStartGame) return Task.CompletedTask;
             if (!IsStageUnlocked(stageId) || !Catalog.TryGetStage(stageId, out var stage))
             {
-                SetState(State, "This stage is locked or unavailable.", ConnectionInfo);
+                SetState(State, "This stage is locked or unavailable.", ConnectionInfo, playErrorSound: true);
                 return Task.CompletedTask;
             }
             LoadRoomScene(stage.SceneName, RoomState.LoadingGame, stage.Id);
@@ -462,7 +462,7 @@ namespace JumpJumpJumpJump.Networking
             if (string.IsNullOrWhiteSpace(sceneName) || ResolveSceneLoadingState(sceneName) != loadingState
                 || !Application.CanStreamedLevelBeLoaded(sceneName) || SceneManager.GetSceneByName(sceneName).isLoaded)
             {
-                SetState(previousState, "Check the destination scene name and add it to the Scene List.", ConnectionInfo);
+                SetState(previousState, "Check the destination scene name and add it to the Scene List.", ConnectionInfo, playErrorSound: true);
                 return false;
             }
 
@@ -490,7 +490,7 @@ namespace JumpJumpJumpJump.Networking
             // 로딩 요청이 거절되면 방과 현재 스테이지의 준비 상태를 함께 복원합니다.
             SetActiveStage(previousStageId);
             if (previousState == RoomState.Hosting) steamLobby?.SetJoinable(true);
-            SetState(previousState, failure, ConnectionInfo, previousReady);
+            SetState(previousState, failure, ConnectionInfo, previousReady, playErrorSound: true);
             return false;
         }
 
@@ -539,7 +539,7 @@ namespace JumpJumpJumpJump.Networking
                     break;
                 case RoomState.LoadingGame:
                     SetState(RoomState.Playing, timedOut ? "Some players could not load the scene. Gameplay is paused."
-                        : "All players loaded the game scene.", ConnectionInfo);
+                        : "All players loaded the game scene.", ConnectionInfo, playErrorSound: timedOut);
                     SetGameReady(!timedOut);
                     break;
                 case RoomState.ReturningToLobby:
@@ -551,7 +551,7 @@ namespace JumpJumpJumpJump.Networking
                     bool roomOpened = !manager.IsHost || steamLobby == null || steamLobby.SetJoinable(true);
                     SetState(manager.IsHost ? RoomState.Hosting : RoomState.Joined, roomOpened
                         ? "Returned to the lobby. Waiting for players..." : "Could not reopen the Steam room to new players.",
-                        ConnectionInfo);
+                        ConnectionInfo, playErrorSound: !roomOpened);
 #if JJJJ_DIRECT_TEST
                     // 직접 연결의 주소 조회가 취소됐다면 로비에서 다시 조회합니다.
                     if (manager.IsHost && UsesDirectIp && string.IsNullOrWhiteSpace(ConnectionInfo))
