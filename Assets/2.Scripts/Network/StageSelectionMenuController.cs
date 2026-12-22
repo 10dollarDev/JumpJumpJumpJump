@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using JumpJumpJumpJump.Audio;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -84,6 +85,7 @@ namespace JumpJumpJumpJump.Networking
         private void Bind(Button button, UnityAction action)
         {
             if (!button) return;
+            UISoundEmitter.Attach(button, button == backToChaptersButton || button == backToLobbyButton || button == leaveRoomButton);
             button.onClick.AddListener(action);
             bindings.Add((button, action));
         }

@@ -1,4 +1,5 @@
 using System;
+using JumpJumpJumpJump.Audio;
 using JumpJumpJumpJump.Networking;
 using Unity.Netcode;
 using UnityEngine;
@@ -220,8 +221,35 @@ public class JumpPermissionManager : NetworkBehaviour
         current.Set(playerIndex, remaining - 1);
         lastJumpFrame = Time.frameCount;
         CurrentBalances = current;
+        PlayApprovedActionSound(playerIndex);
         return true;
     }
+
+    // Stage simulations may call this once, after confirming an action. Role is the server's current role.
+    public void PlayApprovedActionSound(int slot, string role = "", bool actualJump = true)
+    {
+        if (!HasBalanceAuthority || slot < 0 || slot >= PlayerCount) return;
+        string setId = AudioManager.AuthoritySetId(gameObject.scene.name);
+        if (localPlaytest)
+            AudioManager.ReceiveApprovedAction(gameObject.scene.name, slot, role, actualJump, setId);
+        else
+            PlayApprovedActionSoundRpc(slot, role ?? string.Empty, actualJump, setId);
+    }
+
+    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+    private void PlayApprovedActionSoundRpc(int slot, string role, bool actualJump, string setId)
+        => AudioManager.ReceiveApprovedAction(gameObject.scene.name, slot, role, actualJump, setId);
+
+    // Use after a stage or system event has been confirmed by the authority.
+    public void PlayApprovedEffect(string id)
+    {
+        if (!HasBalanceAuthority || string.IsNullOrEmpty(id)) return;
+        if (localPlaytest) AudioManager.PlayEffect(id);
+        else PlayApprovedEffectRpc(id);
+    }
+
+    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+    private void PlayApprovedEffectRpc(string id) => AudioManager.PlayEffect(id);
 
     // 개인 회복은 1개, 전원 회복은 모두 상한까지 채웁니다. 가득 차도 아이템은 획득합니다.
     public bool TryRecover(bool wholeTeam, JumpPlayerColor color)
@@ -249,6 +277,7 @@ public class JumpPermissionManager : NetworkBehaviour
             // 획득 전에 보낸 누르기가 새 점프권을 소비하지 않게 입력 구간을 먼저 바꿉니다.
             PermissionsGranted?.Invoke();
             CurrentBalances = recovered;
+            PlayApprovedEffect(wholeTeam ? SoundIds.TeamRecovery : SoundIds.PersonalRecovery);
         }
         return true;
     }
@@ -289,9 +318,13 @@ public class JumpPermissionManager : NetworkBehaviour
     };
 
     // 착지에서는 이 함수를 호출하지 않습니다. 한 시도를 새로 시작할 때만 전체를 복구합니다.
-    public void ResetForStageRestart()
+    public void ResetForStageRestart() => ResetForStageRestart(false);
+
+    // A course can use this reset for a genuine in-stage refill, separately from a new attempt.
+    internal void ResetForStageRestart(bool playRecoverySound)
     {
         if (!HasBalanceAuthority) return;
+        var previous = CurrentBalances;
         lastJumpFrame = -1;
         playerJump.ResetForStageRestart();
         PermissionsGranted?.Invoke();
@@ -301,6 +334,13 @@ public class JumpPermissionManager : NetworkBehaviour
         foreach (var pickup in FindObjectsByType<JumpPermissionPickup>(FindObjectsSortMode.None))
         {
             if (pickup.gameObject.scene == gameObject.scene) pickup.ResetForAttempt(playerCount, localPlaytest);
+        }
+        if (!playRecoverySound) return;
+        for (int slot = 0; slot < PlayerCount; slot++)
+        {
+            if (CurrentBalances.Get(slot) <= previous.Get(slot)) continue;
+            PlayApprovedEffect(SoundIds.TeamRecovery);
+            break;
         }
     }
 

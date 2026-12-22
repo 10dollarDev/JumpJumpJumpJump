@@ -1,5 +1,6 @@
 using System;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -150,6 +151,7 @@ namespace JumpJumpJumpJump.ChapterC
         private bool descendingAboveCrown;
         private bool impactPlayed;
         private Attack lastVisualAttack;
+        private int emittedBarrageShots;
         private double lastVisualStart;
         private SpriteRenderer[] sparks = Array.Empty<SpriteRenderer>();
         private SpriteRenderer[] fragments = Array.Empty<SpriteRenderer>();
@@ -203,6 +205,7 @@ namespace JumpJumpJumpJump.ChapterC
 
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
+            GameAudioChannel.AttachSfx(audioSource);
             hudFont = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Arial" }, 18);
         }
 
@@ -298,6 +301,8 @@ namespace JumpJumpJumpJump.ChapterC
             current.StartTime = now;
             current.PausedAt = 0d;
             CurrentState = current;
+            emittedBarrageShots = 0;
+            if (attack is Attack.Sweep or Attack.Barrage) permissions.PlayApprovedEffect(SoundIds.Warning);
         }
 
         private static float TimeInAttack(BossState current, double serverTime)
@@ -342,6 +347,15 @@ namespace JumpJumpJumpJump.ChapterC
             double now = StageTime;
             BossState current = CurrentState;
             float time = TimeInAttack(current, now);
+            if (current.Attack == Attack.Barrage)
+            {
+                while (emittedBarrageShots < BarrageOrbs / 2 &&
+                    time >= current.BarrageDelay + emittedBarrageShots * current.BarrageSpacing && time < BarrageDuration - .33f)
+                {
+                    emittedBarrageShots++;
+                    permissions.PlayApprovedEffect(SoundIds.Launch);
+                }
+            }
             Bounds player = playerCollider.bounds;
 
             if (current.Attack == Attack.Defeated)
@@ -355,7 +369,7 @@ namespace JumpJumpJumpJump.ChapterC
             UpdateFractures(ref current, now, time);
             if (player.max.y < -3.2f || HitsAttack(current, time, player) || HitsBarrage(current, time, player))
             {
-                character.TryFailStage();
+                character.TryFailStage(player.max.y < -3.2f ? SoundIds.Fall : null);
                 return;
             }
 
@@ -517,6 +531,8 @@ namespace JumpJumpJumpJump.ChapterC
 
             ApplyCrownHit(ref current, now);
             CurrentState = current;
+            if (current.Hits < MaxHits)
+                permissions.PlayApprovedEffect(current.Hits == EnrageHits ? SoundIds.Enrage : SoundIds.BossHit);
             jump.ResetForStageRestart();
             body.linearVelocity = new Vector2(body.linearVelocity.x, 5.6f);
             permissions.TryRecover(true, default);

@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using Unity.Netcode;
+using JumpJumpJumpJump.Audio;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterB
@@ -120,6 +121,7 @@ namespace JumpJumpJumpJump.ChapterB
         private bool gliding;
         private float liftY, accumulated, animationTime, halfWidth, halfHeight, flightGravityScale = 1f;
         private string failure;
+        private string failureSound;
 
         bool IStageRoleRules.NeedsSelection => false;
         void IStageRoleRules.ResetSelection() { }
@@ -193,6 +195,7 @@ namespace JumpJumpJumpJump.ChapterB
                 OverlapsX(spawn.x, floor) && Mathf.Abs(spawn.y + halfHeight - floor.yMin) < .5f);
             activeColor = Channel.Neutral;
             failure = null;
+            failureSound = null;
             liftY = floorBounds[liftIndex].yMin;
             gliding = false;
             flightGravityScale = 1f;
@@ -202,8 +205,11 @@ namespace JumpJumpJumpJump.ChapterB
 
         bool IStageRoleRules.TryHandleSpacePress(int slot)
         {
+            Channel previous = activeColor;
             if (!SelectForSlot(slot, permissions.PlayerCount)) return false;
             Publish();
+            if (activeColor != previous)
+                permissions.PlayApprovedActionSound(slot, "ColorActivate", actualJump: false);
             return true;
         }
 
@@ -245,7 +251,7 @@ namespace JumpJumpJumpJump.ChapterB
                 accumulated -= Tick;
                 if (Advance(Tick)) continue;
                 body.position = ToWorld(position);
-                if (failure != null) character.TryFailStage();
+                if (failure != null) character.TryFailStage(failureSound);
                 else character.TryClearStage();
                 Publish();
                 return;
@@ -269,13 +275,18 @@ namespace JumpJumpJumpJump.ChapterB
             FindSupport(nextX, direction, previousLiftY, ref nextY);
             position = new Vector2(nextX, nextY);
 
-            if (-position.y * Unit < fallLimit.position.y) failure = "Fell out of the chamber.";
+            if (-position.y * Unit < fallLimit.position.y)
+            {
+                failure = "Fell out of the chamber.";
+                failureSound = SoundIds.Fall;
+            }
             else
             {
                 foreach (Rect area in dangerBounds)
                 {
                     if (!area.Contains(position)) continue;
                     failure = "Spike contact.";
+                    failureSound = SoundIds.Hit;
                     break;
                 }
             }
@@ -321,6 +332,7 @@ namespace JumpJumpJumpJump.ChapterB
                 velocity = launchVelocity;
                 gliding = launcher.HorizontalJet;
                 flightGravityScale = launcher.GravityScale > 0f ? launcher.GravityScale : 1f;
+                permissions.PlayApprovedEffect(launcher.HorizontalJet || floor < 0 ? SoundIds.Jet : SoundIds.Spring);
                 break;
             }
         }
@@ -376,13 +388,17 @@ namespace JumpJumpJumpJump.ChapterB
             support = landing;
             if (landing >= 0)
             {
+                if (landing != old && floors[landing].BeltSpeed > 0f) permissions.PlayApprovedEffect(SoundIds.Jet);
                 flightGravityScale = 1f;
                 if (old < 0) velocity.x = Mathf.Sign(velocity.x) * RunSpeed;
                 velocity.y = 0f;
                 nextY = FloorY(landing) - halfHeight;
             }
             else if (old >= 0 && direction > 0 && floors[old].RampKick > 0f)
+            {
                 velocity.y = -floors[old].RampKick / Unit;
+                permissions.PlayApprovedEffect(SoundIds.Spring);
+            }
         }
 
         private float FloorY(int index) => index == liftIndex ? liftY : floorBounds[index].yMin;

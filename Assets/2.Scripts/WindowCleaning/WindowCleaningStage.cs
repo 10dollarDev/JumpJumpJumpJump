@@ -92,6 +92,8 @@ namespace JJJJ.ChapterA.StageA03
         public CleaningPhase Phase { get; private set; }
         public event Action<int> AttemptStarted;
         public event Action<CleaningPhase> Finished;
+        public event Action StainCleaned;
+        public event Action PaneCompleted;
         public Func<int, bool> TryRestorePlayerJump { private get; set; }
 
         int players;
@@ -188,6 +190,7 @@ namespace JJJJ.ChapterA.StageA03
                 {
                     contacts[i]++;
                     ShowStain(i);
+                    if (contacts[i] >= target.requiredContacts) StainCleaned?.Invoke();
                 }
                 touching[i] = inside;
             }
@@ -207,10 +210,12 @@ namespace JJJJ.ChapterA.StageA03
             if (!leftWallContact || (pane.returnAtFloor && !atGroundFloor)) return;
             if (CleanedCount < pane.stains.Length)
                 BeginAttempt(WindowIndex, false);
-            else if (WindowIndex + 1 == panes.Length)
-                Finish(CleaningPhase.Cleared);
             else
-                BeginAttempt(WindowIndex + 1, true);
+            {
+                PaneCompleted?.Invoke();
+                if (WindowIndex + 1 == panes.Length) Finish(CleaningPhase.Cleared);
+                else BeginAttempt(WindowIndex + 1, true);
+            }
         }
 
         void Finish(CleaningPhase result)

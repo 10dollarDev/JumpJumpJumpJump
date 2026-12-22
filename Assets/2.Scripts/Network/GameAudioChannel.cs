@@ -8,6 +8,7 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField] private AudioSource source;
         [SerializeField] private GameAudioBus bus = GameAudioBus.Sfx;
         private float originalVolume;
+        internal GameAudioBus Bus => bus;
 
         private void Reset() => source = GetComponent<AudioSource>();
 
@@ -34,11 +35,27 @@ namespace JumpJumpJumpJump.Networking
         }
 
         internal static void AttachSfx(AudioSource source)
+            => Attach(source, GameAudioBus.Sfx);
+
+        internal static GameAudioChannel Attach(AudioSource source, GameAudioBus bus)
         {
+            foreach (var existing in source.GetComponents<GameAudioChannel>())
+            {
+                if (existing.source != source) continue;
+                existing.Configure(bus, existing.originalVolume);
+                return existing;
+            }
             var channel = source.gameObject.AddComponent<GameAudioChannel>();
             channel.source = source;
-            channel.originalVolume = source.volume;
-            channel.RefreshVolume();
+            channel.Configure(bus, source.volume);
+            return channel;
+        }
+
+        internal void Configure(GameAudioBus channelBus, float baseVolume)
+        {
+            bus = channelBus;
+            originalVolume = Mathf.Clamp01(baseVolume);
+            RefreshVolume();
         }
     }
 }

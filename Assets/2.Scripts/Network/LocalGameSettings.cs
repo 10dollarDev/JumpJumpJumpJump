@@ -4,14 +4,15 @@ using UnityEngine;
 
 namespace JumpJumpJumpJump.Networking
 {
-    public enum GameAudioBus { Master, Bgm, Sfx }
+    public enum GameAudioBus { Master = 0, Bgm = 1, Sfx = 2, Jump = 3, UI = 4 }
 
     internal static class LocalGameSettings
     {
         private const string DisplayModeKey = "Settings.DisplayMode";
         private const string WidthKey = "Settings.Width";
         private const string HeightKey = "Settings.Height";
-        private static readonly string[] VolumeKeys = { "Settings.Master", "Settings.Bgm", "Settings.Sfx" };
+        private static readonly string[] VolumeKeys =
+            { "Settings.Master", "Settings.Bgm", "Settings.Sfx", "Settings.Jump", "Settings.UI" };
 
         internal static event Action AudioChanged;
 

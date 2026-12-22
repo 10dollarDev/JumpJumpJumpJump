@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using JJJJ.ChapterA.StageA04;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -164,25 +165,37 @@ namespace JumpJumpJumpJump.Conveyor
                 run.ParcelStomped -= OnStomp;
                 run.ParcelRejected -= OnRejected;
                 run.TeamRefilled -= OnTeamRefilled;
+                run.TeamRecoveryGranted -= OnTeamRecoveryGranted;
             }
             run = next;
             if (run == null) return;
             run.ParcelStomped += OnStomp;
             run.ParcelRejected += OnRejected;
             run.TeamRefilled += OnTeamRefilled;
+            run.TeamRecoveryGranted += OnTeamRecoveryGranted;
         }
 
         private void OnStomp(Stomp hit)
         {
+            permissions.PlayApprovedEffect(SoundIds.Stomp);
             PlayEffectRpc(0, WorldPoint(hit.X, run.GetParcel(hit.Index).Top));
-            if (hit.Refilled) PlayEffectRpc(2, WorldPoint(hit.X, run.GetParcel(hit.Index).Top + 18));
+            if (hit.Refilled)
+            {
+                PlayEffectRpc(2, WorldPoint(hit.X, run.GetParcel(hit.Index).Top + 18));
+                permissions.PlayApprovedEffect(SoundIds.PersonalRecovery);
+            }
         }
 
-        private void OnRejected(Stomp hit) =>
+        private void OnRejected(Stomp hit)
+        {
+            permissions.PlayApprovedEffect(SoundIds.Incorrect);
             PlayEffectRpc(1, WorldPoint(hit.X, run.GetParcel(hit.Index).Top));
+        }
 
         private void OnTeamRefilled(int wave) =>
             PlayEffectRpc(2, WorldPoint(run.BadgeX, 24));
+
+        private void OnTeamRecoveryGranted() => permissions.PlayApprovedEffect(SoundIds.TeamRecovery);
 
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void PlayEffectRpc(int effect, Vector3 position)
@@ -211,7 +224,13 @@ namespace JumpJumpJumpJump.Conveyor
                 holdOwner = -1;
             }
 
-            if (run.Advance(next)) holdOwner = next;
+            int wave = run.Wave;
+            if (run.Advance(next))
+            {
+                holdOwner = next;
+                permissions.PlayApprovedActionSound(next);
+            }
+            if (run.Wave != wave) permissions.PlayApprovedEffect(SoundIds.Success);
         }
 
         private void Publish()

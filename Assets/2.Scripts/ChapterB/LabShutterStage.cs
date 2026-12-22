@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Netcode;
+using JumpJumpJumpJump.Audio;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterB
@@ -60,6 +61,7 @@ namespace JumpJumpJumpJump.ChapterB
         private readonly Dictionary<Collider2D, Piece> piecesByCollider = new();
         private readonly HashSet<BoxCollider2D> passedShutters = new();
         private LabCharacterNetworkController character;
+        private LabJumpPermissionManager permissions;
         private Rigidbody2D body;
         private BoxCollider2D bodyCollider;
         private PlayerMove movement;
@@ -80,6 +82,7 @@ namespace JumpJumpJumpJump.ChapterB
         private void Awake()
         {
             character = GetComponent<LabCharacterNetworkController>();
+            permissions = GetComponent<LabJumpPermissionManager>();
             body = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<BoxCollider2D>();
             movement = GetComponent<PlayerMove>();
@@ -148,6 +151,7 @@ namespace JumpJumpJumpJump.ChapterB
         {
             if (OperatorSlot >= 0) return false;
             operatorSlot.Value = slot;
+            permissions.PlayApprovedEffect(SoundIds.Button);
             return true;
         }
 
@@ -209,6 +213,7 @@ namespace JumpJumpJumpJump.ChapterB
                 break;
             }
             display.Value = next;
+            permissions.PlayApprovedActionSound(OperatorSlot, "ShutterOperator", actualJump: false);
         }
 
         private void FixedUpdate()
@@ -225,7 +230,7 @@ namespace JumpJumpJumpJump.ChapterB
             previousX = player.center.x;
             if (fellBelowStage)
             {
-                Fail("Missed the landing. Retrying...");
+                Fail("Missed the landing. Retrying...", SoundIds.Fall);
                 return;
             }
             if (state.Floor == floorStarts.Length - 1 && grounded && Mathf.Abs(player.min.y - exit.position.y) < .12f
@@ -315,13 +320,13 @@ namespace JumpJumpJumpJump.ChapterB
             Bounds player = bodyCollider.bounds;
             Bounds spike = other.bounds;
             if (player.max.x - .12f > spike.min.x && player.min.x + .12f < spike.max.x)
-                Fail("Spike contact. Retrying...");
+                Fail("Spike contact. Retrying...", SoundIds.Hit);
         }
 
-        private void Fail(string reason)
+        private void Fail(string reason, string causeSound = null)
         {
             lastFailure = reason;
-            character.TryFailStage();
+            character.TryFailStage(causeSound);
         }
 
         private void LateUpdate()

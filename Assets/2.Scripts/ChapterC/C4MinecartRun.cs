@@ -45,6 +45,7 @@ namespace JumpJumpJumpJump.ChapterC
         private const float LoopRadius = 2.65f, LoopLength = 17.2f;
 
         internal enum Failure : byte { None, ShaftLava, MissedCart, Fall, Wave, Boulder, Jet, Roof, Loop, Surge, Stalactite }
+        internal event System.Action<bool> RecoveryGranted;
 
         internal readonly struct Shelf
         {
@@ -198,18 +199,19 @@ namespace JumpJumpJumpJump.ChapterC
         internal int Stock(int slot) => stock[slot];
         internal int Used(int slot) => used[slot];
 
-        internal void Input(int slot, bool pressed)
+        internal bool Input(int slot, bool pressed)
         {
             if (!pressed)
             {
                 if (holder == slot) ReleaseHold();
-                return;
+                return false;
             }
-            if (slot < 0 || slot >= PlayerCount || Failed != Failure.None || Cleared) return;
+            if (slot < 0 || slot >= PlayerCount || Failed != Failure.None || Cleared) return false;
             Presses++;
             used[slot]++;
-            if (stock[slot] == 0) return;
-            if (CanJump) Launch(slot);
+            if (stock[slot] == 0 || !CanJump) return false;
+            Launch(slot);
+            return true;
         }
 
         private void Launch(int slot)
@@ -732,13 +734,21 @@ namespace JumpJumpJumpJump.ChapterC
                     if (stock[slot] >= JumpPermissionManager.GetStartingCapacity(PlayerCount, slot)) continue;
                     stock[slot]++;
                     CollectedRefills |= bit;
+                    RecoveryGranted?.Invoke(false);
                 }
             }
         }
 
         private void Refill()
         {
-            for (int i = 0; i < stock.Length; i++) stock[i] = JumpPermissionManager.GetStartingCapacity(PlayerCount, i);
+            bool recovered = false;
+            for (int i = 0; i < stock.Length; i++)
+            {
+                int capacity = JumpPermissionManager.GetStartingCapacity(PlayerCount, i);
+                recovered |= stock[i] < capacity;
+                stock[i] = capacity;
+            }
+            if (recovered) RecoveryGranted?.Invoke(true);
         }
 
     }

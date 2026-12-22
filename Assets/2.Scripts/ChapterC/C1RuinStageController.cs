@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 using static JumpJumpJumpJump.ChapterC.C1CrackedMoonRun;
@@ -132,24 +133,67 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
                 run = new C1CrackedMoonRun(permissions.PlayerCount);
+                run.TeamRecoveryGranted += () => permissions.PlayApprovedEffect(SoundIds.TeamRecovery);
+                permissions.PlayApprovedEffect(SoundIds.Npc);
             }
             accumulator += Time.fixedDeltaTime;
             while (accumulator >= StepSeconds && run.Failure == Mistake.None && !run.Cleared)
             {
                 accumulator -= StepSeconds;
+                float before = run.Distance;
+                byte activated = run.Activated;
+                Cue line = run.LineId;
+                int drop = run.DropTick;
                 while (inputs.Count > 0)
                 {
                     var input = inputs.Dequeue();
-                    run.Input(input.Slot, input.Pressed);
+                    if (run.Input(input.Slot, input.Pressed))
+                        permissions.PlayApprovedActionSound(input.Slot);
                 }
                 run.Step();
+                PlayRunCues(before, activated, line, drop);
             }
 
             transform.position = startPosition + Vector3.up * (run.Height * Units - DropOffset(run.Tick, run.DropTick));
             permissions.PublishStageBalances(run.Remaining(0), run.Remaining(1), run.Remaining(2), run.Remaining(3));
             CurrentState = CaptureView();
-            if (run.Failure != Mistake.None) character.TryFailStage();
+            if (run.Failure != Mistake.None)
+                character.TryFailStage(run.Failure switch
+                {
+                    Mistake.Fall => SoundIds.Fall,
+                    Mistake.Rock or Mistake.Arrow or Mistake.Spikes or Mistake.Volley
+                        or Mistake.FallingRock or Mistake.Club => SoundIds.Hit,
+                    Mistake.Noise or Mistake.Interrupted or Mistake.WrongWell or Mistake.MissedWell or Mistake.Gate => SoundIds.Incorrect,
+                    _ => null
+                });
             else if (run.Cleared) character.TryClearStage();
+        }
+
+        private void PlayRunCues(float before, byte activated, Cue line, int drop)
+        {
+            if (run.LineId != line) permissions.PlayApprovedEffect(SoundIds.Npc);
+            if (run.Activated != activated)
+                permissions.PlayApprovedEffect((run.Activated & 12) == 12 && (activated & 12) != 12 ? SoundIds.Gate : SoundIds.Button);
+            if (drop < 0 && run.DropTick >= 0) permissions.PlayApprovedEffect(SoundIds.Success);
+            float after = run.Distance;
+            bool Crossed(float point) => before < point && after >= point;
+            if (run.DropTick < 0)
+            {
+                for (int i = 0; i < Bridges.Length; i++)
+                    if (IsSet(run.Activated, i) && Crossed(BridgeLip(i) - BridgeWarningDistance(i)))
+                        permissions.PlayApprovedEffect(SoundIds.Warning);
+                return;
+            }
+            float entry = run.DropTick * PixelsPerTick;
+            if (Crossed(entry + 215 - 92) || Crossed(entry + SpikeRise - 75) ||
+                Crossed(entry + 940) || Crossed(entry + 1245)) permissions.PlayApprovedEffect(SoundIds.Warning);
+            if (Crossed(entry + 215)) permissions.PlayApprovedEffect(SoundIds.Launch);
+            for (int i = 0; i < Volley.Length; i += 3)
+            {
+                var arrow = Volley[i];
+                if (Crossed(entry + arrow.Cross - 78 - 92)) permissions.PlayApprovedEffect(SoundIds.Warning);
+                if (Crossed(entry + arrow.Cross - 78)) permissions.PlayApprovedEffect(SoundIds.Launch);
+            }
         }
 
         private void LateUpdate()

@@ -9701,7 +9701,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Burger.BurgerShiftCourse
   ShowTopMostFoldoutHeaderGroup: 1
-  orderSet: 0
   disableTimerForTesting: 0
   orderWaitSeconds: 2
   pads:

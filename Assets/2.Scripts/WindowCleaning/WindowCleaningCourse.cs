@@ -1,5 +1,6 @@
 ﻿using System;
 using JJJJ.ChapterA.StageA03;
+using JumpJumpJumpJump.Audio;
 using JumpJumpJumpJump.Networking;
 using TMPro;
 using Unity.Netcode;
@@ -65,6 +66,8 @@ namespace JumpJumpJumpJump.WindowCleaning
                 stage.TryRestorePlayerJump = Recover;
                 stage.AttemptStarted += BeginAttempt;
                 stage.Finished += Finish;
+                stage.StainCleaned += OnStainCleaned;
+                stage.PaneCompleted += OnPaneCompleted;
                 character.StageStateChanged += OnStagePhase;
                 OnStagePhase();
             }
@@ -77,6 +80,8 @@ namespace JumpJumpJumpJump.WindowCleaning
             character.StageStateChanged -= OnStagePhase;
             stage.AttemptStarted -= BeginAttempt;
             stage.Finished -= Finish;
+            stage.StainCleaned -= OnStainCleaned;
+            stage.PaneCompleted -= OnPaneCompleted;
             stage.TryRestorePlayerJump = null;
         }
 
@@ -95,6 +100,7 @@ namespace JumpJumpJumpJump.WindowCleaning
 
         private void BeginAttempt(int index)
         {
+            if (stage.Phase == CleaningPhase.Transition) permissions.PlayApprovedEffect(SoundIds.Slide);
             leftContact = false;
             float bottom = transform.TransformVector(player.offset - Vector2.up * (player.size.y / 2)).y;
             character.RestartStageSection(stage.Spawn.position + Vector3.up * (.015f - bottom));
@@ -109,6 +115,9 @@ namespace JumpJumpJumpJump.WindowCleaning
                 permissions.TryRecover(false, (JumpPlayerColor)slot) &&
                 permissions.GetRemainingCount(slot) == before + 1;
         }
+
+        private void OnStainCleaned() => permissions.PlayApprovedEffect(SoundIds.Clean);
+        private void OnPaneCompleted() => permissions.PlayApprovedEffect(SoundIds.Success);
 
         private void OnCollisionEnter2D(Collision2D collision)
         {
@@ -135,7 +144,10 @@ namespace JumpJumpJumpJump.WindowCleaning
                 body.position = new Vector2(returnX, body.position.y);
                 body.linearVelocity = new Vector2(0f, body.linearVelocity.y);
             }
+            float before = stage.Remaining;
             stage.HostStep(Time.fixedDeltaTime, feet, bounds, leftContact, atFloor);
+            if (before > 10f && stage.Remaining <= 10f && stage.Phase is CleaningPhase.Playing or CleaningPhase.Transition)
+                permissions.PlayApprovedEffect(SoundIds.Warning);
             if (transitioning && stage.Phase == CleaningPhase.Playing)
                 character.SetStageSectionPaused(false);
             Publish();

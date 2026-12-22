@@ -87,6 +87,7 @@ namespace JJJJ.ChapterA.StageA04
         public event Action<Stomp> ParcelStomped;
         public event Action<Stomp> ParcelRejected;
         public event Action<int> TeamRefilled;
+        public event Action TeamRecoveryGranted;
 
         public static int WaveCount => ConveyorLayout.Waves.Length;
         public static int SortableParcelCount { get; } = CountSortableParcels();
@@ -240,9 +241,13 @@ namespace JJJJ.ChapterA.StageA04
             }
             if (BadgeVisible && BadgeX >= X - 35 && BadgeX <= X + 40 && Y <= 48)
             {
+                bool recovered = false;
+                for (int playerSlot = 0; playerSlot < Players; playerSlot++)
+                    recovered |= rights[playerSlot] < capacity[playerSlot];
                 Array.Copy(capacity, rights, Players);
                 BadgeTaken = true;
                 TeamRefilled?.Invoke(Wave);
+                if (recovered) TeamRecoveryGranted?.Invoke();
             }
 
             if (ElapsedTicks >= totalTicks)

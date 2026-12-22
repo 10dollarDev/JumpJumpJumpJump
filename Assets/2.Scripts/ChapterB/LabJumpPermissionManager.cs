@@ -1,4 +1,5 @@
 using System;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 using JumpBalances = JumpPermissionManager.JumpBalances;
@@ -94,8 +95,30 @@ namespace JumpJumpJumpJump.ChapterB
             current.Set(playerIndex, remaining - 1);
             lastJumpFrame = Time.frameCount;
             balances.Value = current;
+            if (permissionAction == null) PlayApprovedActionSound(playerIndex);
             return true;
         }
+
+        // Role-specific controllers can report a confirmed replacement action using actualJump = false.
+        public void PlayApprovedActionSound(int slot, string role = "", bool actualJump = true)
+        {
+            if (!IsSpawned || !IsServer || slot < 0 || slot >= PlayerCount) return;
+            PlayApprovedActionSoundRpc(slot, role ?? string.Empty, actualJump,
+                AudioManager.AuthoritySetId(gameObject.scene.name));
+        }
+
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+        private void PlayApprovedActionSoundRpc(int slot, string role, bool actualJump, string setId)
+            => AudioManager.ReceiveApprovedAction(gameObject.scene.name, slot, role, actualJump, setId);
+
+        public void PlayApprovedEffect(string id)
+        {
+            if (!IsSpawned || !IsServer || string.IsNullOrEmpty(id)) return;
+            PlayApprovedEffectRpc(id);
+        }
+
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+        private void PlayApprovedEffectRpc(string id) => AudioManager.PlayEffect(id);
 
         // 개인 회복은 1개, 전원 회복은 모두 상한까지 채웁니다. 가득 차도 아이템은 획득합니다.
         public bool TryRecover(bool wholeTeam, JumpPlayerColor color)
@@ -121,6 +144,7 @@ namespace JumpJumpJumpJump.ChapterB
                 // 획득 전에 보낸 누르기가 새 점프권을 소비하지 않게 입력 구간을 먼저 바꿉니다.
                 PermissionsGranted?.Invoke();
                 balances.Value = recovered;
+                PlayApprovedEffect(wholeTeam ? SoundIds.TeamRecovery : SoundIds.PersonalRecovery);
             }
             return true;
         }
