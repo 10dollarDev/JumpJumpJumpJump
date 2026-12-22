@@ -332,6 +332,7 @@ namespace JumpJumpJumpJump.ChapterB
                 velocity = launchVelocity;
                 gliding = launcher.HorizontalJet;
                 flightGravityScale = launcher.GravityScale > 0f ? launcher.GravityScale : 1f;
+                permissions.PlayApprovedEffect(launcher.HorizontalJet || floor < 0 ? SoundIds.Jet : SoundIds.Spring);
                 break;
             }
         }
@@ -387,13 +388,17 @@ namespace JumpJumpJumpJump.ChapterB
             support = landing;
             if (landing >= 0)
             {
+                if (landing != old && floors[landing].BeltSpeed > 0f) permissions.PlayApprovedEffect(SoundIds.Jet);
                 flightGravityScale = 1f;
                 if (old < 0) velocity.x = Mathf.Sign(velocity.x) * RunSpeed;
                 velocity.y = 0f;
                 nextY = FloorY(landing) - halfHeight;
             }
             else if (old >= 0 && direction > 0 && floors[old].RampKick > 0f)
+            {
                 velocity.y = -floors[old].RampKick / Unit;
+                permissions.PlayApprovedEffect(SoundIds.Spring);
+            }
         }
 
         private float FloorY(int index) => index == liftIndex ? liftY : floorBounds[index].yMin;

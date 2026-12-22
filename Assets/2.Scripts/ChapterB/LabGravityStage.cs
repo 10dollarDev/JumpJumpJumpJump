@@ -229,6 +229,7 @@ namespace JumpJumpJumpJump.ChapterB
             {
                 state.LastSlotPlusOne = 0;
                 bool launch = direction < 0 && springs.Contains(support);
+                if (launch && state.Mode != LabGravityMode.Spring) permissions.PlayApprovedEffect(SoundIds.Spring);
                 state.Mode = launch ? LabGravityMode.Spring : LabGravityMode.Surface;
                 if (launch) velocity.y = SpringSpeed;
             }
@@ -250,7 +251,14 @@ namespace JumpJumpJumpJump.ChapterB
             elapsed += Time.fixedDeltaTime;
             for (int i = 0; i < shooters.Length; i++)
                 if (ShotIndex(previousElapsed, shooters[i].Offset) != ShotIndex(elapsed, shooters[i].Offset))
+                {
                     state.HitProjectiles = (byte)(state.HitProjectiles & ~(1 << i));
+                    if (elapsed >= shooters[i].Offset) permissions.PlayApprovedEffect(SoundIds.Launch);
+                }
+            foreach (var laser in lasers)
+                if (LaserPhase((float)previousElapsed, laser.Offset) >= LaserOnSeconds &&
+                    LaserPhase((float)elapsed, laser.Offset) < LaserOnSeconds)
+                    permissions.PlayApprovedEffect(SoundIds.Laser);
             state.Seconds = (float)elapsed;
             state.FacesRight = travelDirection > 0;
             state.Rising = velocity.y * direction < 0;
@@ -276,6 +284,7 @@ namespace JumpJumpJumpJump.ChapterB
                 if (enteredDrop && player.max.y <= dropBounds.min.y)
                 {
                     state.Gates = (byte)((state.Gates & ~DropOpenBit) | DropPassedBit);
+                    permissions.PlayApprovedEffect(SoundIds.Gate);
                     enteredDrop = false;
                 }
                 if (afterFeet >= dropBounds.max.y) enteredDrop = false;
@@ -351,13 +360,19 @@ namespace JumpJumpJumpJump.ChapterB
                 && GravityUp == ceiling && FindSupport(ceiling ? 1 : -1))
             {
                 var state = display.Value;
+                byte previousGates = state.Gates;
                 state.Gates |= (byte)(ceiling ? 1 : 2);
                 display.Value = state;
+                if (state.Gates != previousGates) permissions.PlayApprovedEffect(SoundIds.Gate);
             }
             else if (other == dropSwitch.Collider)
             {
                 var state = display.Value;
-                if (TryOpenDropFloor(ref state)) display.Value = state;
+                if (TryOpenDropFloor(ref state))
+                {
+                    display.Value = state;
+                    permissions.PlayApprovedEffect(SoundIds.Gate);
+                }
             }
             else if (other == exit && GreenOpen && (!hasBlueGate || BlueOpen)
                 && (!hasDropFloor || (display.Value.Gates & DropPassedBit) != 0))

@@ -146,6 +146,7 @@ namespace JumpJumpJumpJump.Burger
 
         private void BeginOrderWait()
         {
+            permissions.PlayApprovedEffect(SoundIds.Order);
             waitTicks = Mathf.Max(0, Mathf.RoundToInt(orderWaitSeconds / Time.fixedDeltaTime));
             if (waitTicks > 0) character.SetStageSectionPaused(true);
         }
@@ -199,10 +200,21 @@ namespace JumpJumpJumpJump.Burger
                 collectedPads = 0;
                 movement.SetCourseTravel(arrivedLeft || rules.PassageOpen);
                 permissions.TryRecover(true, default);
+                if (submission == BurgerSubmission.Rejected) permissions.PlayApprovedEffect(SoundIds.Incorrect);
+                else if (submission == BurgerSubmission.Accepted || submission == BurgerSubmission.ExitOpened)
+                    permissions.PlayApprovedEffect(SoundIds.Success);
+                if (submission == BurgerSubmission.ExitOpened) permissions.PlayApprovedEffect(SoundIds.Gate);
                 if (submission == BurgerSubmission.Accepted) BeginOrderWait();
             }
 
-            if (waitTicks == 0 && !disableTimerForTesting) rules.AdvanceTime(Time.fixedDeltaTime);
+            if (waitTicks == 0 && !disableTimerForTesting)
+            {
+                double warningTime = BurgerStageRules.TimeLimitSeconds - 10;
+                double before = rules.ElapsedSeconds;
+                rules.AdvanceTime(Time.fixedDeltaTime);
+                if (before < warningTime && rules.ElapsedSeconds >= warningTime && rules.Phase == BurgerStagePhase.Working)
+                    permissions.PlayApprovedEffect(SoundIds.Warning);
+            }
             Publish();
             if (rules.Phase == BurgerStagePhase.FailedTimeLimit)
                 character.TryFailStage();
@@ -241,6 +253,7 @@ namespace JumpJumpJumpJump.Burger
                         continue;
 
                     if (!rules.Collect(pad.ingredient)) continue;
+                    permissions.PlayApprovedEffect(SoundIds.Collect);
                     collectedPads |= (ushort)(1 << index);
                     plateOrder = (plateOrder << 3) | (uint)(pad.ingredient + 1);
                 }

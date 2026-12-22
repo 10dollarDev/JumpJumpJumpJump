@@ -14,11 +14,15 @@ namespace JumpJumpJumpJump.Audio
             internal AudioSource Source;
             internal GameAudioChannel Channel;
             internal double AvailableAt;
+            internal bool Gimmick;
         }
 
         [SerializeField] private GameAudioCatalog catalog;
         private readonly List<Voice> voices = new();
+        private readonly Dictionary<string, AudioSource> stageLoops = new();
+        private bool stageLoopsBlocked;
         private AudioSource bgm;
+        private GameAudioChannel bgmChannel;
         private string selectedJumpSetId;
         private Scene lastScene;
         private RoomConnection lastRoom;
@@ -53,7 +57,7 @@ namespace JumpJumpJumpJump.Audio
             selectedJumpSetId = catalog ? catalog.DefaultJumpSetId : string.Empty;
             bgm = CreateSource("BGM");
             bgm.loop = true;
-            GameAudioChannel.Attach(bgm, GameAudioBus.Bgm);
+            bgmChannel = GameAudioChannel.Attach(bgm, GameAudioBus.Bgm);
             SceneManager.activeSceneChanged += OnSceneChanged;
         }
 
@@ -71,6 +75,7 @@ namespace JumpJumpJumpJump.Audio
             lastRoom = room;
             lastRoomState = state;
             lastCatalog = stageCatalog;
+            bgmChannel.Configure(GameAudioBus.Bgm, stageCatalog ? stageCatalog.BgmBaseVolume : 1f);
             SetBgm(stageCatalog ? stageCatalog.ResolveBgm(scene.name, room && room.IsInRoom) : null);
         }
 
@@ -100,6 +105,8 @@ namespace JumpJumpJumpJump.Audio
 
         private void OnSceneChanged(Scene previous, Scene current)
         {
+            StopStageLoops();
+            stageLoopsBlocked = false;
             // Clear transient gameplay effects from the unloaded scene. Keep UI and BGM.
             foreach (Voice voice in voices)
             {
@@ -110,7 +117,7 @@ namespace JumpJumpJumpJump.Audio
             musicInitialized = false;
         }
 
-        private bool PlayCue(SoundCue cue, GameAudioBus bus)
+        private bool PlayCue(SoundCue cue, GameAudioBus bus, bool gimmick = false)
         {
             if (cue == null || !cue.Clip) return false;
             double now = AudioSettings.dspTime;
@@ -129,6 +136,7 @@ namespace JumpJumpJumpJump.Audio
                 voices.Add(voice);
             }
             voice.Channel.Configure(bus, cue.Volume);
+            voice.Gimmick = gimmick;
             voice.Source.clip = cue.Clip;
             voice.Source.pitch = cue.Pitch;
             voice.AvailableAt = now + cue.Clip.length / cue.Pitch;
@@ -139,7 +147,59 @@ namespace JumpJumpJumpJump.Audio
         public static bool PlayEffect(string id, GameAudioBus bus = GameAudioBus.Sfx)
         {
             if (!Instance || !Instance.catalog) return false;
-            return Instance.PlayCue(Instance.catalog.FindEffect(id), bus);
+            if (id == SoundIds.StageFail || id == SoundIds.StageRestart)
+                Instance.StopGimmicks();
+            else if (id == SoundIds.StageClear) Instance.StopStageLoops();
+            if (id == SoundIds.StageFail || id == SoundIds.StageClear) Instance.stageLoopsBlocked = true;
+            else if (id == SoundIds.StageStart || id == SoundIds.StageRestart) Instance.stageLoopsBlocked = false;
+            bool gimmick = id != null && (id.StartsWith("Gimmick.", System.StringComparison.Ordinal) || id == SoundIds.Warning);
+            return Instance.PlayCue(Instance.catalog.FindEffect(id), bus, gimmick);
+        }
+
+        // Continuous effects follow authoritative stage snapshots on each peer.
+        internal static void SetStageLoop(string id, bool playing)
+        {
+            if (!Instance || !Instance.catalog) return;
+            Instance.SetLoop(id, playing);
+        }
+
+        private void SetLoop(string id, bool playing)
+        {
+            stageLoops.TryGetValue(id, out AudioSource source);
+            SoundCue cue = playing && !stageLoopsBlocked ? catalog.FindEffect(id) : null;
+            if (cue == null || !cue.Clip)
+            {
+                if (source && source.isPlaying) source.Stop();
+                return;
+            }
+            if (!source)
+            {
+                source = CreateSource(id);
+                source.loop = true;
+                GameAudioChannel.Attach(source, GameAudioBus.Sfx);
+                stageLoops[id] = source;
+            }
+            if (source.isPlaying && source.clip == cue.Clip) return;
+            source.clip = cue.Clip;
+            source.pitch = cue.Pitch;
+            source.GetComponent<GameAudioChannel>().Configure(GameAudioBus.Sfx, cue.Volume);
+            source.Play();
+        }
+
+        private void StopStageLoops()
+        {
+            foreach (AudioSource source in stageLoops.Values) if (source) source.Stop();
+        }
+
+        private void StopGimmicks()
+        {
+            StopStageLoops();
+            foreach (Voice voice in voices)
+            {
+                if (!voice.Gimmick) continue;
+                voice.Source.Stop();
+                voice.AvailableAt = 0;
+            }
         }
 
         // Called by the receive side of an authoritative gameplay event, including the host.

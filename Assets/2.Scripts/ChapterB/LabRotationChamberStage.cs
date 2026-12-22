@@ -229,12 +229,14 @@ namespace JumpJumpJumpJump.ChapterB
             // 공용 이동이 실행된 뒤 이 씬의 진행 방향을 적용하고 세로 점프 속도는 유지합니다.
             ApplyHorizontalVelocity();
             var state = view.Value;
+            float before = state.Elapsed;
             state.Elapsed += Time.fixedDeltaTime;
+            if (WireIsActive(before) && !WireIsActive(state.Elapsed)) permissions.PlayApprovedEffect(SoundIds.Warning);
             state.FacingRight = direction > 0;
             state.Grounded = jump.IsGrounded();
             state.Rising = body.linearVelocity.y > 0f;
-            StepLaser(ref state.FloorLaser, state.Elapsed, FloorCooldown, floorLanes);
-            StepLaser(ref state.ColumnLaser, state.Elapsed, ColumnCooldown, columnLanes);
+            StepLaser(ref state.FloorLaser, before, state.Elapsed, FloorCooldown, floorLanes);
+            StepLaser(ref state.ColumnLaser, before, state.Elapsed, ColumnCooldown, columnLanes);
 
             Bounds player = bodyCollider.bounds;
             state.Failure = (byte)(TouchesWire(player.center, state.Elapsed) ? 1 : TouchesLaser(player, state) ? 2 : 0);
@@ -296,6 +298,7 @@ namespace JumpJumpJumpJump.ChapterB
                         || (contact.collider != site.Surface && contact.otherCollider != site.Surface)) continue;
                     state.Buttons |= (byte)bit;
                     if (state.Buttons == AllButtons) HitBoss(ref state);
+                    else permissions.PlayApprovedEffect(SoundIds.Button);
                     return;
                 }
             }
@@ -304,6 +307,7 @@ namespace JumpJumpJumpJump.ChapterB
         private void HitBoss(ref View state)
         {
             state.Hits++;
+            permissions.PlayApprovedEffect(SoundIds.BossHit);
             permissions.TryRecover(true, default);
             if (state.Hits == BossHealth)
             {
@@ -335,13 +339,16 @@ namespace JumpJumpJumpJump.ChapterB
                     Physics2D.IgnoreCollision(pickup, bodyCollider, full);
         }
 
-        private void StepLaser(ref Laser laser, float now, float cooldown, float[] lanes)
+        private void StepLaser(ref Laser laser, float before, float now, float cooldown, float[] lanes)
         {
+            if (laser.LanePlusOne != 0 && now >= laser.FireAt && before < laser.FireAt)
+                permissions.PlayApprovedEffect(SoundIds.Laser);
             if (laser.LanePlusOne != 0 && now >= laser.FireAt + ActiveSeconds) laser.LanePlusOne = 0;
             if (now < laser.NextWarning) return;
             laser.LanePlusOne = (byte)(laserRandom.Next(lanes.Length) + 1);
             laser.FireAt = now + WarningSeconds;
             laser.NextWarning = now + cooldown;
+            permissions.PlayApprovedEffect(SoundIds.Warning);
         }
 
         private bool TouchesLaser(Bounds player, View state)

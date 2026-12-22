@@ -56,16 +56,25 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField] private AudioClip menuBgm;
         [SerializeField] private AudioClip lobbyBgm;
         [SerializeField] private AudioClip stageSelectionBgm;
+        [SerializeField, Range(0f, 1f)] private float bgmBaseVolume = 1f;
+        [SerializeField, Tooltip("Temporary BGM clips available only in Editor and Development builds.")]
+        private AudioClip[] testOnlyBgms = Array.Empty<AudioClip>();
 
         public string FirstStageId => firstStageId;
         public IReadOnlyList<Chapter> Chapters => chapters;
+        public float BgmBaseVolume => Mathf.Clamp01(bgmBaseVolume);
 
         public AudioClip ResolveBgm(string sceneName, bool inRoom)
         {
+            AudioClip clip;
             if (TryFindScene(sceneName, out Chapter chapter, out Stage stage))
-                return stage.ResolveBgm(chapter.DefaultBgm);
-            if (sceneName == "02_StageSelect" && stageSelectionBgm) return stageSelectionBgm;
-            return inRoom && lobbyBgm ? lobbyBgm : menuBgm;
+                clip = stage.ResolveBgm(chapter.DefaultBgm);
+            else if (sceneName == "02_StageSelect" && stageSelectionBgm) clip = stageSelectionBgm;
+            else clip = inRoom && lobbyBgm ? lobbyBgm : menuBgm;
+
+            if (clip && !Application.isEditor && !Debug.isDebugBuild && Array.IndexOf(testOnlyBgms, clip) >= 0)
+                return null;
+            return clip;
         }
 
         public StageAudioProfile GetAudioProfile(string sceneName)

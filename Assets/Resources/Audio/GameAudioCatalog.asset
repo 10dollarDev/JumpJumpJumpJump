@@ -140,3 +140,123 @@ MonoBehaviour:
       pitch: 1
       volume: 0.5
     testOnly: 1
+  - id: Gimmick.Launch
+    cue:
+      clip: {fileID: 8300000, guid: 2a1b1611f165288d7b95317dc13ef484, type: 3}
+      pitch: 1
+      volume: 0.36
+    testOnly: 1
+  - id: Gimmick.Rebound
+    cue:
+      clip: {fileID: 8300000, guid: 2dfe6288e229ff2222514458ac084c34, type: 3}
+      pitch: 1
+      volume: 0.39
+    testOnly: 1
+  - id: Gimmick.Departure
+    cue:
+      clip: {fileID: 8300000, guid: ec7bc53ad8d2d7ef04e82c2a257ffa7d, type: 3}
+      pitch: 1
+      volume: 0.4
+    testOnly: 1
+  - id: Gimmick.Order
+    cue:
+      clip: {fileID: 8300000, guid: cd150c43433653d1fbb39cb90412e624, type: 3}
+      pitch: 1
+      volume: 0.32
+    testOnly: 1
+  - id: Gimmick.Collect
+    cue:
+      clip: {fileID: 8300000, guid: dfc5889767563080ca0fcd128bb992ec, type: 3}
+      pitch: 1
+      volume: 0.32
+    testOnly: 1
+  - id: Gimmick.Clean
+    cue:
+      clip: {fileID: 8300000, guid: 4f9a0f2f01e7d81a8bf1ca22a4598154, type: 3}
+      pitch: 1
+      volume: 0.33
+    testOnly: 1
+  - id: Gimmick.Slide
+    cue:
+      clip: {fileID: 8300000, guid: 73ab02c2e73fb9c4011249f58561041b, type: 3}
+      pitch: 1
+      volume: 0.34
+    testOnly: 1
+  - id: Gimmick.Stomp
+    cue:
+      clip: {fileID: 8300000, guid: e7c129753e1af255d89b339eee7afb0e, type: 3}
+      pitch: 1
+      volume: 0.37
+    testOnly: 1
+  - id: Gimmick.Button
+    cue:
+      clip: {fileID: 8300000, guid: 4490a874b50895c5c3fdd37bd6d54793, type: 3}
+      pitch: 1
+      volume: 0.34
+    testOnly: 1
+  - id: Gimmick.Gate
+    cue:
+      clip: {fileID: 8300000, guid: 5d718047f292f97c199893d390af1f3a, type: 3}
+      pitch: 1
+      volume: 0.39
+    testOnly: 1
+  - id: Gimmick.Spring
+    cue:
+      clip: {fileID: 8300000, guid: 0aeee0ddcc4407271de05c6ae2dc75d4, type: 3}
+      pitch: 1
+      volume: 0.38
+    testOnly: 1
+  - id: Gimmick.Jet
+    cue:
+      clip: {fileID: 8300000, guid: b79e2fb0915755362597bd6d43b7f70c, type: 3}
+      pitch: 1
+      volume: 0.34
+    testOnly: 1
+  - id: Gimmick.Laser
+    cue:
+      clip: {fileID: 8300000, guid: 977821d8bc17733f657b206d7b71868a, type: 3}
+      pitch: 1
+      volume: 0.34
+    testOnly: 1
+  - id: Gimmick.BossHit
+    cue:
+      clip: {fileID: 8300000, guid: 907ed507a70addc44e1c0aa0efafa44c, type: 3}
+      pitch: 1
+      volume: 0.43
+    testOnly: 1
+  - id: Gimmick.Enrage
+    cue:
+      clip: {fileID: 8300000, guid: bdeedeec7100836577aac8e86419588e, type: 3}
+      pitch: 1
+      volume: 0.42
+    testOnly: 1
+  - id: Gimmick.Npc
+    cue:
+      clip: {fileID: 8300000, guid: 65d946ff1ff74187b72f8ed91cbea6a2, type: 3}
+      pitch: 1
+      volume: 0.27
+    testOnly: 1
+  - id: Gimmick.WolfApproach
+    cue:
+      clip: {fileID: 8300000, guid: 0e200fe786d2acdd48e831a38048de9d, type: 3}
+      pitch: 1
+      volume: 0.34
+    testOnly: 1
+  - id: Gimmick.WolfFootsteps
+    cue:
+      clip: {fileID: 8300000, guid: 2eca043322c6516050edd58538ba9e29, type: 3}
+      pitch: 1
+      volume: 0.19
+    testOnly: 1
+  - id: Gimmick.CartTravel
+    cue:
+      clip: {fileID: 8300000, guid: 387c0f5467c34b4ee7b2d8f70b78c143, type: 3}
+      pitch: 1
+      volume: 0.18
+    testOnly: 1
+  - id: Gimmick.RoundPassed
+    cue:
+      clip: {fileID: 8300000, guid: 3d27f027e86f0af36a2885ea05c5458d, type: 3}
+      pitch: 1
+      volume: 0.43
+    testOnly: 1

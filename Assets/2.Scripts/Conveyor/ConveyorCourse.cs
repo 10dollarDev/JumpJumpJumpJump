@@ -177,6 +177,7 @@ namespace JumpJumpJumpJump.Conveyor
 
         private void OnStomp(Stomp hit)
         {
+            permissions.PlayApprovedEffect(SoundIds.Stomp);
             PlayEffectRpc(0, WorldPoint(hit.X, run.GetParcel(hit.Index).Top));
             if (hit.Refilled)
             {
@@ -185,8 +186,11 @@ namespace JumpJumpJumpJump.Conveyor
             }
         }
 
-        private void OnRejected(Stomp hit) =>
+        private void OnRejected(Stomp hit)
+        {
+            permissions.PlayApprovedEffect(SoundIds.Incorrect);
             PlayEffectRpc(1, WorldPoint(hit.X, run.GetParcel(hit.Index).Top));
+        }
 
         private void OnTeamRefilled(int wave) =>
             PlayEffectRpc(2, WorldPoint(run.BadgeX, 24));
@@ -220,11 +224,13 @@ namespace JumpJumpJumpJump.Conveyor
                 holdOwner = -1;
             }
 
+            int wave = run.Wave;
             if (run.Advance(next))
             {
                 holdOwner = next;
                 permissions.PlayApprovedActionSound(next);
             }
+            if (run.Wave != wave) permissions.PlayApprovedEffect(SoundIds.Success);
         }
 
         private void Publish()

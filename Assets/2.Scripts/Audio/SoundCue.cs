@@ -35,5 +35,26 @@ namespace JumpJumpJumpJump.Audio
         public const string UiCancel = "UI.Cancel";
         public const string UiPopup = "UI.Popup";
         public const string UiError = "UI.Error";
+
+        public const string Launch = "Gimmick.Launch";
+        public const string Rebound = "Gimmick.Rebound";
+        public const string Departure = "Gimmick.Departure";
+        public const string Order = "Gimmick.Order";
+        public const string Collect = "Gimmick.Collect";
+        public const string Clean = "Gimmick.Clean";
+        public const string Slide = "Gimmick.Slide";
+        public const string Stomp = "Gimmick.Stomp";
+        public const string Button = "Gimmick.Button";
+        public const string Gate = "Gimmick.Gate";
+        public const string Spring = "Gimmick.Spring";
+        public const string Jet = "Gimmick.Jet";
+        public const string Laser = "Gimmick.Laser";
+        public const string BossHit = "Gimmick.BossHit";
+        public const string Enrage = "Gimmick.Enrage";
+        public const string RoundPassed = "Gimmick.RoundPassed";
+        public const string Npc = "Gimmick.Npc";
+        public const string WolfApproach = "Gimmick.WolfApproach";
+        public const string WolfFootsteps = "Gimmick.WolfFootsteps";
+        public const string CartTravel = "Gimmick.CartTravel";
     }
 }

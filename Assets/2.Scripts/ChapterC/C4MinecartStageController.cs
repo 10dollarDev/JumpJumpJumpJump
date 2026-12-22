@@ -128,6 +128,7 @@ namespace JumpJumpJumpJump.ChapterC
         private Vector2 renderedPosition;
         private float renderedWaveX;
         private int lastTick, lastFloor, lastLaunches, lastRelay = -1, nextRumbleTick;
+        private int soundedBranches;
         private float impact, rockRumble, cartTilt, surgeImpactAge;
         private Vector3 cameraCenter;
         private bool snap = true;
@@ -508,6 +509,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         public override void OnNetworkDespawn()
         {
+            AudioManager.SetStageLoop(SoundIds.CartTravel, false);
             character.StageStateChanged -= PhaseChanged;
             inputs.Clear();
             run = null;
@@ -519,6 +521,7 @@ namespace JumpJumpJumpJump.ChapterC
         {
             if (character.Phase != SharedGamePhase.Playing)
             {
+                AudioManager.SetStageLoop(SoundIds.CartTravel, false);
                 inputs.Clear();
                 carry = 0;
                 run?.ReleaseHold();
@@ -540,6 +543,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
                 run = new C4MinecartRun(permissions.PlayerCount);
+                soundedBranches = 0;
                 run.RecoveryGranted += wholeTeam => permissions.PlayApprovedEffect(
                     wholeTeam ? SoundIds.TeamRecovery : SoundIds.PersonalRecovery);
             }
@@ -547,6 +551,9 @@ namespace JumpJumpJumpJump.ChapterC
             while (carry >= StepSeconds && run.Failed == Failure.None && !run.Cleared)
             {
                 carry -= StepSeconds;
+                float beforeX = run.X;
+                bool boosted = run.LoopBoosted;
+                int shaftRock = run.ShaftRock, ventA = run.VentA, ventB = run.VentB;
                 while (inputs.Count != 0)
                 {
                     var input = inputs.Dequeue();
@@ -554,6 +561,22 @@ namespace JumpJumpJumpJump.ChapterC
                         permissions.PlayApprovedActionSound(input.Slot);
                 }
                 run.Step();
+                if (!boosted && run.LoopBoosted) permissions.PlayApprovedEffect(SoundIds.Success);
+                if (shaftRock < 0 && run.ShaftRock >= 0 || ventA < 0 && run.VentA >= 0 || ventB < 0 && run.VentB >= 0)
+                    permissions.PlayApprovedEffect(SoundIds.Warning);
+                if (run.Riding)
+                {
+                    bool Crossed(float x) => beforeX < x && run.X >= x;
+                    if (Crossed(RockStart(FirstRock) - RockWarningLead) || Crossed(RockStart(EarlyStalactite) - 2.4f) ||
+                        Crossed(RockStart(LateStalactite) - 2.4f) || Crossed(LowerRockCue - RockWarningLead) ||
+                        Crossed(RecoveryRockCue - RockWarningLead)) permissions.PlayApprovedEffect(SoundIds.Warning);
+                    int branch = run.Ground == UpperBranch ? 1 : run.Ground == LowerBranch ? 2 : 0;
+                    if (branch != 0 && (soundedBranches & branch) == 0)
+                    {
+                        soundedBranches |= branch;
+                        permissions.PlayApprovedEffect(SoundIds.Button);
+                    }
+                }
             }
 
             transform.position = new Vector3(run.X, run.Y + (run.Riding ? .84f : .4f), 0);
@@ -585,6 +608,8 @@ namespace JumpJumpJumpJump.ChapterC
             bool riding = ready && view.Board >= 0;
             bool justBoarded = riding && lastTick < view.Board;
             bool playing = character.Phase == SharedGamePhase.Playing;
+            AudioManager.SetStageLoop(SoundIds.CartTravel, riding && playing && character.IsStageGameplayRunning &&
+                view.Failed == 0 && (view.Floor > 0 || view.Looping || view.LoopReturning));
             if (view.Tick < lastTick) snap = true;
             bool relayContact = riding && view.RelayLand >= 0 && view.RelayLand != lastRelay;
             if (relayContact && !snap && Age(view.Tick, view.RelayLand) < .25f)
@@ -1337,6 +1362,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         public override void OnDestroy()
         {
+            AudioManager.SetStageLoop(SoundIds.CartTravel, false);
             if (character && character.IsLocalPlaytest) character.StageStateChanged -= PhaseChanged;
             if (hudFont) Destroy(hudFont);
             if (roofCap) Destroy(roofCap);

@@ -151,6 +151,7 @@ namespace JumpJumpJumpJump.ChapterB
         {
             if (OperatorSlot >= 0) return false;
             operatorSlot.Value = slot;
+            permissions.PlayApprovedEffect(SoundIds.Button);
             return true;
         }
 
