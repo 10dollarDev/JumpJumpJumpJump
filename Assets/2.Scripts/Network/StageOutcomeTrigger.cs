@@ -1,3 +1,4 @@
+using JumpJumpJumpJump.Audio;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.Networking
@@ -12,6 +13,8 @@ namespace JumpJumpJumpJump.Networking
         }
 
         [SerializeField] private Outcome outcome;
+        private enum FailureAudio { None, Hit, Fall }
+        [SerializeField] private FailureAudio failureAudio;
 
         private void OnTriggerEnter2D(Collider2D other) => Resolve(other);
 
@@ -27,7 +30,12 @@ namespace JumpJumpJumpJump.Networking
                 !character.AcceptsStageTrigger(other)) return;
 
             if (outcome == Outcome.Failure)
-                character.TryFailStage();
+                character.TryFailStage(failureAudio switch
+                {
+                    FailureAudio.Hit => SoundIds.Hit,
+                    FailureAudio.Fall => SoundIds.Fall,
+                    _ => null
+                });
             else
                 character.TryClearStage();
         }

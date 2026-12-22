@@ -82,6 +82,7 @@ namespace JumpJumpJumpJump.ChapterC
             { (0, 1, 235), (0, -1, 207), (2, 1, 156), (3, -1, 151) };
         internal int Tick { get; private set; }
         internal Outcome Result { get; private set; }
+        internal event Action PersonalRecoveryGranted;
         internal ushort Bridges { get; private set; }
         internal ulong UsedRefills { get; private set; }
         internal int LastFloorEntrySide { get; private set; } = -1;
@@ -116,9 +117,9 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal int Remaining(int slot) => remaining[slot];
 
-        internal void Jump(int slot)
+        internal bool Jump(int slot)
         {
-            if (Result != Outcome.Playing || slot < 0 || slot >= remaining.Length || remaining[slot] == 0) return;
+            if (Result != Outcome.Playing || slot < 0 || slot >= remaining.Length || remaining[slot] == 0) return false;
             --remaining[slot];
             if (Player.OnStair) Player.LiftSpeed = JumpSpeed;
             else
@@ -126,6 +127,7 @@ namespace JumpJumpJumpJump.ChapterC
                 Player.Velocity = -JumpSpeed;
                 Player.Grounded = false;
             }
+            return true;
         }
 
         internal void Step()
@@ -231,6 +233,7 @@ namespace JumpJumpJumpJump.ChapterC
                 if (remaining[slot] >= capacity[slot]) continue;
                 ++remaining[slot];
                 UsedRefills |= bit;
+                PersonalRecoveryGranted?.Invoke();
             }
         }
 

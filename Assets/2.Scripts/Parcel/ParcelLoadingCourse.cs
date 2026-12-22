@@ -1,5 +1,6 @@
 using System;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -264,6 +265,7 @@ namespace JumpJumpJumpJump.Parcel
             jumpsSinceLaunch = 0;
             highOpeningCompleted = false;
             risingDoubleJump = false;
+            permissions.PlayApprovedEffect(SoundIds.Launch);
         }
 
         private void OnDrawGizmosSelected()
@@ -319,11 +321,13 @@ namespace JumpJumpJumpJump.Parcel
                     state.Loaded++;
                     state.Active = false;
                     state.Cue = state.Loaded == Target ? ParcelCue.Departed : ParcelCue.Loaded;
+                    permissions.PlayApprovedEffect(SoundIds.Success);
                     if (state.Loaded < Target) state.Height = throwOrder[state.Loaded];
                     if (state.Loaded == Target)
                     {
                         movement.SetCourseTravel(true);
                         SetGate(true);
+                        permissions.PlayApprovedEffect(SoundIds.Departure);
                     }
                     else BeginReturn();
                     return;
@@ -353,6 +357,7 @@ namespace JumpJumpJumpJump.Parcel
 
             state.Active = false;
             state.Cue = ParcelCue.Dropped;
+            permissions.PlayApprovedEffect(SoundIds.Incorrect);
         }
 
         private static bool Crosses(float from, float to, out float fraction)
@@ -377,6 +382,7 @@ namespace JumpJumpJumpJump.Parcel
             velocity.x = reboundSpeed + edge * .28f;
             drift = velocity.x;
             state.Cue = Mathf.Abs(edge) <= .2f ? ParcelCue.Center : edge > 0 ? ParcelCue.Front : ParcelCue.Back;
+            permissions.PlayApprovedEffect(SoundIds.Rebound);
         }
 
         private void SetGate(bool open)

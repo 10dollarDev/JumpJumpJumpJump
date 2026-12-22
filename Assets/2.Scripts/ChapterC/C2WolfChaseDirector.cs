@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using Unity.Netcode;
 using UnityEngine;
 using static JumpJumpJumpJump.ChapterC.C2MazeRun;
@@ -144,6 +145,7 @@ namespace JumpJumpJumpJump.ChapterC
         public override void OnNetworkSpawn() => character.StageStateChanged += OnStageChanged;
         public override void OnNetworkDespawn()
         {
+            AudioManager.SetStageLoop(SoundIds.WolfFootsteps, false);
             character.StageStateChanged -= OnStageChanged;
             pending.Clear();
             run = null;
@@ -170,22 +172,31 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
                 run = new C2MazeRun(permissions.PlayerCount, layout);
+                run.PersonalRecoveryGranted += () => permissions.PlayApprovedEffect(SoundIds.PersonalRecovery);
             }
 
             accumulator += Time.fixedDeltaTime + 1e-9;
             while (accumulator >= StepSeconds && run.Result == Outcome.Playing)
             {
                 accumulator -= StepSeconds;
-                while (pending.Count > 0) run.Jump(pending.Dequeue());
+                while (pending.Count > 0)
+                {
+                    int slot = pending.Dequeue();
+                    if (run.Jump(slot)) permissions.PlayApprovedActionSound(slot);
+                }
                 run.Step();
             }
             transform.position = Point(run.Player.X, run.Player.Y - 15);
             permissions.PublishStageBalances(run.Remaining(0), run.Remaining(1), run.Remaining(2), run.Remaining(3));
             Frame frame = Capture();
+            Frame previous = Current;
+            if (previous.Tick > 0 && frame.Bridges != previous.Bridges) permissions.PlayApprovedEffect(SoundIds.Gate);
+            if (WolfNearby(frame) && !WolfNearby(previous)) permissions.PlayApprovedEffect(SoundIds.WolfApproach);
             if (character.IsLocalPlaytest) localFrame = frame;
             else state.Value = frame;
             if (run.Result == Outcome.Cleared) character.TryClearStage();
-            else if (run.Result != Outcome.Playing) character.TryFailStage();
+            else if (run.Result != Outcome.Playing)
+                character.TryFailStage(run.Result == Outcome.Fall ? SoundIds.Fall : SoundIds.Hit);
         }
 
         private Frame Capture()
@@ -213,6 +224,17 @@ namespace JumpJumpJumpJump.ChapterC
         }
 
         private Frame Current => character.IsLocalPlaytest ? localFrame : state.Value;
+        private static bool WolfNearby(Frame frame)
+        {
+            if (frame.Tick == 0 || frame.Result != Outcome.Playing) return false;
+            for (int i = 0; i < 4; i++)
+            {
+                if ((frame.Visible & (1 << i)) == 0) continue;
+                Vector2 wolf = i switch { 0 => frame.A, 1 => frame.B, 2 => frame.C, _ => frame.D };
+                if (Mathf.Abs(wolf.x - frame.Player.x) < 300f && Mathf.Abs(wolf.y - frame.Player.y) < 50f) return true;
+            }
+            return false;
+        }
         private static Vector2 Pixels(Runner actor) => new((float)actor.X, (float)actor.Y);
         private static Vector3 Point(double x, double y) => new((float)x*Units, OriginY-(float)y*Units, 0);
         private static readonly Color[] WolfColors =
@@ -222,6 +244,8 @@ namespace JumpJumpJumpJump.ChapterC
         private void LateUpdate()
         {
             Frame frame = Current;
+            AudioManager.SetStageLoop(SoundIds.WolfFootsteps, (IsSpawned || character.IsLocalPlaytest) &&
+                character.IsStageGameplayRunning && WolfNearby(frame));
             bool ready = frame.Tick == 0;
             Vector2 player = ready ? SpawnPixels(0) : frame.Player;
             if (chick)
@@ -384,6 +408,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         public override void OnDestroy()
         {
+            AudioManager.SetStageLoop(SoundIds.WolfFootsteps, false);
             if (character) character.StageStateChanged -= OnStageChanged;
             if (font) Destroy(font);
             base.OnDestroy();

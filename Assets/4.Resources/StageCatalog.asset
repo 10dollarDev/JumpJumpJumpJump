@@ -15,6 +15,7 @@ MonoBehaviour:
   firstStageId: C01_S01
   chapters:
   - chapterName: Chapter 1
+    defaultBgm: {fileID: 8300000, guid: 9f2fffc42e53d9536781dcb437d84eeb, type: 3}
     stages:
     - id: C01_S01
       sceneName: C01_S01
@@ -33,6 +34,7 @@ MonoBehaviour:
       displayName: 
       thumbnail: {fileID: 0}
   - chapterName: Chapter A
+    defaultBgm: {fileID: 8300000, guid: 1d3406aa0346999120ee6cb01c25fa8e, type: 3}
     stages:
     - id: CA_S01_Parcel
       sceneName: CA_S01_Parcel
@@ -51,28 +53,35 @@ MonoBehaviour:
       displayName: "A-4 \xB7 \uBB3C\uB958 \uBD84\uB958"
       thumbnail: {fileID: 0}
   - chapterName: Chapter B
+    defaultBgm: {fileID: 8300000, guid: e3dd3e5e24804c5ed89db041f3f68dd9, type: 3}
     stages:
     - id: CB_S01_Shutter
       sceneName: CB_S01_Shutter
       displayName: B-1 - Shutter Phase
       thumbnail: {fileID: 21300000, guid: 6cfe2c445a0d9d94bbdf808113c33854, type: 3}
+      audioProfile: {fileID: 11400000, guid: 3e8b97b287d7accfb39da957e8ea5acf, type: 2}
     - id: CB_S02_GravityRelay
       sceneName: CB_S02_GravityRelay
       displayName: B-2 - Gravity Relay
       thumbnail: {fileID: 21300000, guid: 2d054a979082d0543af06e5bb3c50eb1, type: 3}
+      audioProfile: {fileID: 11400000, guid: e25b09db254968b0841d9713464d0afa, type: 2}
     - id: CB_S07_ColorLink
       sceneName: CB_S03_ColorLink
       displayName: B-3 - Color Link
       thumbnail: {fileID: 0}
+      audioProfile: {fileID: 11400000, guid: 86646a3aa941cf9cff1f5cf80a4a266a, type: 2}
     - id: CB_S03_RotationChamber
       sceneName: CB_S04_RotationChamber
       displayName: B-4 - Rotation Chamber
       thumbnail: {fileID: 21300000, guid: 74cc07bc08920904b982edabe9bb5610, type: 3}
+      audioProfile: {fileID: 11400000, guid: bcbfa46728aa7027fed9edbb14e30dc1, type: 2}
     - id: CB_S05_BrainTest
       sceneName: CB_S05_BrainTest
       displayName: B-5 - Brain Test
       thumbnail: {fileID: 0}
+      audioProfile: {fileID: 11400000, guid: 4f77d5975b5fd9a2ea82f9857c4e4668, type: 2}
   - chapterName: Chapter C
+    defaultBgm: {fileID: 8300000, guid: 1cc0352d8542e9795f0cfa5a3c31cac2, type: 3}
     stages:
     - id: CC_S01_RiddleDungeon
       sceneName: CC_S01_RiddleDungeon
@@ -90,3 +99,13 @@ MonoBehaviour:
       sceneName: CC_S04_BossChase
       displayName: "C-4 · 용암 수레 탈출"
       thumbnail: {fileID: 0}
+  menuBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
+  lobbyBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
+  stageSelectionBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
+  bgmBaseVolume: 0.38
+  testOnlyBgms:
+  - {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
+  - {fileID: 8300000, guid: 9f2fffc42e53d9536781dcb437d84eeb, type: 3}
+  - {fileID: 8300000, guid: 1d3406aa0346999120ee6cb01c25fa8e, type: 3}
+  - {fileID: 8300000, guid: e3dd3e5e24804c5ed89db041f3f68dd9, type: 3}
+  - {fileID: 8300000, guid: 1cc0352d8542e9795f0cfa5a3c31cac2, type: 3}

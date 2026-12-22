@@ -1,6 +1,7 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using JumpJumpJumpJump.Audio;
 using UnityEngine.UI;
 
 namespace JumpJumpJumpJump.Networking
@@ -49,6 +50,7 @@ namespace JumpJumpJumpJump.Networking
         private void BindButton(Button button, UnityAction action)
         {
             if (!button) return;
+            UISoundEmitter.Attach(button, true);
             button.onClick.RemoveListener(action);
             for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
             {

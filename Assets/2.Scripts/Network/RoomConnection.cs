@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using JumpJumpJumpJump.Audio;
 using UnityEngine;
 
 namespace JumpJumpJumpJump.Networking
@@ -164,7 +165,7 @@ namespace JumpJumpJumpJump.Networking
         {
             if (IsBusy || IsInRoom || !IsNetworkStopped) return;
             SetState(failed ? RoomState.Failed : RoomState.Idle,
-                string.IsNullOrWhiteSpace(message) ? IdleStatus : message);
+                string.IsNullOrWhiteSpace(message) ? IdleStatus : message, playErrorSound: false);
         }
 
         // 입장 승인 대기처럼 상태 값이 같아도 버튼 권한이 달라지면 UI를 갱신합니다.
@@ -185,8 +186,11 @@ namespace JumpJumpJumpJump.Networking
         }
 
         // 접속 정보는 연결된 방에서 표시하고 실패·종료 시 지웁니다.
-        protected void SetState(RoomState state, string status, string connectionInfo = "", bool? gameReady = null)
+        protected void SetState(RoomState state, string status, string connectionInfo = "", bool? gameReady = null,
+            bool? playErrorSound = null)
         {
+            bool announceError = playErrorSound ?? ((state == RoomState.Failed || state == RoomState.StageSelectionFailed)
+                && (State != state || this.status != status));
             State = state;
             this.status = status;
             ConnectionInfo = connectionInfo;
@@ -198,6 +202,7 @@ namespace JumpJumpJumpJump.Networking
                 players = Array.Empty<RoomPlayer>();
                 AllStagesUnlockedForRoom = false;
             }
+            if (announceError) UISoundEmitter.PlayLocal(SoundIds.UiError);
             NotifyChanged();
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using JumpJumpJumpJump.Audio;
 using JumpJumpJumpJump.ChapterC;
 using TMPro;
 using Unity.Netcode;
@@ -64,6 +65,7 @@ namespace JumpJumpJumpJump.Networking
         private bool localPressed;
         private bool menuPauseObserved;
         private bool stageSectionPaused;
+        private bool attemptSoundPending, hasPlayedStartSound;
         private ChapterCLocalPlaytest localPlaytest;
 
         public SharedGamePhase Phase => localPlaytest ? localPlaytest.Phase : phase.Value;
@@ -96,7 +98,7 @@ namespace JumpJumpJumpJump.Networking
             movement.ResetMovement();
             body.position = position;
             networkTransform.Teleport(position, initialRotation, initialScale);
-            permissions.ResetForStageRestart();
+            permissions.ResetForStageRestart(true);
         }
 
         // 스폰 전에 이동과 권한 처리를 잠가 먼저 로딩한 호스트의 단독 진행을 막습니다.
@@ -120,6 +122,7 @@ namespace JumpJumpJumpJump.Networking
         // 유지 중인 NetworkSystem의 방 정보를 읽고 시작·권한·진행 상태 알림을 연결합니다.
         public override void OnNetworkSpawn()
         {
+            attemptSoundPending = hasPlayedStartSound = false;
             connection = NetworkManager.GetComponent<RoomConnection>();
             if (connection) connection.Changed += OnRoomChanged;
             phase.OnValueChanged += OnPhaseChanged;
@@ -179,21 +182,37 @@ namespace JumpJumpJumpJump.Networking
             => SubmitJumpInputRpc(++localSequence, inputWindow.Value, pressed);
 
         // 낙사와 가시가 같은 호스트 재시도 경로를 사용합니다.
-        public bool TryFailStage()
+        public bool TryFailStage() => TryFailStage(null);
+
+        internal bool TryFailStage(string causeSound)
         {
-            if (localPlaytest) return localPlaytest.Resolve(false, retryDelaySeconds);
-            if (!CanResolveStage()) return false;
-            BeginRetry();
+            if (localPlaytest)
+            {
+                if (!localPlaytest.Resolve(false, retryDelaySeconds)) return false;
+            }
+            else
+            {
+                if (!CanResolveStage()) return false;
+                BeginRetry();
+            }
+            if (!string.IsNullOrEmpty(causeSound)) permissions.PlayApprovedEffect(causeSound);
+            permissions.PlayApprovedEffect(SoundIds.StageFail);
             return true;
         }
 
         public bool TryClearStage()
         {
-            if (localPlaytest) return localPlaytest.Resolve(true, 0);
+            if (localPlaytest)
+            {
+                if (!localPlaytest.Resolve(true, 0)) return false;
+                permissions.PlayApprovedEffect(SoundIds.StageClear);
+                return true;
+            }
             if (!CanResolveStage()) return false;
             SetPhase(SharedGamePhase.Cleared);
             RecordStageClearRpc(connection.ActiveStageId ?? string.Empty);
             continueAt = Time.timeAsDouble + clearTransitionDelaySeconds;
+            permissions.PlayApprovedEffect(SoundIds.StageClear);
             return true;
         }
 
@@ -227,6 +246,7 @@ namespace JumpJumpJumpJump.Networking
             body.position = checkpoint ?? initialPosition;
             body.rotation = initialRotation.eulerAngles.z;
             permissions.ResetForStageRestart();
+            attemptSoundPending = true;
         }
 
         internal void RefreshLocalPlaytest()
@@ -236,6 +256,7 @@ namespace JumpJumpJumpJump.Networking
             movement.SetGameplayEnabled(physicsEnabled);
             jump.SetGameplayEnabled(physicsEnabled);
             permissions.SetGameplayEnabled(gameplayEnabled);
+            if (gameplayEnabled) PlayAttemptSound();
             if (statusText) statusText.text = Phase switch
             {
                 SharedGamePhase.Cleared => "Cleared | R restart",
@@ -394,6 +415,7 @@ namespace JumpJumpJumpJump.Networking
                 return;
             }
             started = true;
+            attemptSoundPending = true;
             SetPhase(AllPlayersResponsive(now) ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
         }
 
@@ -416,6 +438,16 @@ namespace JumpJumpJumpJump.Networking
             }
             phase.Value = value;
             ApplyGameplayState();
+            if (value == SharedGamePhase.Playing) PlayAttemptSound();
+        }
+
+        // Only an initialized attempt can announce a start; a network/pause resume cannot.
+        private void PlayAttemptSound()
+        {
+            if (!attemptSoundPending) return;
+            attemptSoundPending = false;
+            permissions.PlayApprovedEffect(hasPlayedStartSound ? SoundIds.StageRestart : SoundIds.StageStart);
+            hasPlayedStartSound = true;
         }
 
         // 진행 단계 수신 시 각 PC의 물리와 입력 허용 상태를 반영합니다.

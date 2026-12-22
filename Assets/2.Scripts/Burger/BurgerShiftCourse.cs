@@ -1,6 +1,7 @@
 ﻿using System;
 using JJJJ.ChapterA.StageA02;
 using JumpJumpJumpJump.Networking;
+using JumpJumpJumpJump.Audio;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -22,7 +23,7 @@ namespace JumpJumpJumpJump.Burger
 
         private struct ShiftSnapshot : INetworkSerializable, IEquatable<ShiftSnapshot>
         {
-            public BurgerOrderSet Set;
+            public int LineupMask;
             public ushort Recipe, CollectedPads;
             public uint PlateOrder;
             public BurgerStagePhase Phase;
@@ -34,7 +35,7 @@ namespace JumpJumpJumpJump.Burger
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
             {
-                serializer.SerializeValue(ref Set);
+                serializer.SerializeValue(ref LineupMask);
                 serializer.SerializeValue(ref Recipe);
                 serializer.SerializeValue(ref PlateOrder);
                 serializer.SerializeValue(ref CollectedPads);
@@ -48,7 +49,7 @@ namespace JumpJumpJumpJump.Burger
                 serializer.SerializeValue(ref ElapsedTenths);
             }
 
-            public bool Equals(ShiftSnapshot other) => Set == other.Set && Recipe == other.Recipe && PlateOrder == other.PlateOrder &&
+            public bool Equals(ShiftSnapshot other) => LineupMask == other.LineupMask && Recipe == other.Recipe && PlateOrder == other.PlateOrder &&
                 Phase == other.Phase && Departure == other.Departure && BottomBun == other.BottomBun &&
                 TopBun == other.TopBun && Waiting == other.Waiting &&
                 (!Waiting || WaitPosition.Equals(other.WaitPosition)) && Accepted == other.Accepted &&
@@ -56,7 +57,6 @@ namespace JumpJumpJumpJump.Burger
         }
 
         [SerializeField] private IngredientPad[] pads;
-        [SerializeField] private BurgerOrderSet orderSet;
         [SerializeField] private bool disableTimerForTesting;
         [SerializeField, Min(0f)] private float orderWaitSeconds = 2f;
         [SerializeField] private Color collectedTint = new(.55f, .55f, .55f, 1f);
@@ -79,7 +79,6 @@ namespace JumpJumpJumpJump.Burger
         private Rigidbody2D body;
         private BurgerStageRules rules;
         private bool preserveOrders;
-        private BurgerOrderSet activeOrderSet;
         private Color[] padColors;
         private ushort collectedPads;
         private uint plateOrder;
@@ -89,7 +88,7 @@ namespace JumpJumpJumpJump.Burger
         private int waitTicks;
         public bool IsWaitingForOrder => snapshot.Value.Waiting;
 
-        public BurgerOrderSet CurrentOrderSet => snapshot.Value.Set;
+        public int CurrentLineupMask => snapshot.Value.LineupMask;
 
         private void Awake()
         {
@@ -129,8 +128,8 @@ namespace JumpJumpJumpJump.Burger
             }
             if (rules == null || character.Phase == SharedGamePhase.Loading && !preserveOrders)
             {
-                activeOrderSet = orderSet;
-                rules = new BurgerStageRules(activeOrderSet);
+                // The host rolls one of the 32 equally likely five-order lineups per attempt.
+                rules = new BurgerStageRules(UnityEngine.Random.Range(0, BurgerStageRules.LineupCount));
                 EmptyPlate();
             }
             if (character.Phase == SharedGamePhase.Playing)
@@ -147,6 +146,7 @@ namespace JumpJumpJumpJump.Burger
 
         private void BeginOrderWait()
         {
+            permissions.PlayApprovedEffect(SoundIds.Order);
             waitTicks = Mathf.Max(0, Mathf.RoundToInt(orderWaitSeconds / Time.fixedDeltaTime));
             if (waitTicks > 0) character.SetStageSectionPaused(true);
         }
@@ -185,7 +185,7 @@ namespace JumpJumpJumpJump.Burger
                 preserveOrders = true;
                 EmptyPlate();
                 Publish();
-                character.TryFailStage();
+                character.TryFailStage(SoundIds.Fall);
                 return;
             }
 
@@ -200,10 +200,21 @@ namespace JumpJumpJumpJump.Burger
                 collectedPads = 0;
                 movement.SetCourseTravel(arrivedLeft || rules.PassageOpen);
                 permissions.TryRecover(true, default);
+                if (submission == BurgerSubmission.Rejected) permissions.PlayApprovedEffect(SoundIds.Incorrect);
+                else if (submission == BurgerSubmission.Accepted || submission == BurgerSubmission.ExitOpened)
+                    permissions.PlayApprovedEffect(SoundIds.Success);
+                if (submission == BurgerSubmission.ExitOpened) permissions.PlayApprovedEffect(SoundIds.Gate);
                 if (submission == BurgerSubmission.Accepted) BeginOrderWait();
             }
 
-            if (waitTicks == 0 && !disableTimerForTesting) rules.AdvanceTime(Time.fixedDeltaTime);
+            if (waitTicks == 0 && !disableTimerForTesting)
+            {
+                double warningTime = BurgerStageRules.TimeLimitSeconds - 10;
+                double before = rules.ElapsedSeconds;
+                rules.AdvanceTime(Time.fixedDeltaTime);
+                if (before < warningTime && rules.ElapsedSeconds >= warningTime && rules.Phase == BurgerStagePhase.Working)
+                    permissions.PlayApprovedEffect(SoundIds.Warning);
+            }
             Publish();
             if (rules.Phase == BurgerStagePhase.FailedTimeLimit)
                 character.TryFailStage();
@@ -242,6 +253,7 @@ namespace JumpJumpJumpJump.Burger
                         continue;
 
                     if (!rules.Collect(pad.ingredient)) continue;
+                    permissions.PlayApprovedEffect(SoundIds.Collect);
                     collectedPads |= (ushort)(1 << index);
                     plateOrder = (plateOrder << 3) | (uint)(pad.ingredient + 1);
                 }
@@ -259,7 +271,7 @@ namespace JumpJumpJumpJump.Burger
         {
             var state = new ShiftSnapshot
             {
-                Set = activeOrderSet, Recipe = rules.CurrentOrder, PlateOrder = plateOrder, Phase = rules.Phase,
+                LineupMask = rules.LineupMask, Recipe = rules.CurrentOrder, PlateOrder = plateOrder, Phase = rules.Phase,
                 CollectedPads = collectedPads, Waiting = waitTicks > 0,
                 WaitPosition = waitTicks > 0 ? body.position : default,
                 Departure = rules.DepartureSide, Accepted = rules.AcceptedOrders,

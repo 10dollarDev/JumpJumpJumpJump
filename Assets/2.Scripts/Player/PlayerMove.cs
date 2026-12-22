@@ -1,5 +1,7 @@
 ﻿using Unity.Netcode;
 using Unity.Netcode.Components;
+using JumpJumpJumpJump.Audio;
+using JumpJumpJumpJump.ChapterB;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -77,6 +79,10 @@ public class PlayerMove : NetworkBehaviour
             {
                 moveDirection *= -1f;
                 SetHorizontalVelocity();
+                if (TryGetComponent<LabJumpPermissionManager>(out var lab))
+                    lab.PlayApprovedEffect(SoundIds.Collision);
+                else if (TryGetComponent<JumpPermissionManager>(out var permissions))
+                    permissions.PlayApprovedEffect(SoundIds.Collision);
                 break;
             }
         }

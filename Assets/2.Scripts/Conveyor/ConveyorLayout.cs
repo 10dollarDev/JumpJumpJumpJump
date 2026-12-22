@@ -130,7 +130,6 @@ namespace JJJJ.ChapterA.StageA04
                     new Parcel(2.725, 68, 69, -1, 0, ParcelKind.Restricted),
                     new Parcel(3.0078140214166664, 122, 83, 0),
                     new Parcel(4.45300925925, 69, 68, 1),
-                    new Parcel(5.341666666666667, 46, 57, -1, 0, ParcelKind.Elastic),
                     new Parcel(5.616326895583333, 96, 72, 2),
                     new Parcel(6.315188247416667, 169, 82, -1),
                     new Parcel(7.732341001333333, 56, 73, 3, 0, ParcelKind.Elastic),

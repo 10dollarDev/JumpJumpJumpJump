@@ -1,4 +1,5 @@
 using JumpJumpJumpJump.ChapterB;
+using JumpJumpJumpJump.Audio;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -26,6 +27,7 @@ namespace JumpJumpJumpJump.Networking
         private string titleScene;
         private bool settingsOpen;
         private bool wasModal;
+        private bool wasLocalPauseOwner;
         private Vector2Int[] resolutions;
         private int modeIndex, resolutionIndex;
         private TMP_FontAsset systemFont;
@@ -44,6 +46,16 @@ namespace JumpJumpJumpJump.Networking
 
         private void BindSettingsControls()
         {
+            UISoundEmitter.Attach(openSettings);
+            UISoundEmitter.Attach(resume, true);
+            UISoundEmitter.Attach(pauseSettings);
+            UISoundEmitter.Attach(leave, true);
+            UISoundEmitter.Attach(closeSettings, true);
+            UISoundEmitter.Attach(previousMode);
+            UISoundEmitter.Attach(nextMode);
+            UISoundEmitter.Attach(previousResolution);
+            UISoundEmitter.Attach(nextResolution);
+            UISoundEmitter.Attach(applyDisplay);
             openSettings.onClick.AddListener(OpenSettings);
             resume.onClick.AddListener(Resume);
             pauseSettings.onClick.AddListener(OpenSettings);
@@ -56,6 +68,7 @@ namespace JumpJumpJumpJump.Networking
             applyDisplay.onClick.AddListener(ApplyDisplay);
             for (int i = 0; i < volumeSliders.Length; i++)
             {
+                UISoundEmitter.Attach(volumeSliders[i]);
                 int index = i;
                 volumeSliders[i].onValueChanged.AddListener(value => ChangeVolume(index, value));
             }
@@ -85,8 +98,16 @@ namespace JumpJumpJumpJump.Networking
             RoomConnection room = Room;
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
-                if (settingsOpen) CloseSettings();
-                else if (room && room.IsLocalPauseOwner) Resume();
+                if (settingsOpen)
+                {
+                    UISoundEmitter.PlayLocal(SoundIds.UiCancel);
+                    CloseSettings();
+                }
+                else if (room && room.IsLocalPauseOwner)
+                {
+                    UISoundEmitter.PlayLocal(SoundIds.UiCancel);
+                    Resume();
+                }
                 else if (room && room.IsGameReady && !room.IsMenuPaused) room.RequestMenuPause(true);
                 return;
             }
@@ -128,6 +149,8 @@ namespace JumpJumpJumpJump.Networking
             bool title = SceneManager.GetActiveScene().name == titleScene;
             bool paused = room && room.IsMenuPaused;
             bool ownsPause = paused && room.IsLocalPauseOwner;
+            if (ownsPause && !wasLocalPauseOwner) UISoundEmitter.PlayLocal(SoundIds.UiPopup);
+            wasLocalPauseOwner = ownsPause;
             if (settingsOpen && !title && !ownsPause)
             {
                 settingsOpen = false;
@@ -160,6 +183,7 @@ namespace JumpJumpJumpJump.Networking
         private void OpenSettings()
         {
             if (!(SceneManager.GetActiveScene().name == titleScene || (Room && Room.IsLocalPauseOwner))) return;
+            if (!settingsOpen) UISoundEmitter.PlayLocal(SoundIds.UiPopup);
             settingsOpen = true;
             resolutions = LocalGameSettings.GetResolutions();
             modeIndex = System.Array.IndexOf(Modes, LocalGameSettings.DisplayMode);
