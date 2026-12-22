@@ -7988,8 +7988,6 @@ MonoBehaviour:
   - {fileID: 21300000, guid: a824d1a05d7ed394eb49c0985457ad32, type: 3}
   - {fileID: 21300000, guid: bad64def30a9b7747a2ba46074020b90, type: 3}
   personalBadges:
-  - colorSource: {fileID: 0}
-    art: {fileID: 0}
   - colorSource: {fileID: 2032111662}
     art: {fileID: 2032111661}
   - colorSource: {fileID: 831003251}
@@ -7998,18 +7996,12 @@ MonoBehaviour:
     art: {fileID: 1815991756}
   - colorSource: {fileID: 621672909}
     art: {fileID: 621672908}
-  - colorSource: {fileID: 0}
-    art: {fileID: 0}
   - colorSource: {fileID: 1187744263}
     art: {fileID: 1187744262}
-  - colorSource: {fileID: 0}
-    art: {fileID: 0}
   - colorSource: {fileID: 248772224}
     art: {fileID: 248772225}
   - colorSource: {fileID: 883399795}
     art: {fileID: 883399796}
-  - colorSource: {fileID: 0}
-    art: {fileID: 0}
   stageCamera: {fileID: 2084953618272554258}
   background: {fileID: 8261524388307087014}
 --- !u!4 &8694663196831251791 stripped

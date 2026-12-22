@@ -13984,8 +13984,6 @@ MonoBehaviour:
     art: {fileID: 2120994535}
   - colorSource: {fileID: 1309574741}
     art: {fileID: 1309574742}
-  - colorSource: {fileID: 0}
-    art: {fileID: 0}
   stageCamera: {fileID: 6223645447286644922}
   background: {fileID: 4041767786978427662}
 --- !u!20 &6223645447286644922
