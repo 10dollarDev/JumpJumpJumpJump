@@ -28,16 +28,46 @@ namespace JumpJumpJumpJump.UI
         [SerializeField] private Image[] landingDust = Array.Empty<Image>();
         [SerializeField, Min(0f)] private float hopHeight = 76f;
         [SerializeField, Min(0.2f)] private float hopDuration = 0.76f;
-        [SerializeField] private TMP_Text title;
-        [SerializeField] private TMP_Text titleShadow;
-        [SerializeField, Min(0f)] private float titleHopHeight = 14f;
-        private float titlePhase = 1f;
+        [Header("Title (J U M P, in reading order)")]
+        [SerializeField] private TitleLetter[] titleLetters = Array.Empty<TitleLetter>();
+        [SerializeField, Min(0f)] private float titleHopHeight = 26f;
+        private bool titleMoving;
+
+        [Serializable]
+        private sealed class TitleLetter
+        {
+            public RectTransform glyph;
+            public RectTransform shadow;
+            private Vector2 home;
+            private Quaternion rotation;
+            private Vector3 scale, shadowScale;
+
+            public void Capture()
+            {
+                if (!glyph) return;
+                home = glyph.anchoredPosition;
+                rotation = glyph.localRotation;
+                scale = glyph.localScale;
+                if (shadow) shadowScale = shadow.localScale;
+            }
+
+            public void Pose(float lift, float press, float height)
+            {
+                if (!glyph) return;
+                glyph.anchoredPosition = home + Vector2.up * (lift * height);
+                glyph.localRotation = rotation * Quaternion.Euler(0f, 0f, -5f * lift);
+                glyph.localScale = Vector3.Scale(scale, new Vector3(1f + .055f * press, 1f - .16f * press + .04f * lift, 1f));
+                if (shadow) shadow.localScale = shadowScale * (1f - .52f * lift);
+            }
+        }
 
         [Header("UI feedback")]
         [SerializeField] private GameObject entryPanel;
         [SerializeField] private GameObject lobbyPanel;
         [SerializeField] private RectTransform entryCard;
         [SerializeField] private RectTransform lobbyCard;
+        [SerializeField] private GameObject settingsPanel;
+        [SerializeField] private RectTransform settingsCard;
         [SerializeField] private RectTransform entryPost;
         [SerializeField] private RectTransform lobbyPost;
         [SerializeField] private Button[] buttons = Array.Empty<Button>();
@@ -107,13 +137,14 @@ namespace JumpJumpJumpJump.UI
                 leafColor = windLeaf.color;
                 windLeaf.enabled = false;
             }
+            foreach (TitleLetter letter in titleLetters) letter.Capture();
             if (chick) { chickHome = chick.rectTransform.anchoredPosition; idleSprite = chick.sprite; }
             if (groundShadow) { shadowScale = groundShadow.rectTransform.localScale; shadowColor = groundShadow.color; }
             dustColors = new Color[landingDust.Length];
             for (int i = 0; i < landingDust.Length; i++)
                 if (landingDust[i]) { dustColors[i] = landingDust[i].color; landingDust[i].enabled = false; }
 
-            signTransition = new WoodenSignTransition(entryPanel, entryCard, lobbyPanel, lobbyCard);
+            signTransition = new WoodenSignTransition(entryPanel, entryCard, lobbyPanel, lobbyCard, settingsPanel, settingsCard);
 
             buttonScales = new Vector3[buttons.Length];
             buttonMotion = new RoomButtonMotionTarget[buttons.Length];
@@ -154,8 +185,6 @@ namespace JumpJumpJumpJump.UI
 
         private void OnEnable()
         {
-            if (title) title.OnPreRenderText += HopTitleWords;
-            if (titleShadow) titleShadow.OnPreRenderText += HopTitleWords;
             clock = 0f;
             nextHop = RandomBetween(3f, 5.5f);
             nextLeaf = RandomBetween(6f, 10f);
@@ -201,9 +230,7 @@ namespace JumpJumpJumpJump.UI
 
         private void OnDisable()
         {
-            if (title) title.OnPreRenderText -= HopTitleWords;
-            if (titleShadow) titleShadow.OnPreRenderText -= HopTitleWords;
-            SetTitlePhase(1f);
+            ResetTitle();
             // Returning to the menu or disabling this effect restores its original layout.
             if (buttonListeners == null) return;
             if (observedConnection) observedConnection.Changed -= OnConnectionChanged;
@@ -300,15 +327,15 @@ namespace JumpJumpJumpJump.UI
             {
                 Image butterfly = butterflies[i];
                 if (!butterfly) continue;
-                bool onRight = i % 2 == 0;
+                bool onRight = i % 2 != 0;
                 float t = clock + i * 7.4f;
                 // Stays to the sides of the menu rather than crossing the buttons or text.
-                float x = onRight ? 0.87f + 0.055f * Mathf.Sin(t * 0.36f) : 0.053f + 0.027f * Mathf.Sin(t * 0.41f);
-                float y = onRight ? 0.48f + 0.125f * Mathf.Sin(t * 0.47f) : 0.30f + 0.13f * Mathf.Sin(t * 0.37f);
+                float x = onRight ? 0.947f + 0.027f * Mathf.Sin(t * 0.41f) : 0.13f + 0.055f * Mathf.Sin(t * 0.36f);
+                float y = onRight ? 0.30f + 0.13f * Mathf.Sin(t * 0.37f) : 0.48f + 0.125f * Mathf.Sin(t * 0.47f);
                 y += 0.012f * Mathf.Sin(t * 2.1f);
                 butterfly.rectTransform.anchoredPosition = new Vector2((x - 0.5f) * w, (y - 0.5f) * h);
                 butterfly.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 12f * Mathf.Sin(t * 1.05f));
-                Sprite[] frames = onRight ? amberWingFrames : lavenderWingFrames;
+                Sprite[] frames = onRight ? lavenderWingFrames : amberWingFrames;
                 int phase = Mathf.FloorToInt(t * 10f) % 4;
                 int frame = phase == 3 ? 1 : phase;
                 if (frame < frames.Length && frames[frame] && butterfly.sprite != frames[frame]) butterfly.sprite = frames[frame];
@@ -332,33 +359,34 @@ namespace JumpJumpJumpJump.UI
             }
         }
 
-        private void SetTitlePhase(float phase)
+        private void ResetTitle()
         {
-            if (phase == titlePhase) return;
-            titlePhase = phase;
-            if (title) title.havePropertiesChanged = true;
-            if (titleShadow) titleShadow.havePropertiesChanged = true;
+            if (!titleMoving) return;
+            foreach (TitleLetter letter in titleLetters) letter.Pose(0f, 0f, 0f);
+            titleMoving = false;
         }
 
-        // TMP supplies fresh vertices for both layers, so offsets never accumulate.
-        private void HopTitleWords(TMP_TextInfo info)
+        // The last P lands after the chick. Keep the wave on its own timeline.
+        private void AnimateTitle(float elapsed)
         {
-            if (titlePhase >= 1f) return;
-            const float stagger = 0.18f;
-            const float duration = 1f - 3f * stagger;
-            for (int i = 0; i < Mathf.Min(4, info.wordCount); i++)
+            const float wordDelay = .185f, letterDelay = .082f;
+            const float crouch = .11f, flight = .436f, settle = .19f;
+            const float end = crouch + flight + settle;
+            int last = titleLetters.Length - 1;
+            if (last < 0 || elapsed >= (last / 4) * wordDelay + (last % 4) * letterDelay + end)
             {
-                float t = (titlePhase - i * stagger) / duration;
-                if (t <= 0f || t >= 1f) continue;
-                float lift = titleHopHeight * 4f * t * (1f - t);
-                TMP_WordInfo word = info.wordInfo[i];
-                for (int j = word.firstCharacterIndex; j <= word.lastCharacterIndex; j++)
-                {
-                    TMP_CharacterInfo glyph = info.characterInfo[j];
-                    if (!glyph.isVisible) continue;
-                    Vector3[] vertices = info.meshInfo[glyph.materialReferenceIndex].vertices;
-                    for (int k = 0; k < 4; k++) vertices[glyph.vertexIndex + k].y += lift;
-                }
+                ResetTitle();
+                return;
+            }
+
+            titleMoving = true;
+            for (int i = 0; i < titleLetters.Length; i++)
+            {
+                float t = elapsed - (i / 4) * wordDelay - (i % 4) * letterDelay;
+                float arc = Mathf.Clamp01((t - crouch) / flight);
+                float compression = t < crouch ? t / crouch : (t - crouch - flight) / settle;
+                float press = compression > 0f && compression < 1f ? Mathf.Sin(compression * Mathf.PI) : 0f;
+                titleLetters[i].Pose(4f * arc * (1f - arc), press, titleHopHeight);
             }
         }
 
@@ -372,7 +400,7 @@ namespace JumpJumpJumpJump.UI
             }
             float t = (clock - hopAt) / Mathf.Max(hopDuration, 0.2f);
             bool hopping = t >= 0f && t < 1f;
-            SetTitlePhase(hopping ? t : 1f);
+            AnimateTitle(clock - hopAt);
             if (hopping)
             {
                 float arc = 4f * t * (1f - t);

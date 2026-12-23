@@ -160,7 +160,8 @@ namespace JumpJumpJumpJump.Networking
             bool modal = paused || settingsOpen;
             if (modal != wasModal && EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             wasModal = modal;
-            openSettings.gameObject.SetActive(title && !settingsOpen);
+            // Title settings now live on the wooden sign in 01_Room.
+            openSettings.gameObject.SetActive(false);
             restartHint.SetActive(room && room.IsGameReady && room.IsLocalHost && !paused);
             dimmer.SetActive(modal);
             pauseActions.SetActive(ownsPause && !settingsOpen);

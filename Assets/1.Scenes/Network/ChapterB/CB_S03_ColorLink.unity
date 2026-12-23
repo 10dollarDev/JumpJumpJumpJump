@@ -929,11 +929,6 @@ BoxCollider2D:
   m_CorrespondingSourceObject: {fileID: 2830490561264751108, guid: 4fef204fb469da84fb15af0ead56f9b4, type: 3}
   m_PrefabInstance: {fileID: 132059694}
   m_PrefabAsset: {fileID: 0}
---- !u!212 &132059697 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 7385436704010271840, guid: 4fef204fb469da84fb15af0ead56f9b4, type: 3}
-  m_PrefabInstance: {fileID: 132059694}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &133543163
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2163,6 +2158,9 @@ MonoBehaviour:
     Color: 1
     Velocity: {x: 13.44, y: 31.015385}
     HorizontalJet: 0
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
+    CatchOnDescent: 0
   - Entry: {fileID: 682776169}
     RequiredFloor: {fileID: 1997004816}
     Color: 2
@@ -2170,47 +2168,71 @@ MonoBehaviour:
     HorizontalJet: 0
     GravityScale: 0.32142857
     UsesRedInTwoPlayer: 1
+    CatchOnDescent: 0
   - Entry: {fileID: 1707483275}
     RequiredFloor: {fileID: 505729198}
     Color: 0
     Velocity: {x: -19.332924, y: 31.325539}
     HorizontalJet: 0
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
+    CatchOnDescent: 0
   - Entry: {fileID: 1337853931}
     RequiredFloor: {fileID: 552473493}
     Color: 3
     Velocity: {x: 8.684308, y: 42.904617}
     HorizontalJet: 0
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
+    CatchOnDescent: 0
   - Entry: {fileID: 1351880727}
     RequiredFloor: {fileID: 0}
     Color: 1
     Velocity: {x: 26.88, y: -0}
     HorizontalJet: 1
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
+    CatchOnDescent: 0
   - Entry: {fileID: 1189182215}
     RequiredFloor: {fileID: 0}
     Color: 3
     Velocity: {x: 21.814154, y: 41.870766}
     HorizontalJet: 0
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
+    CatchOnDescent: 0
   - Entry: {fileID: 133543165}
     RequiredFloor: {fileID: 2078432215}
     Color: 0
     Velocity: {x: 10.855385, y: 41.043694}
     HorizontalJet: 0
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
+    CatchOnDescent: 0
   - Entry: {fileID: 57903320}
     RequiredFloor: {fileID: 0}
     Color: 2
     Velocity: {x: 18.60923, y: 37.942154}
     HorizontalJet: 0
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
     CatchOnDescent: 1
   - Entry: {fileID: 434233422}
     RequiredFloor: {fileID: 0}
     Color: 3
     Velocity: {x: 13.646769, y: 36.49477}
     HorizontalJet: 0
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
+    CatchOnDescent: 0
   - Entry: {fileID: 1795512844}
     RequiredFloor: {fileID: 49165118}
     Color: 2
     Velocity: {x: 9.304615, y: 37.218464}
     HorizontalJet: 0
+    GravityScale: 0
+    UsesRedInTwoPlayer: 0
+    CatchOnDescent: 0
   hazards:
   - {fileID: 858440309}
   - {fileID: 1515479707}
@@ -2222,188 +2244,305 @@ MonoBehaviour:
   - {fileID: 133799854}
   visuals:
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 2140006003}
     Indicators:
     - {fileID: 2140006006}
     - {fileID: 2140006009}
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1744407614}
     Indicators: []
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 524029724}
     Indicators: []
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1335816181}
     Indicators: []
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1144946840}
     Indicators: []
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 2065236593}
     Indicators: []
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 135711826}
     Indicators: []
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1215673783}
     Indicators: []
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1971333142}
     Indicators: []
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1525398250}
     Indicators: []
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 202779615}
     Indicators: []
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1881931255}
     Indicators: []
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 149351977}
     Indicators: []
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1032333607}
     Indicators: []
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1369131817}
     Indicators: []
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 654461755}
     Indicators: []
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1125258908}
     Indicators: []
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1008942420}
     Indicators: []
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 731599137}
     Indicators:
     - {fileID: 355134607}
     - {fileID: 2060002426}
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1124434080}
     Indicators:
     - {fileID: 985532626}
     - {fileID: 115351000}
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1971005262}
     Indicators:
     - {fileID: 1352135529}
     - {fileID: 1611928693}
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1441246631}
     Indicators:
     - {fileID: 1075810239}
     - {fileID: 621704680}
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 554631106}
     Indicators:
     - {fileID: 972105808}
     - {fileID: 1085014247}
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 121972715}
     Indicators:
     - {fileID: 1504156258}
     - {fileID: 1315590465}
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1084214910}
     Indicators:
     - {fileID: 1929462956}
     - {fileID: 1695519668}
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1719813108}
     Indicators:
     - {fileID: 1704872076}
     - {fileID: 1631292858}
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 155575565}
     Indicators:
     - {fileID: 780600300}
     - {fileID: 1030209247}
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 863931503}
     Indicators:
     - {fileID: 337776751}
     - {fileID: 1848916204}
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1734883939}
     Indicators:
     - {fileID: 1505319252}
     - {fileID: 1919639798}
   - Color: 1
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1490481119}
     Indicators: []
   - Color: 2
+    PreserveSpriteColor: 0
     UsesRedInTwoPlayer: 1
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 682776170}
     Indicators: []
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1707483276}
     Indicators: []
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1337853932}
     Indicators: []
   - Color: 1
     PreserveSpriteColor: 1
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1351880728}
     Indicators: []
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1189182216}
     Indicators: []
   - Color: 0
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 133543166}
     Indicators: []
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 57903321}
     Indicators: []
   - Color: 3
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 434233423}
     Indicators: []
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
+    InactiveOpacity: 0
     Renderers:
     - {fileID: 1795512845}
     Indicators: []
   - Color: 2
+    PreserveSpriteColor: 0
+    UsesRedInTwoPlayer: 0
     InactiveOpacity: 0.78
     Renderers:
     - {fileID: 1010717998}
@@ -2768,6 +2907,7 @@ GameObject:
   - component: {fileID: 207895097}
   - component: {fileID: 207895096}
   - component: {fileID: 207895099}
+  - component: {fileID: 207895100}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -2866,6 +3006,50 @@ MonoBehaviour:
   followVertical: 1
   lookAhead: 5.4
   verticalOffset: -0.24
+--- !u!114 &207895100
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 207895094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1001 &210316325
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9157,6 +9341,10 @@ PrefabInstance:
       value: Exit acceleration belt
       objectReference: {fileID: 0}
     - target: {fileID: 7385436704010271840, guid: 4fef204fb469da84fb15af0ead56f9b4, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 431cf5e51b6740a3bd81a7fd955338b7, type: 3}
+    - target: {fileID: 7385436704010271840, guid: 4fef204fb469da84fb15af0ead56f9b4, type: 3}
       propertyPath: m_Color.a
       value: 0.78
       objectReference: {fileID: 0}
@@ -9168,10 +9356,6 @@ PrefabInstance:
       propertyPath: m_Color.g
       value: 0.7254902
       objectReference: {fileID: 0}
-    - target: {fileID: 7385436704010271840, guid: 4fef204fb469da84fb15af0ead56f9b4, type: 3}
-      propertyPath: m_Sprite
-      value:
-      objectReference: {fileID: 21300000, guid: 431cf5e51b6740a3bd81a7fd955338b7, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -9999,7 +10183,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -17736,7 +17920,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
@@ -19376,7 +19560,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 6022567951464079449, guid: dfa997c0f6e07f64db970fa2fb17177c, type: 3}
       propertyPath: m_Sprite
-      value:
+      value: 
       objectReference: {fileID: 21300000, guid: 834387821c4c2d042bd9164b3c8ab6e3, type: 3}
     - target: {fileID: 6022567951464079449, guid: dfa997c0f6e07f64db970fa2fb17177c, type: 3}
       propertyPath: m_Color.a

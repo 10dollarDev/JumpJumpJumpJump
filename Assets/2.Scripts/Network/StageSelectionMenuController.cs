@@ -19,7 +19,8 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("선택한 챕터의 스테이지를 표시하는 공용 패널")]
         private GameObject stagePanel;
         [SerializeField] private GridLayoutGroup stageGrid;
-        [SerializeField] private StageSelectionCard stageCardTemplate;
+        [SerializeField, Tooltip("씬에 미리 배치한 스테이지 카드. 카탈로그의 스테이지 순서대로 연결")]
+        private StageSelectionCard[] stageCards = Array.Empty<StageSelectionCard>();
         [SerializeField] private Button playButton;
         [SerializeField] private Button backToChaptersButton;
         [SerializeField] private Button backToLobbyButton;
@@ -37,7 +38,6 @@ namespace JumpJumpJumpJump.Networking
         private readonly NetworkVariable<int> unlockedStageCount = new(0,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private readonly List<(Button Button, UnityAction Action)> bindings = new();
-        private readonly List<StageSelectionCard> cards = new();
         private (GameObject LockIcon, TMP_Text Label, TMP_FontAsset Font)[] chapterButtonVisuals;
         private RoomReturnController session;
         private RoomConnection room;
@@ -54,7 +54,8 @@ namespace JumpJumpJumpJump.Networking
             unlockedStageCount.OnValueChanged += OnSelectionChanged;
 
             chapterButtonVisuals = BindSelectionButtons(chapterButtons, SelectChapter);
-            for (int i = 0; i < cards.Count; i++) BindCard(cards[i], i);
+            for (int i = 0; i < stageCards.Length; i++)
+                if (stageCards[i]) BindCard(stageCards[i], i);
             Bind(playButton, OnPlayClicked);
             Bind(backToChaptersButton, () => SelectChapter(-1));
             Bind(backToLobbyButton, OnBackToLobbyClicked);
@@ -179,11 +180,11 @@ namespace JumpJumpJumpJump.Networking
 
         private void RefreshCards(StageCatalog.Chapter chapter, bool canChoose)
         {
-            if (!stageGrid || !stageCardTemplate) return;
-            int count = chapter?.Stages.Count ?? 0;
+            if (!stageGrid) return;
+            int count = Mathf.Min(chapter?.Stages.Count ?? 0, stageCards.Length);
             int columns = count <= 4 ? 2 : 3;
             stageGrid.constraintCount = columns;
-            stageGrid.cellSize = columns == 2 ? new Vector2(565f, 322f) : new Vector2(486f, 322f);
+            stageGrid.cellSize = columns == 2 ? new Vector2(565f, 300f) : new Vector2(486f, 300f);
             int rows = Mathf.CeilToInt((float)count / columns);
             float height = rows * (stageGrid.cellSize.y + stageGrid.spacing.y) - stageGrid.spacing.y;
             var content = (RectTransform)stageGrid.transform;
@@ -192,23 +193,19 @@ namespace JumpJumpJumpJump.Networking
 
             for (int i = 0; i < count; i++)
             {
-                if (i == cards.Count)
-                {
-                    var card = Instantiate(stageCardTemplate, stageGrid.transform);
-                    card.name = $"Stage{i + 1}Button";
-                    cards.Add(card);
-                    BindCard(card, i);
-                }
+                var card = stageCards[i];
+                if (!card) continue;
                 var stage = chapter.Stages[i];
-                cards[i].gameObject.SetActive(stage != null);
+                card.gameObject.SetActive(stage != null);
                 if (stage == null) continue;
                 bool hasTitle = !string.IsNullOrWhiteSpace(stage.DisplayName);
-                cards[i].Show(hasTitle ? stage.DisplayName : $"{selectedChapter.Value + 1}-{i + 1}",
+                card.Show(hasTitle ? stage.DisplayName : $"{selectedChapter.Value + 1}-{i + 1}",
                     stage.Thumbnail, IsStageUnlocked(stage), i == selectedStage.Value, canChoose,
                     hasTitle && stageSelectionKoreanFont && stageSelectionKoreanFont.HasCharacters(stage.DisplayName)
                         ? stageSelectionKoreanFont : null);
             }
-            for (int i = count; i < cards.Count; i++) cards[i].gameObject.SetActive(false);
+            for (int i = count; i < stageCards.Length; i++)
+                if (stageCards[i]) stageCards[i].gameObject.SetActive(false);
         }
 
         private void OnBackToLobbyClicked()
@@ -270,9 +267,9 @@ namespace JumpJumpJumpJump.Networking
                 visual.Label.enabled = true;
                 visual.Label.font = comingSoon && stageSelectionKoreanFont ? stageSelectionKoreanFont : visual.Font;
                 visual.Label.text = comingSoon ? $"{chapter.Name}\n<size=55%>준비 중</size>" :
-                    unlocked ? chapter.Name : $"{chapter.Name}\n<size=55%>Locked</size>";
+                    unlocked || visual.LockIcon ? chapter.Name : $"{chapter.Name}\n<size=55%>Locked</size>";
             }
-            if (visual.LockIcon) visual.LockIcon.SetActive(!comingSoon && !unlocked && !visual.Label);
+            if (visual.LockIcon) visual.LockIcon.SetActive(!comingSoon && !unlocked);
         }
     }
 }

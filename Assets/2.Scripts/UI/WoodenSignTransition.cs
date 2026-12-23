@@ -11,37 +11,40 @@ namespace JumpJumpJumpJump.UI
     {
         private const float FadeOut = 0.09f;
         private const float FadeIn = 0.13f;
-        private readonly Sign entry, lobby;
+        private readonly Sign entry, lobby, settings;
         private Sign current, departing;
         private float startedAt;
-        private bool transitioning;
+        private bool transitioning, fadingSnapshot;
 
         public WoodenSignTransition(GameObject entryPanel, RectTransform entryCard,
-            GameObject lobbyPanel, RectTransform lobbyCard)
+            GameObject lobbyPanel, RectTransform lobbyCard, GameObject settingsPanel, RectTransform settingsCard)
         {
             entry = new Sign(entryPanel, entryCard);
             lobby = new Sign(lobbyPanel, lobbyCard);
+            settings = new Sign(settingsPanel, settingsCard, false);
         }
 
         public bool EnteringLobby => current == lobby && transitioning;
 
         public void Tick(float now)
         {
-            Sign desired = lobby.IsActive ? lobby : entry.IsActive ? entry : null;
+            Sign desired = settings.IsActive ? settings : lobby.IsActive ? lobby : entry.IsActive ? entry : null;
             if (desired != current)
             {
                 departing?.HideSnapshot();
                 departing = desired != null && current != null && current.HasSnapshot ? current : null;
+                transitioning = desired != null && current != null;
+                fadingSnapshot = departing != null;
                 current?.RestoreLive();
                 current = desired;
-                transitioning = departing != null;
                 startedAt = now;
                 departing?.ShowSnapshot();
             }
 
             if (!transitioning) return;
             float elapsed = now - startedAt;
-            if (elapsed < FadeOut)
+            float outTime = fadingSnapshot ? FadeOut : 0f;
+            if (elapsed < outTime)
             {
                 departing.FadeSnapshot(Mathf.SmoothStep(1f, 0f, elapsed / FadeOut));
                 current.FadeLive(0f);
@@ -50,9 +53,9 @@ namespace JumpJumpJumpJump.UI
 
             departing?.HideSnapshot();
             departing = null;
-            if (elapsed < FadeOut + FadeIn)
+            if (elapsed < outTime + FadeIn)
             {
-                current.FadeLive(Mathf.SmoothStep(0f, 1f, (elapsed - FadeOut) / FadeIn));
+                current.FadeLive(Mathf.SmoothStep(0f, 1f, (elapsed - outTime) / FadeIn));
                 return;
             }
             current.RestoreLive();
@@ -68,8 +71,10 @@ namespace JumpJumpJumpJump.UI
         {
             entry.RestoreLive();
             lobby.RestoreLive();
+            settings.RestoreLive();
             entry.HideSnapshot();
             lobby.HideSnapshot();
+            settings.HideSnapshot();
             current = departing = null;
             transitioning = false;
         }
@@ -79,6 +84,7 @@ namespace JumpJumpJumpJump.UI
             Reset();
             entry.Dispose();
             lobby.Dispose();
+            settings.Dispose();
         }
 
         private sealed class Sign : IDisposable
@@ -92,21 +98,24 @@ namespace JumpJumpJumpJump.UI
             public bool HasSnapshot { get; private set; }
             public bool IsActive => panel && panel.activeInHierarchy;
 
-            public Sign(GameObject panel, RectTransform card)
+            public Sign(GameObject panel, RectTransform card, bool captureSnapshot = true)
             {
                 this.panel = panel;
                 this.card = card;
                 if (!panel || !card || !panel.transform.parent) return;
 
-                var root = new GameObject(panel.name + " (content only)", typeof(RectTransform), typeof(CanvasGroup));
-                root.layer = panel.layer;
-                root.SetActive(false);
-                snapshotRoot = (RectTransform)root.transform;
-                snapshotRoot.SetParent(panel.transform.parent, false);
-                snapshotRoot.SetSiblingIndex(panel.transform.GetSiblingIndex() + 1);
-                snapshotGroup = root.GetComponent<CanvasGroup>();
-                snapshotGroup.interactable = false;
-                snapshotGroup.blocksRaycasts = false;
+                if (captureSnapshot)
+                {
+                    var root = new GameObject(panel.name + " (content only)", typeof(RectTransform), typeof(CanvasGroup));
+                    root.layer = panel.layer;
+                    root.SetActive(false);
+                    snapshotRoot = (RectTransform)root.transform;
+                    snapshotRoot.SetParent(panel.transform.parent, false);
+                    snapshotRoot.SetSiblingIndex(panel.transform.GetSiblingIndex() + 1);
+                    snapshotGroup = root.GetComponent<CanvasGroup>();
+                    snapshotGroup.interactable = false;
+                    snapshotGroup.blocksRaycasts = false;
+                }
 
                 // Card and post stay opaque. Only their foreground controls participate.
                 foreach (Transform child in card)
@@ -115,7 +124,7 @@ namespace JumpJumpJumpJump.UI
                     var group = rect.GetComponent<CanvasGroup>();
                     if (!group) group = rect.gameObject.AddComponent<CanvasGroup>();
                     content.Add((group, group.alpha, group.interactable, group.blocksRaycasts));
-                    nodes.Add(new VisualNode(rect, snapshotRoot));
+                    if (captureSnapshot) nodes.Add(new VisualNode(rect, snapshotRoot));
                 }
             }
 
@@ -142,6 +151,8 @@ namespace JumpJumpJumpJump.UI
 
             public void ShowSnapshot()
             {
+                // Keep the departing foreground above the newly active sign during its fade.
+                snapshotRoot.SetAsLastSibling();
                 snapshotGroup.alpha = capturedOpacity;
                 snapshotRoot.gameObject.SetActive(true);
             }
