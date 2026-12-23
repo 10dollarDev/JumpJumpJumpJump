@@ -42,6 +42,7 @@ namespace JumpJumpJumpJump.Audio
         public const string Order = "Gimmick.Order";
         public const string Collect = "Gimmick.Collect";
         public const string Clean = "Gimmick.Clean";
+        public const string CleanPartial = "Gimmick.CleanPartial";
         public const string Slide = "Gimmick.Slide";
         public const string Stomp = "Gimmick.Stomp";
         public const string Button = "Gimmick.Button";

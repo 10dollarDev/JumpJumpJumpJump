@@ -235,8 +235,8 @@ namespace JumpJumpJumpJump.ChapterB
             state.FacingRight = direction > 0;
             state.Grounded = jump.IsGrounded();
             state.Rising = body.linearVelocity.y > 0f;
-            StepLaser(ref state.FloorLaser, before, state.Elapsed, FloorCooldown, floorLanes);
-            StepLaser(ref state.ColumnLaser, before, state.Elapsed, ColumnCooldown, columnLanes);
+            StepLaser(ref state.FloorLaser, before, state.Elapsed, FloorCooldown, floorLanes, false);
+            StepLaser(ref state.ColumnLaser, before, state.Elapsed, ColumnCooldown, columnLanes, true);
 
             Bounds player = bodyCollider.bounds;
             state.Failure = (byte)(TouchesWire(player.center, state.Elapsed) ? 1 : TouchesLaser(player, state) ? 2 : 0);
@@ -339,10 +339,15 @@ namespace JumpJumpJumpJump.ChapterB
                     Physics2D.IgnoreCollision(pickup, bodyCollider, full);
         }
 
-        private void StepLaser(ref Laser laser, float before, float now, float cooldown, float[] lanes)
+        private void StepLaser(ref Laser laser, float before, float now, float cooldown, float[] lanes, bool vertical)
         {
             if (laser.LanePlusOne != 0 && now >= laser.FireAt && before < laser.FireAt)
-                permissions.PlayApprovedEffect(SoundIds.Laser);
+            {
+                float lane = lanes[laser.LanePlusOne - 1];
+                Vector3 center = vertical ? new(lane, laserView.center.y, 0f) : new(laserView.center.x, lane, 0f);
+                Vector3 size = vertical ? new(.88f, laserView.height, 0f) : new(laserView.width, .88f, 0f);
+                permissions.PlayApprovedVisibleEffect(SoundIds.Laser, new Bounds(center, size));
+            }
             if (laser.LanePlusOne != 0 && now >= laser.FireAt + ActiveSeconds) laser.LanePlusOne = 0;
             if (now < laser.NextWarning) return;
             laser.LanePlusOne = (byte)(laserRandom.Next(lanes.Length) + 1);

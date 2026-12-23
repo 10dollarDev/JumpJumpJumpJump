@@ -85,7 +85,7 @@ namespace JumpJumpJumpJump.Networking
         private void Bind(Button button, UnityAction action)
         {
             if (!button) return;
-            UISoundEmitter.Attach(button, button == backToChaptersButton || button == backToLobbyButton || button == leaveRoomButton);
+            UISoundEmitter.Attach(button, button == backToChaptersButton || button == backToLobbyButton || button == leaveRoomButton, suppressHover: true);
             button.onClick.AddListener(action);
             bindings.Add((button, action));
         }

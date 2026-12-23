@@ -29,6 +29,7 @@ namespace JumpJumpJumpJump.Audio
         private RoomState lastRoomState;
         private StageCatalog lastCatalog;
         private bool musicInitialized;
+        private double lastUiSelectAt = double.NegativeInfinity;
 
         public static AudioManager Instance { get; private set; }
         internal static string AuthoritySetId(string sceneName)
@@ -147,6 +148,12 @@ namespace JumpJumpJumpJump.Audio
         public static bool PlayEffect(string id, GameAudioBus bus = GameAudioBus.Sfx)
         {
             if (!Instance || !Instance.catalog) return false;
+            if (id == SoundIds.UiSelect && bus == GameAudioBus.UI)
+            {
+                double now = Time.unscaledTimeAsDouble;
+                if (now - Instance.lastUiSelectAt < .075d) return false;
+                Instance.lastUiSelectAt = now;
+            }
             if (id == SoundIds.StageFail || id == SoundIds.StageRestart)
                 Instance.StopGimmicks();
             else if (id == SoundIds.StageClear) Instance.StopStageLoops();
@@ -154,6 +161,17 @@ namespace JumpJumpJumpJump.Audio
             else if (id == SoundIds.StageStart || id == SoundIds.StageRestart) Instance.stageLoopsBlocked = false;
             bool gimmick = id != null && (id.StartsWith("Gimmick.", System.StringComparison.Ordinal) || id == SoundIds.Warning);
             return Instance.PlayCue(Instance.catalog.FindEffect(id), bus, gimmick);
+        }
+
+        // The server confirms the event; each receiving player checks their own camera.
+        internal static bool PlayVisibleEffect(string id, Vector3 center, Vector3 size)
+        {
+            Camera camera = Camera.main;
+            if (!camera || !camera.isActiveAndEnabled) return false;
+            Bounds bounds = new(center, size);
+            bounds.Expand(.2f);
+            if (!GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(camera), bounds)) return false;
+            return PlayEffect(id);
         }
 
         // Continuous effects follow authoritative stage snapshots on each peer.
@@ -244,6 +262,15 @@ namespace JumpJumpJumpJump.Audio
 
         [ContextMenu("Test/E")]
         private void SelectTestSetE() => SelectTestSet("TEST_Set_E");
+
+        [ContextMenu("Test/Refined A")]
+        private void SelectRefinedA() => SelectTestSet("TEST_Set_A_Refined");
+
+        [ContextMenu("Test/Refined B")]
+        private void SelectRefinedB() => SelectTestSet("TEST_Set_B_Refined");
+
+        [ContextMenu("Test/Refined E")]
+        private void SelectRefinedE() => SelectTestSet("TEST_Set_E_Refined");
 
         private void SelectTestSet(string id)
         {

@@ -93,6 +93,7 @@ namespace JJJJ.ChapterA.StageA03
         public event Action<int> AttemptStarted;
         public event Action<CleaningPhase> Finished;
         public event Action StainCleaned;
+        public event Action StainPartiallyCleaned;
         public event Action PaneCompleted;
         public Func<int, bool> TryRestorePlayerJump { private get; set; }
 
@@ -191,6 +192,7 @@ namespace JJJJ.ChapterA.StageA03
                     contacts[i]++;
                     ShowStain(i);
                     if (contacts[i] >= target.requiredContacts) StainCleaned?.Invoke();
+                    else StainPartiallyCleaned?.Invoke();
                 }
                 touching[i] = inside;
             }
