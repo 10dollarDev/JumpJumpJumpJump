@@ -272,6 +272,15 @@ namespace JumpJumpJumpJump.Audio
         [ContextMenu("Test/Refined E")]
         private void SelectRefinedE() => SelectTestSet("TEST_Set_E_Refined");
 
+        [ContextMenu("Test/Clear A")]
+        private void SelectClearA() => SelectTestSet("TEST_Set_A_Clear");
+
+        [ContextMenu("Test/Clear B")]
+        private void SelectClearB() => SelectTestSet("TEST_Set_B_Clear");
+
+        [ContextMenu("Test/Clear E")]
+        private void SelectClearE() => SelectTestSet("TEST_Set_E_Clear");
+
         private void SelectTestSet(string id)
         {
             if (Application.isPlaying) TrySelectJumpSetForTesting(id);

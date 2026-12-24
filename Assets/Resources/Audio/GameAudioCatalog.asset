@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Audio.GameAudioCatalog
   stageCatalog: {fileID: 11400000, guid: a034bbb93378457d8337325cc5bb97e2, type: 2}
   defaultJumpSetId:
-  testJumpSetId: TEST_Set_A_Refined
+  testJumpSetId: TEST_Set_A_Clear
   testSceneNames:
   - C01_S01
   - C01_S02
@@ -40,18 +40,21 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5bb14f4d1c2e957aa2cd4e63d63a4742, type: 2}
   - {fileID: 11400000, guid: c6638ce82ca9ead48f26f368c3715c3e, type: 2}
   - {fileID: 11400000, guid: a5b118c21306bf2d9d6c0c4fc876b445, type: 2}
+  - {fileID: 11400000, guid: 40931b1da0a9b22fcef65125f025f412, type: 2}
+  - {fileID: 11400000, guid: a7d4c2feef95401a1604e6bf9d909a90, type: 2}
+  - {fileID: 11400000, guid: 761f30f8737f84076a359d35dc75b481, type: 2}
   effects:
   - id: System.PersonalRecovery
     cue:
-      clip: {fileID: 8300000, guid: 0980211e3d80c980ece1b9b9fd84f864, type: 3}
+      clip: {fileID: 8300000, guid: 84e8715d95b78a61510d7d8bb8d26868, type: 3}
       pitch: 1
-      volume: 0.48
+      volume: 0.47
     testOnly: 1
   - id: System.TeamRecovery
     cue:
-      clip: {fileID: 8300000, guid: b72ce96b94eabc14ec39fa7a4aaea7b6, type: 3}
+      clip: {fileID: 8300000, guid: 068e83e6454e186e45f26bffab79ca20, type: 3}
       pitch: 1
-      volume: 0.53
+      volume: 0.52
     testOnly: 1
   - id: System.StageStart
     cue:
