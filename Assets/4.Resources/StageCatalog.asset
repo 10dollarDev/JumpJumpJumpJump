@@ -15,7 +15,7 @@ MonoBehaviour:
   firstStageId: C01_S01
   chapters:
   - chapterName: Chapter 1
-    defaultBgm: {fileID: 8300000, guid: d8bebad0bf35923961954cf6e07077c5, type: 3}
+    defaultBgm: {fileID: 8300000, guid: 529590a77cf4e1c36eeb88bfa59c7285, type: 3}
     stages:
     - id: C01_S01
       sceneName: C01_S01
@@ -34,7 +34,7 @@ MonoBehaviour:
       displayName: 
       thumbnail: {fileID: 0}
   - chapterName: Chapter A
-    defaultBgm: {fileID: 8300000, guid: d320ee30b1d690cf8a3b0f05c08287d7, type: 3}
+    defaultBgm: {fileID: 8300000, guid: a8118c318cd92c7fd623db67c88bcbb4, type: 3}
     stages:
     - id: CA_S01_Parcel
       sceneName: CA_S01_Parcel
@@ -53,7 +53,7 @@ MonoBehaviour:
       displayName: "A-4 \xB7 \uBB3C\uB958 \uBD84\uB958"
       thumbnail: {fileID: 0}
   - chapterName: Chapter B
-    defaultBgm: {fileID: 8300000, guid: 1bc74b6adb9f0c3b48615d95b14a50f0, type: 3}
+    defaultBgm: {fileID: 8300000, guid: 85e29951a4f849850e8674d28ec37889, type: 3}
     stages:
     - id: CB_S01_Shutter
       sceneName: CB_S01_Shutter
@@ -81,7 +81,7 @@ MonoBehaviour:
       thumbnail: {fileID: 0}
       audioProfile: {fileID: 11400000, guid: 8d35766fba5e5728ad9845e616b80dad, type: 2}
   - chapterName: Chapter C
-    defaultBgm: {fileID: 8300000, guid: 5823b0343a6cabab5b883079005d4bc2, type: 3}
+    defaultBgm: {fileID: 8300000, guid: 91093409593fb10a696133adff1ebf39, type: 3}
     stages:
     - id: CC_S01_RiddleDungeon
       sceneName: CC_S01_RiddleDungeon
@@ -99,9 +99,9 @@ MonoBehaviour:
       sceneName: CC_S04_BossChase
       displayName: "C-4 · 용암 수레 탈출"
       thumbnail: {fileID: 0}
-  menuBgm: {fileID: 8300000, guid: 40bdb1693663dfe37f4505179e2c88b4, type: 3}
-  lobbyBgm: {fileID: 8300000, guid: 40bdb1693663dfe37f4505179e2c88b4, type: 3}
-  stageSelectionBgm: {fileID: 8300000, guid: 40bdb1693663dfe37f4505179e2c88b4, type: 3}
+  menuBgm: {fileID: 8300000, guid: 10f16a8705c8070d5b14b788335aed97, type: 3}
+  lobbyBgm: {fileID: 8300000, guid: 10f16a8705c8070d5b14b788335aed97, type: 3}
+  stageSelectionBgm: {fileID: 8300000, guid: 10f16a8705c8070d5b14b788335aed97, type: 3}
   bgmBaseVolume: 0.30
   testOnlyBgms:
   - {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
@@ -114,3 +114,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: d320ee30b1d690cf8a3b0f05c08287d7, type: 3}
   - {fileID: 8300000, guid: 1bc74b6adb9f0c3b48615d95b14a50f0, type: 3}
   - {fileID: 8300000, guid: 5823b0343a6cabab5b883079005d4bc2, type: 3}
+  - {fileID: 8300000, guid: 10f16a8705c8070d5b14b788335aed97, type: 3}
+  - {fileID: 8300000, guid: 529590a77cf4e1c36eeb88bfa59c7285, type: 3}
+  - {fileID: 8300000, guid: a8118c318cd92c7fd623db67c88bcbb4, type: 3}
+  - {fileID: 8300000, guid: 85e29951a4f849850e8674d28ec37889, type: 3}
+  - {fileID: 8300000, guid: 91093409593fb10a696133adff1ebf39, type: 3}
