@@ -244,6 +244,7 @@ public class JumpPermissionManager : NetworkBehaviour
     public void PlayApprovedEffect(string id)
     {
         if (!HasBalanceAuthority || string.IsNullOrEmpty(id)) return;
+        id = AudioManager.ResolveApprovedEffectId(id);
         if (localPlaytest) AudioManager.PlayEffect(id);
         else PlayApprovedEffectRpc(id);
     }

@@ -114,7 +114,7 @@ namespace JumpJumpJumpJump.ChapterB
         public void PlayApprovedEffect(string id)
         {
             if (!IsSpawned || !IsServer || string.IsNullOrEmpty(id)) return;
-            PlayApprovedEffectRpc(id);
+            PlayApprovedEffectRpc(AudioManager.ResolveApprovedEffectId(id));
         }
 
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]

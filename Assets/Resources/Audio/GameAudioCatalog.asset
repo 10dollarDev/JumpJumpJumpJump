@@ -50,6 +50,24 @@ MonoBehaviour:
       pitch: 1
       volume: 0.47
     testOnly: 1
+  - id: Test.PersonalRecovery.Collect
+    cue:
+      clip: {fileID: 8300000, guid: a60728a05b40429eb20894ea6d89d4f5, type: 3}
+      pitch: 1
+      volume: 0.48
+    testOnly: 1
+  - id: Test.PersonalRecovery.Droplet
+    cue:
+      clip: {fileID: 8300000, guid: 1b1481225ebf41d0bd90a6e525be3214, type: 3}
+      pitch: 1
+      volume: 0.49
+    testOnly: 1
+  - id: Test.PersonalRecovery.Reward
+    cue:
+      clip: {fileID: 8300000, guid: 54b4d36f16fa400faa53a645088a4201, type: 3}
+      pitch: 1
+      volume: 0.57
+    testOnly: 1
   - id: System.TeamRecovery
     cue:
       clip: {fileID: 8300000, guid: 068e83e6454e186e45f26bffab79ca20, type: 3}

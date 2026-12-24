@@ -9,6 +9,8 @@ namespace JumpJumpJumpJump.Audio
     [DisallowMultipleComponent]
     public sealed class AudioManager : MonoBehaviour
     {
+        private const string DropletRecoveryId = "Test.PersonalRecovery.Droplet";
+
         private sealed class Voice
         {
             internal AudioSource Source;
@@ -24,6 +26,7 @@ namespace JumpJumpJumpJump.Audio
         private AudioSource bgm;
         private GameAudioChannel bgmChannel;
         private string selectedJumpSetId;
+        private string personalRecoveryId = SoundIds.PersonalRecovery;
         private Scene lastScene;
         private RoomConnection lastRoom;
         private RoomState lastRoomState;
@@ -35,6 +38,10 @@ namespace JumpJumpJumpJump.Audio
         internal static string AuthoritySetId(string sceneName)
             => Instance && Instance.catalog
                 ? Instance.catalog.GetSetIdForScene(Instance.selectedJumpSetId, sceneName) : string.Empty;
+
+        // Resolve on the authority before dispatch so every recipient plays the same cue.
+        internal static string ResolveApprovedEffectId(string id)
+            => id == SoundIds.PersonalRecovery && Instance ? Instance.personalRecoveryId : id;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => Instance = null;
@@ -56,6 +63,8 @@ namespace JumpJumpJumpJump.Audio
             DontDestroyOnLoad(gameObject);
             if (!catalog) catalog = Resources.Load<GameAudioCatalog>("Audio/GameAudioCatalog");
             selectedJumpSetId = catalog ? catalog.DefaultJumpSetId : string.Empty;
+            if (catalog && catalog.FindEffect(DropletRecoveryId)?.Clip != null)
+                personalRecoveryId = DropletRecoveryId;
             bgm = CreateSource("BGM");
             bgm.loop = true;
             bgmChannel = GameAudioChannel.Attach(bgm, GameAudioBus.Bgm);
@@ -284,6 +293,29 @@ namespace JumpJumpJumpJump.Audio
         private void SelectTestSet(string id)
         {
             if (Application.isPlaying) TrySelectJumpSetForTesting(id);
+        }
+
+        [ContextMenu("Personal Recovery/Original")]
+        private void SelectOriginalRecovery() => SelectPersonalRecovery(SoundIds.PersonalRecovery, "Original");
+
+        [ContextMenu("Personal Recovery/01 Collect")]
+        private void SelectCollectRecovery() => SelectPersonalRecovery("Test.PersonalRecovery.Collect", "01 Collect");
+
+        [ContextMenu("Personal Recovery/02 Droplet")]
+        private void SelectDropletRecovery() => SelectPersonalRecovery(DropletRecoveryId, "02 Droplet");
+
+        [ContextMenu("Personal Recovery/03 Reward")]
+        private void SelectRewardRecovery() => SelectPersonalRecovery("Test.PersonalRecovery.Reward", "03 Reward");
+
+        private void SelectPersonalRecovery(string id, string label)
+        {
+            if (!Application.isPlaying || (!Application.isEditor && !Debug.isDebugBuild)) return;
+            NetworkManager manager = NetworkManager.Singleton;
+            if (manager && manager.IsListening && !manager.IsHost) return;
+            if (!catalog || catalog.FindEffect(id)?.Clip == null) return;
+
+            personalRecoveryId = id;
+            Debug.Log($"Personal recovery sound: {label}", this);
         }
 
         private void OnDestroy()
