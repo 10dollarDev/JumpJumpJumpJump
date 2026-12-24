@@ -41,6 +41,13 @@ public class PlayerJump : NetworkBehaviour
     private bool HasJumpAuthority => localPlaytest || (IsSpawned && IsServer);
     internal void EnableLocalPlaytest() => localPlaytest = true;
     public event Action<bool> JumpStarted;
+    internal float JumpVelocity => jumpVelocity;
+    internal float JumpHoldAcceleration => jumpHoldAcceleration;
+    internal float MaxJumpHoldTime => maxJumpHoldTime;
+    internal float FallGravityMultiplier => fallGravityMultiplier;
+    internal float JumpReleaseVelocityMultiplier => jumpReleaseVelocityMultiplier;
+    internal float BaseGravityScale => baseGravityScale;
+    internal CircleCollider2D TerrainCollider => terrainCollider;
     internal Collider2D BodyCollider => bodyCollider;
     internal Collider2D InteractionCollider => terrainCollider && terrainCollider.enabled ? hitCollider : bodyCollider;
     internal bool AcceptsStageTrigger(Collider2D other) => InteractionCollider == bodyCollider || other == hitCollider;
