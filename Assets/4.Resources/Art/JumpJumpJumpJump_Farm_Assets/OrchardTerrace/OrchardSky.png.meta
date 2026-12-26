@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 2b6fea34bd5d4ef4bbe4393f35d4a638
+guid: fc626caf67e443f99505e616e89428e7
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -533373090604651598
-    second: P6_Goal_0
+      213: -488264284558931184
+    second: OrchardSky_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: P6_Goal_0
+      name: OrchardSky_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 691
-        height: 595
+        width: 1920
+        height: 1080
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 12222d5d0fab4f0abb7ec8f72f8d4974
-      internalID: -533373090604651598
+      spriteID: 91c6668707134c4787293c282af85a30
+      internalID: -488264284558931184
       vertices: []
       indices: 
       edges: []
@@ -138,7 +138,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: 7891e6ed70d84d5d9824d2e3f2c2605e
+    spriteID: 0a1192b681ca463a98f618eaec4d2802
     internalID: 0
     vertices: []
     indices: 
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      P6_Goal_0: -533373090604651598
+      OrchardSky_0: -488264284558931184
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

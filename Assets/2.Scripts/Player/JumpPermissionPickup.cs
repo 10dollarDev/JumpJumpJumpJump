@@ -31,6 +31,7 @@ public class JumpPermissionPickup : NetworkBehaviour
     private double respawnAt;
     private bool localPlaytest;
     private bool localCollected;
+    public event System.Action<SpriteRenderer> CollectedVisual;
     private bool CanManagePickup => localPlaytest || (IsSpawned && IsServer);
     private bool IsCollected => localPlaytest ? localCollected : isCollected.Value;
 
@@ -99,13 +100,30 @@ public class JumpPermissionPickup : NetworkBehaviour
     {
         if (localPlaytest)
         {
+            bool acquired = collected && !localCollected;
             localCollected = collected;
+            if (acquired) NotifyCollectedVisual();
             ApplyCollectedState(collected);
         }
         else isCollected.Value = collected;
     }
 
-    private void OnCollectedChanged(bool previous, bool current) => ApplyCollectedState(current);
+    private void OnCollectedChanged(bool previous, bool current)
+    {
+        if (!previous && current) NotifyCollectedVisual();
+        ApplyCollectedState(current);
+    }
+
+    private void NotifyCollectedVisual()
+    {
+        if (CollectedVisual == null) return;
+        SpriteRenderer art = badgeArt && badgeArt.sprite ? badgeArt : null;
+        if (!art)
+            foreach (SpriteRenderer candidate in colorRenderers)
+                if (candidate && candidate.sprite && (!art || candidate.sortingOrder > art.sortingOrder))
+                    art = candidate;
+        if (art) CollectedVisual.Invoke(art);
+    }
 
     private void OnColorChanged(JumpPlayerColor previous, JumpPlayerColor current) => ApplyColor(current);
 

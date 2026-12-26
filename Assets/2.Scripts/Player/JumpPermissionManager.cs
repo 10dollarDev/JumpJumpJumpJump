@@ -105,6 +105,7 @@ public class JumpPermissionManager : NetworkBehaviour
         playerCount = count;
     }
     public event Action JumpStateChanged;
+    public event Action JumpVisualApproved;
     public event Action PermissionsGranted;
 
     private void Awake()
@@ -231,14 +232,20 @@ public class JumpPermissionManager : NetworkBehaviour
         if (!HasBalanceAuthority || slot < 0 || slot >= PlayerCount) return;
         string setId = AudioManager.AuthoritySetId(gameObject.scene.name);
         if (localPlaytest)
-            AudioManager.ReceiveApprovedAction(gameObject.scene.name, slot, role, actualJump, setId);
+            ReceiveApprovedAction(slot, role, actualJump, setId);
         else
             PlayApprovedActionSoundRpc(slot, role ?? string.Empty, actualJump, setId);
     }
 
     [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
     private void PlayApprovedActionSoundRpc(int slot, string role, bool actualJump, string setId)
-        => AudioManager.ReceiveApprovedAction(gameObject.scene.name, slot, role, actualJump, setId);
+        => ReceiveApprovedAction(slot, role, actualJump, setId);
+
+    private void ReceiveApprovedAction(int slot, string role, bool actualJump, string setId)
+    {
+        if (actualJump) JumpVisualApproved?.Invoke();
+        AudioManager.ReceiveApprovedAction(gameObject.scene.name, slot, role, actualJump, setId);
+    }
 
     // Use after a stage or system event has been confirmed by the authority.
     public void PlayApprovedEffect(string id)

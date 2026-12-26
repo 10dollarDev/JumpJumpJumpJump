@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 6b993241a6ee4281a8034b84729829a4
+guid: 8daa089854114965aeaddb1eeb12eaa9
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -940836889987491067
-    second: P4_RecoveryPath_0
+      213: -1069780729983780009
+    second: HorizontalTimber_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -34,7 +34,7 @@ TextureImporter:
   cubemapConvolution: 0
   seamlessCubemap: 0
   textureFormat: 1
-  maxTextureSize: 4096
+  maxTextureSize: 2048
   textureSettings:
     serializedVersion: 2
     filterMode: 1
@@ -72,7 +72,7 @@ TextureImporter:
   platformSettings:
   - serializedVersion: 4
     buildTarget: DefaultTexturePlatform
-    maxTextureSize: 4096
+    maxTextureSize: 2048
     resizeAlgorithm: 0
     textureFormat: -1
     textureCompression: 0
@@ -85,7 +85,7 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   - serializedVersion: 4
     buildTarget: Standalone
-    maxTextureSize: 4096
+    maxTextureSize: 2048
     resizeAlgorithm: 0
     textureFormat: -1
     textureCompression: 0
@@ -98,7 +98,7 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   - serializedVersion: 4
     buildTarget: Android
-    maxTextureSize: 4096
+    maxTextureSize: 2048
     resizeAlgorithm: 0
     textureFormat: -1
     textureCompression: 0
@@ -113,13 +113,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: P4_RecoveryPath_0
+      name: HorizontalTimber_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 3341
-        height: 416
+        width: 512
+        height: 64
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +128,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 3bfdd138dcfc4997a74e6dd9abedc495
-      internalID: -940836889987491067
+      spriteID: e3a75cda2426444e8ba33db21f0318dc
+      internalID: -1069780729983780009
       vertices: []
       indices: 
       edges: []
@@ -138,7 +138,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: 1e6c308ab56b41cca52c9f49aa58271c
+    spriteID: 846896bc62fe43c5a72f5ee7cfbc4a17
     internalID: 0
     vertices: []
     indices: 
@@ -148,7 +148,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      P4_RecoveryPath_0: -940836889987491067
+      HorizontalTimber_0: -1069780729983780009
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 
