@@ -34,6 +34,7 @@ public class PlayerJump : NetworkBehaviour
     private float baseGravityScale;
     private float jumpHoldTime;
     private bool airborneFromJump;
+    private bool visualWasFalling;
     private bool jumpButtonHeld;
     private int jumpButtonOwner = -1;
     private bool gameplayEnabled = true;
@@ -41,6 +42,7 @@ public class PlayerJump : NetworkBehaviour
     private bool HasJumpAuthority => localPlaytest || (IsSpawned && IsServer);
     internal void EnableLocalPlaytest() => localPlaytest = true;
     public event Action<bool> JumpStarted;
+    public event Action<Vector2> LandingVisual;
     internal float JumpVelocity => jumpVelocity;
     internal float JumpHoldAcceleration => jumpHoldAcceleration;
     internal float MaxJumpHoldTime => maxJumpHoldTime;
@@ -80,7 +82,18 @@ public class PlayerJump : NetworkBehaviour
         if (!gameplayEnabled || !HasJumpAuthority)
             return;
 
-        if (airborneFromJump && IsGrounded()) airborneFromJump = false;
+        bool grounded = (airborneFromJump || LandingVisual != null) && IsGrounded();
+        if (LandingVisual != null)
+        {
+            if (grounded && visualWasFalling)
+            {
+                if (localPlaytest) LandingVisual?.Invoke(body.position);
+                else LandingVisualRpc(body.position);
+            }
+            if (grounded) visualWasFalling = false;
+            else if (body.linearVelocity.y < -0.3f) visualWasFalling = true;
+        }
+        if (airborneFromJump && grounded) airborneFromJump = false;
         UpdateJumpHold();
         UpdateGravity();
     }
@@ -135,6 +148,9 @@ public class PlayerJump : NetworkBehaviour
         return false;
     }
 
+    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+    private void LandingVisualRpc(Vector2 position) => LandingVisual?.Invoke(position);
+
     // 재시작 시 누르기 소유자와 체공 상태, 세로 속도와 중력을 초기화합니다.
     public void ResetForStageRestart()
     {
@@ -148,6 +164,7 @@ public class PlayerJump : NetworkBehaviour
         velocity.y = 0f;
         body.linearVelocity = velocity;
         airborneFromJump = false;
+        visualWasFalling = false;
         body.gravityScale = baseGravityScale;
     }
 
