@@ -1571,6 +1571,7 @@ GameObject:
   - component: {fileID: 207895097}
   - component: {fileID: 207895096}
   - component: {fileID: 207895095}
+  - component: {fileID: 9347521010}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -1578,6 +1579,36 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &9347521010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 207895094}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 161afb0468144c1f95acf9b7b50073cb, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::StageCameraBounds
+  player: {fileID: 179762153}
+  chick: {fileID: 179762150}
+  ridingCart: {fileID: 0}
+  constrainView: 1
+  visibleWorld:
+    serializedVersion: 2
+    x: 1
+    y: -54.1
+    width: 31.28
+    height: 53.35
+  centreX: 0
+  parentLead: 0
+  trackHeight: 1
+  heightOffset: 0
+  verticalSlack: 0.36
+  minimumViewWidth: 0
+  stopBelow: 0
+  fallStartY: 0
 --- !u!114 &207895095
 MonoBehaviour:
   m_ObjectHideFlags: 0

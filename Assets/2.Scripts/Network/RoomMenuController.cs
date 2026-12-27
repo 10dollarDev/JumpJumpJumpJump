@@ -16,6 +16,7 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("이 스크립트가 붙은 오브젝트는 타이틀·방 패널 밖에 둡니다")]
         private GameObject titlePanel;
         [SerializeField] private GameObject roomPanel;
+        [SerializeField] private RoomSettingsPanel settingsView;
         [SerializeField, Tooltip("타이틀에서 방 코드 또는 개발용 호스트 주소를 입력")]
         private TMP_InputField connectionInput;
         [SerializeField, Tooltip("방 화면에 방 코드 또는 접속 주소를 표시")]
@@ -181,14 +182,17 @@ namespace JumpJumpJumpJump.Networking
             }
         }
 
-        private void Refresh()
+        internal void Refresh()
         {
             bool inRoom = connection && (connection.IsInRoom || connection.State == RoomState.Leaving);
             bool busy = connection && connection.IsBusy;
             bool useCode = connection && connection.UsesRoomCode;
             // 실제 입장 완료 후 방 화면을 열고, 나가기 완료 후 타이틀로 돌아갑니다.
-            if (titlePanel) titlePanel.SetActive(!inRoom);
-            if (roomPanel) roomPanel.SetActive(inRoom);
+            if (settingsView) settingsView.UpdateAvailability(busy);
+            bool showingSettings = settingsView && settingsView.IsOpen;
+            if (titlePanel) titlePanel.SetActive(!inRoom && !showingSettings);
+            if (roomPanel) roomPanel.SetActive(inRoom && !showingSettings);
+            if (settingsView) settingsView.SetPanelVisible(showingSettings);
             bool canEnter = connection && !busy && !inRoom && connection.IsNetworkStopped;
             if (createButton) createButton.interactable = canEnter;
             if (joinButton) joinButton.interactable = canEnter;

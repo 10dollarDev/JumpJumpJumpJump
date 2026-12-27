@@ -12,9 +12,9 @@ namespace JumpJumpJumpJump.Networking
     // 프리팹에 배치한 Canvas 요소를 연결하고 방 상태에 따라 표시를 바꿉니다.
     public sealed class GameMenuCanvas : MonoBehaviour
     {
-        [SerializeField] private Button openSettings, resume, pauseSettings, leave, closeSettings;
+        [SerializeField] private Button openSettings, resume, pauseSettings, retry, stageSelect, closeSettings;
         [SerializeField] private Button previousMode, nextMode, previousResolution, nextResolution, applyDisplay;
-        [SerializeField] private GameObject dimmer, pauseActions, settingsPanel, restartHint;
+        [SerializeField] private GameObject dimmer, pauseActions, pausedBanner, hostPauseActions, settingsPanel, restartHint;
         [SerializeField] private TMP_Text waitingMessage, displayMode, resolution;
         [SerializeField] private Slider[] volumeSliders;
         [SerializeField] private TMP_Text[] volumeValues;
@@ -30,7 +30,7 @@ namespace JumpJumpJumpJump.Networking
         private bool wasLocalPauseOwner;
         private Vector2Int[] resolutions;
         private int modeIndex, resolutionIndex;
-        private TMP_FontAsset systemFont;
+        private TMP_FontAsset systemFont, waitingFont;
 
         private RoomConnection Room => session ? session.Connection : null;
 
@@ -46,10 +46,12 @@ namespace JumpJumpJumpJump.Networking
 
         private void BindSettingsControls()
         {
+            waitingFont = waitingMessage.font;
             UISoundEmitter.Attach(openSettings);
             UISoundEmitter.Attach(resume, true);
             UISoundEmitter.Attach(pauseSettings);
-            UISoundEmitter.Attach(leave, true);
+            UISoundEmitter.Attach(retry);
+            UISoundEmitter.Attach(stageSelect);
             UISoundEmitter.Attach(closeSettings, true);
             UISoundEmitter.Attach(previousMode);
             UISoundEmitter.Attach(nextMode);
@@ -59,7 +61,8 @@ namespace JumpJumpJumpJump.Networking
             openSettings.onClick.AddListener(OpenSettings);
             resume.onClick.AddListener(Resume);
             pauseSettings.onClick.AddListener(OpenSettings);
-            leave.onClick.AddListener(Leave);
+            retry.onClick.AddListener(RetryFromPause);
+            stageSelect.onClick.AddListener(SelectStageFromPause);
             closeSettings.onClick.AddListener(CloseSettings);
             previousMode.onClick.AddListener(() => CycleMode(-1));
             nextMode.onClick.AddListener(() => CycleMode(1));
@@ -82,7 +85,13 @@ namespace JumpJumpJumpJump.Networking
                 if (systemFont) break;
             }
             if (!systemFont) return;
-            foreach (TMP_Text label in GetComponentsInChildren<TMP_Text>(true)) label.font = systemFont;
+            foreach (TMP_Text label in GetComponentsInChildren<TMP_Text>(true))
+            {
+                // Keep the authored English pause typography; allow Korean names and settings to use the OS font.
+                if (label.transform.IsChildOf(pauseActions.transform) || label.transform.IsChildOf(pausedBanner.transform)
+                    || label.transform.IsChildOf(hostPauseActions.transform) || label == waitingMessage) continue;
+                label.font = systemFont;
+            }
         }
 
         private void OnSceneChanged(Scene previous, Scene current)
@@ -116,30 +125,43 @@ namespace JumpJumpJumpJump.Networking
                 RestartActiveStage();
         }
 
-        private static void RestartActiveStage()
+        private static void RestartActiveStage() => FindRetryAction(false)?.Invoke();
+
+        private static System.Action FindRetryAction(bool fromPause)
         {
             // 입력 시점에 현재 씬에서 찾아 로딩 이후 준비된 캐릭터까지 처리합니다.
             Scene stage = SceneManager.GetActiveScene();
-            if (!stage.isLoaded) return;
+            if (!stage.isLoaded) return null;
             foreach (GameObject root in stage.GetRootGameObjects())
             {
                 var menu = root.GetComponentInChildren<GameSessionMenuController>();
                 var shared = menu ? menu.RestartTarget : null;
                 if (!shared || shared.gameObject.scene != stage)
                     shared = root.GetComponentInChildren<SharedCharacterNetworkController>();
-                if (shared && shared.CanRetryStage)
-                {
-                    shared.RequestRetry();
-                    return;
-                }
+                if (shared && (fromPause ? shared.CanRetryStageFromPause : shared.CanRetryStage))
+                    return shared.RequestRetry;
 
                 var lab = root.GetComponentInChildren<LabCharacterNetworkController>();
-                if (lab && lab.CanRetryStage)
-                {
-                    lab.RequestRetry();
-                    return;
-                }
+                if (lab && (fromPause ? lab.CanRetryStageFromPause : lab.CanRetryStage))
+                    return lab.RequestRetry;
             }
+            return null;
+        }
+
+        private void RetryFromPause()
+        {
+            RoomConnection room = Room;
+            if (!room || !room.CanUseHostPauseActions) return;
+            System.Action restart = FindRetryAction(true);
+            if (restart != null && room.TryReleasePauseForHostAction()) restart();
+        }
+
+        private void SelectStageFromPause()
+        {
+            RoomConnection room = Room;
+            if (!room || !room.CanReturnToStageSelectionFromPause) return;
+            if (room.TryReleasePauseForHostAction() && room.CanReturnToStageSelection)
+                _ = room.OpenStageSelectionAsync();
         }
 
         private void Refresh()
@@ -160,23 +182,33 @@ namespace JumpJumpJumpJump.Networking
             bool modal = paused || settingsOpen;
             if (modal != wasModal && EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             wasModal = modal;
-            openSettings.gameObject.SetActive(title && !settingsOpen);
+            // Title settings now live on the wooden sign in 01_Room.
+            openSettings.gameObject.SetActive(false);
             restartHint.SetActive(room && room.IsGameReady && room.IsLocalHost && !paused);
             dimmer.SetActive(modal);
-            pauseActions.SetActive(ownsPause && !settingsOpen);
+            bool showPause = paused && !settingsOpen;
+            bool showHostActions = showPause && room.IsLocalHost;
+            pausedBanner.SetActive(showPause);
+            pauseActions.SetActive(showPause && ownsPause);
+            hostPauseActions.SetActive(showHostActions);
+            retry.interactable = showHostActions && room.CanUseHostPauseActions && FindRetryAction(true) != null;
+            stageSelect.interactable = showHostActions && room.CanReturnToStageSelectionFromPause;
             settingsPanel.SetActive(settingsOpen);
-            waitingMessage.gameObject.SetActive(paused && !ownsPause);
-            leave.interactable = session.CanLeaveGame;
+            waitingMessage.gameObject.SetActive(showPause && !ownsPause);
             if (paused && !ownsPause)
             {
-                string name = "Player";
+                string name = "player";
+                bool ownerIsHost = false;
                 for (int i = 0; i < room.Players.Count; i++)
                     if (room.Players[i].ClientId == room.MenuPauseOwner)
                     {
                         name = room.Players[i].DisplayName ?? $"Player {i + 1}";
+                        ownerIsHost = room.Players[i].IsHost;
                         break;
                     }
-                waitingMessage.text = $"{name} 플레이어를 기다리는 중입니다....";
+                TMP_FontAsset statusFont = !ownerIsHost && systemFont ? systemFont : waitingFont;
+                if (statusFont && waitingMessage.font != statusFont) waitingMessage.font = statusFont;
+                waitingMessage.text = ownerIsHost ? "Waiting for host" : $"Waiting for {name}";
             }
         }
 
@@ -240,11 +272,6 @@ namespace JumpJumpJumpJump.Networking
         private void Resume()
         {
             if (Room && Room.IsLocalPauseOwner) Room.RequestMenuPause(false);
-        }
-
-        private async void Leave()
-        {
-            if (session && session.CanLeaveGame && Room && Room.IsLocalPauseOwner) await session.ReturnToTitleAsync();
         }
 
         private void OnDestroy()

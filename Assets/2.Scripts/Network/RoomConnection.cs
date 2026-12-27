@@ -97,6 +97,11 @@ namespace JumpJumpJumpJump.Networking
 
         internal virtual void RequestMenuPause(bool pause) { }
 
+        internal virtual bool CanUseHostPauseActions => State == RoomState.Playing && IsGameReady
+            && IsMenuPaused && IsLocalHost && Players.Count >= 2;
+        internal virtual bool CanReturnToStageSelectionFromPause => false;
+        internal virtual bool TryReleasePauseForHostAction() => false;
+
         // NGO 통신은 실제 시간으로 유지하고, 스테이지 타이머만 정지 시간을 제외합니다.
         internal double GetStageTime(double networkTime) => (IsMenuPaused ? pauseStartedAt : networkTime) - completedPauseTime;
 

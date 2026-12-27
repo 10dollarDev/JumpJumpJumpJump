@@ -29,6 +29,9 @@ namespace JumpJumpJumpJump.ChapterB
         [SerializeField, Tooltip("직접 만든 게임 상태 TMP Text를 선택적으로 연결")]
         private TMP_Text statusText;
 
+        private readonly NetworkVariable<bool> fallRetry = new NetworkVariable<bool>();
+        internal bool IsFallRetry => Phase == LabGamePhase.Retrying
+            && fallRetry.Value;
         private readonly NetworkVariable<LabGamePhase> phase = new NetworkVariable<LabGamePhase>(LabGamePhase.Loading);
         private readonly NetworkVariable<uint> inputWindow = new NetworkVariable<uint>(0);
         private readonly SharedJumpInputGate inputGate = new SharedJumpInputGate();
@@ -63,9 +66,11 @@ namespace JumpJumpJumpJump.ChapterB
         public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
         public string Status => GetStatus();
         internal bool GameplayEnabled => gameplayEnabled;
-        public bool CanRetryStage => IsSpawned && IsServer && connection && !connection.IsMenuPaused
+        private bool CanRetryStageCore => IsSpawned && IsServer && connection
             && connection.IsGameReady && connection.Players.Count >= 2
             && (phase.Value == LabGamePhase.Playing || phase.Value == LabGamePhase.Cleared);
+        public bool CanRetryStage => CanRetryStageCore && !connection.IsMenuPaused;
+        internal bool CanRetryStageFromPause => CanRetryStageCore && connection.CanUseHostPauseActions;
 
         // 스폰 전에 이동과 권한 처리를 잠가 먼저 로딩한 호스트의 단독 진행을 막습니다.
         private void Awake()
@@ -158,7 +163,7 @@ namespace JumpJumpJumpJump.ChapterB
         internal bool TryFailStage(string causeSound)
         {
             if (!CanResolveStage()) return false;
-            BeginRetry();
+            BeginRetry(causeSound == SoundIds.Fall);
             if (!string.IsNullOrEmpty(causeSound)) permissions.PlayApprovedEffect(causeSound);
             permissions.PlayApprovedEffect(SoundIds.StageFail);
             return true;
@@ -206,8 +211,9 @@ namespace JumpJumpJumpJump.ChapterB
                 progressSaveFailed = !connection.TryRecordLocalClear(stageId);
         }
 
-        private void BeginRetry()
+        private void BeginRetry(bool fell = false)
         {
+            fallRetry.Value = fell;
             retryAt = Time.timeAsDouble + retryDelaySeconds;
             SetPhase(LabGamePhase.Retrying);
         }

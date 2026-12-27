@@ -35,6 +35,10 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("직접 만든 게임 상태 TMP Text를 선택적으로 연결")]
         private TMP_Text statusText;
 
+        private readonly NetworkVariable<bool> fallRetry = new NetworkVariable<bool>();
+        private bool localFallRetry;
+        internal bool IsFallRetry => Phase == SharedGamePhase.Retrying
+            && (localPlaytest ? localFallRetry : fallRetry.Value);
         private readonly NetworkVariable<SharedGamePhase> phase = new NetworkVariable<SharedGamePhase>(SharedGamePhase.Loading);
         private readonly NetworkVariable<uint> inputWindow = new NetworkVariable<uint>(0);
         private readonly SharedJumpInputGate inputGate = new SharedJumpInputGate();
@@ -73,9 +77,11 @@ namespace JumpJumpJumpJump.Networking
         public string Status => GetStatus();
         internal bool IsMenuPaused => connection && connection.IsMenuPaused;
         internal double StageClock => connection ? connection.GetStageTime(NetworkManager.ServerTime.Time) : NetworkManager.ServerTime.Time;
-        public bool CanRetryStage => IsSpawned && IsServer && connection && !connection.IsMenuPaused
+        private bool CanRetryStageCore => IsSpawned && IsServer && connection
             && connection.IsGameReady && connection.Players.Count >= 2
             && (phase.Value == SharedGamePhase.Playing || phase.Value == SharedGamePhase.Cleared);
+        public bool CanRetryStage => CanRetryStageCore && !connection.IsMenuPaused;
+        internal bool CanRetryStageFromPause => CanRetryStageCore && connection.CanUseHostPauseActions;
         public event Action StageStateChanged;
         public event Action LocalJumpPressed;
         internal bool IsStageGameplayRunning => gameplayEnabled;
@@ -189,11 +195,12 @@ namespace JumpJumpJumpJump.Networking
             if (localPlaytest)
             {
                 if (!localPlaytest.Resolve(false, retryDelaySeconds)) return false;
+                localFallRetry = causeSound == SoundIds.Fall;
             }
             else
             {
                 if (!CanResolveStage()) return false;
-                BeginRetry();
+                BeginRetry(causeSound == SoundIds.Fall);
             }
             if (!string.IsNullOrEmpty(causeSound)) permissions.PlayApprovedEffect(causeSound);
             permissions.PlayApprovedEffect(SoundIds.StageFail);
@@ -241,6 +248,7 @@ namespace JumpJumpJumpJump.Networking
 
         internal void ResetLocalPlaytest(Vector3? checkpoint, bool movingRight)
         {
+            localFallRetry = false;
             movement.ResetMovement(checkpoint.HasValue ? movingRight : null);
             transform.SetPositionAndRotation(checkpoint ?? initialPosition, initialRotation);
             body.position = checkpoint ?? initialPosition;
@@ -315,8 +323,9 @@ namespace JumpJumpJumpJump.Networking
                 progressSaveFailed = !connection.TryRecordLocalClear(stageId);
         }
 
-        private void BeginRetry()
+        private void BeginRetry(bool fell = false)
         {
+            fallRetry.Value = fell;
             retryAt = Time.timeAsDouble + retryDelaySeconds;
             SetPhase(SharedGamePhase.Retrying);
         }
