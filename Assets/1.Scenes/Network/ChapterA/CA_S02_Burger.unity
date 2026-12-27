@@ -5621,6 +5621,7 @@ GameObject:
   - component: {fileID: 850691267}
   - component: {fileID: 850691266}
   - component: {fileID: 850691269}
+  - component: {fileID: 9347521010}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -5628,6 +5629,36 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &9347521010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 850691265}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 161afb0468144c1f95acf9b7b50073cb, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::StageCameraBounds
+  player: {fileID: 1590877474}
+  chick: {fileID: 1590877475}
+  ridingCart: {fileID: 0}
+  constrainView: 0
+  visibleWorld:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 0
+    height: 0
+  centreX: 0
+  parentLead: 0
+  trackHeight: 0
+  heightOffset: 0
+  verticalSlack: 0
+  minimumViewWidth: 0
+  stopBelow: 1
+  fallStartY: -0.18
 --- !u!81 &850691266
 AudioListener:
   m_ObjectHideFlags: 0
@@ -7163,30 +7194,6 @@ PrefabInstance:
       propertyPath: stageController
       value: 
       objectReference: {fileID: 1590877472}
-    - target: {fileID: 3124230208135546729, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchorMax.x
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3124230208135546729, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchorMax.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3124230208135546729, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchorMin.x
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3124230208135546729, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchorMin.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3124230208135546729, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: -160
-      objectReference: {fileID: 0}
-    - target: {fileID: 3124230208135546729, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -125
-      objectReference: {fileID: 0}
     - target: {fileID: 3979114310270229429, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -7282,30 +7289,6 @@ PrefabInstance:
     - target: {fileID: 4514269215502387901, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
       propertyPath: m_ReferenceResolution.y
       value: 1080
-      objectReference: {fileID: 0}
-    - target: {fileID: 7377105645763389717, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchorMax.x
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7377105645763389717, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchorMax.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7377105645763389717, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchorMin.x
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7377105645763389717, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchorMin.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7377105645763389717, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: -160
-      objectReference: {fileID: 0}
-    - target: {fileID: 7377105645763389717, guid: 3d15f2fbd6aee314d96034432d713ada, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -60
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

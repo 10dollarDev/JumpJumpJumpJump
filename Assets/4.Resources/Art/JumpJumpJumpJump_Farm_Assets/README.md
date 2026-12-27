@@ -1,4 +1,31 @@
-# Jump Jump Jump Jump · 나무 농장 공용 에셋 v0.1
+# Jump Jump Jump Jump - 챕터 1 공용 아트 에셋
+
+## Chapter 1 현재 제작 규칙
+
+1-1~1-4 씬에서 동일한 소재는 `Shared` 폴더의 공용 에셋을 직접 참조한다. 새로운 크기의 발판 때문에 PNG를 복제하지 않는다.
+
+| 공용 폴더 | 용도 |
+|---|---|
+| `Shared/Terrain` | 흙바닥, 잔디 발판, 목재 데크, 세로 목재, 가로 목재 |
+| `Shared/Recovery` | 권한회복 열매 5종 |
+| `Shared/Hazards` | 챕터 1 삼각형 가시 |
+| `Shared/Decoration` | 꽃, 덤불, 덩굴, 울타리 |
+| `Shared/Background` | 구름과 공통 하늘 |
+| `Shared/Materials` | 병아리 외곽선 머티리얼 (얇은 버전 기본) |
+| `Character`, `Goal` | 원본 병아리 애니메이션과 공통 골인 오브젝트 |
+
+### 지형 배치
+
+- SpriteRenderer의 Draw Mode는 **Tiled**, Tile Mode는 **Continuous**로 배치한다.
+- `GrassEarth`는 9-Slice 상단 잔디 띠를 유지한 채 Size(Width/Height)를 조절한다.
+- `VerticalTimber`는 Size로 크기를 조절하고 목재 결을 세로로 반복한다.
+- `GrassLedge`, `GrassTimberDeck`, `HorizontalTimber`는 높이를 원본 스프라이트 기준으로 유지하고 Size로 길이를 조절한다. 두께 조정이 필요할 때만 시각 오브젝트의 Scale Y를 조절한다.
+- 물리 콜라이더·기믹·플레이어는 독립적으로 유지한다. 지형 아트와 장식은 씬에 직접 배치하며, 실행 시 생성하지 않는다.
+- 각 스테이지 고유의 원경은 `Concept04`, `TowerForest`, `AirRelayGrove`, `OrchardTerrace`에 유지한다. 기존 `Terrain`, `Recovery`, `Hazards` 폴더는 과거 프리팹 및 기존 씬과의 호환을 위해 유지한다.
+
+---
+
+## 이전 v0.1 패키지 기록 (레거시 에셋)
 
 1-1과 1-2 공중 회복 타워에 적용해 볼 공용 아트 패키지입니다.
 

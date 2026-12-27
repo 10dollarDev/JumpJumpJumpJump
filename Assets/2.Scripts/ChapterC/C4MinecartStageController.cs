@@ -950,6 +950,9 @@ namespace JumpJumpJumpJump.ChapterC
         private void MoveCamera(View view, bool riding, bool playing)
         {
             if (!stageCamera) return;
+            // The recovery branch is playable. Only stop below the local rail surface.
+            if (!snap && (character.IsFallRetry || (riding && !view.Looping &&
+                renderedPosition.y < WaveSurface(renderedPosition.x) - .85f))) return;
             float dt = Time.unscaledDeltaTime;
             float pressure = riding && playing && !view.Looping ? WavePressure(view) : 0f;
             float surgePressure = 0f;
@@ -998,7 +1001,10 @@ namespace JumpJumpJumpJump.ChapterC
             float shakeX = rockRumble * .65f * Mathf.Sin(clock * 54f);
             float shakeY = Mathf.Clamp(impact * Mathf.Sin(clock * 87f) +
                 (rockRumble + pressure * .014f) * Mathf.Sin(clock * 66f), -.12f, .12f);
-            stageCamera.transform.position = cameraCenter + new Vector3(shakeX, shakeY, 0f);
+            Vector3 framed = cameraCenter + new Vector3(shakeX, shakeY, 0f);
+            float extent = stageCamera.orthographicSize * stageCamera.aspect;
+            framed.x = Mathf.Clamp(framed.x, ShaftCenter - 7.2f + extent, ExitX + 2f - extent);
+            stageCamera.transform.position = framed;
         }
 
         private static float RollingRockPressure(View view)
