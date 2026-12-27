@@ -1259,9 +1259,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 1764419367}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3af68eac906d4ba9b64229311f0069a0, type: 3}
+  m_Script: {fileID: 11500000, guid: 865cf2a341544640b0d028eaa3a4c883, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabCharacterNetworkController
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.SharedCharacterNetworkController
   ShowTopMostFoldoutHeaderGroup: 1
   connectionWaitSeconds: 3
   retryDelaySeconds: 0.6
@@ -1276,9 +1276,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 1764419367}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1b92c64e30b94f859715626a6893919e, type: 3}
+  m_Script: {fileID: 11500000, guid: cf744290e11960e4c873f4d5af75cd1c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabJumpPermissionManager
+  m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionManager
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &2045910033
 MonoBehaviour:
