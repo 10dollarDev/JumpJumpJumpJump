@@ -270,11 +270,21 @@ namespace JumpJumpJumpJump.ChapterC
             for (int i = 0; i < bridgeArt.Length; ++i) bridgeArt[i].enabled = (frame.Bridges & (1 << i)) != 0;
             UpdateRefillArt(frame.Refills);
             if (!stageCamera) return;
-            stageCamera.orthographicSize = 7.375f;
-            float viewWidth = stageCamera.orthographicSize * stageCamera.aspect;
-            float x = Mathf.Clamp(player.x*Units+((frame.Facing&1)==0 ? 2.25f : -2.25f), viewWidth, Mathf.Max(viewWidth,1680*Units-viewWidth));
-            Vector3 target = new(x,Point(0, player.y - 85).y,stageCamera.transform.position.z);
-            stageCamera.transform.position = snapCamera ? target : Vector3.Lerp(stageCamera.transform.position,target,1-Mathf.Exp(-8*Time.deltaTime));
+            // Use the authored walls and landings, including the lower return route.
+            float left = floorArt[0].westWall.bounds.min.x;
+            float right = floorArt[0].eastWall.bounds.max.x;
+            float size = Mathf.Min(7.375f, Mathf.Max(.1f, right - left) / (2f * stageCamera.aspect));
+            stageCamera.orthographicSize = size;
+            float viewWidth = size * stageCamera.aspect;
+            float low = Point(0, layout.Floors[^1].Y).y;
+            float high = Point(0, layout.Floors[0].Y).y;
+            float x = player.x * Units + ((frame.Facing & 1) == 0 ? 2.25f : -2.25f);
+            Vector3 target = new(x, Point(0, player.y - 85).y, stageCamera.transform.position.z);
+            Vector3 next = snapCamera ? target : Vector3.Lerp(stageCamera.transform.position, target, 1 - Mathf.Exp(-8 * Time.deltaTime));
+            next.x = Mathf.Clamp(next.x, left + viewWidth, Mathf.Max(left + viewWidth, right - viewWidth));
+            next.y = Mathf.Clamp(next.y, low - 2.4f + size, high + 6.5f - size);
+            if (snapCamera || Point(0, player.y).y >= low - .3f)
+                stageCamera.transform.position = next;
             snapCamera = false;
             if (background)
             {

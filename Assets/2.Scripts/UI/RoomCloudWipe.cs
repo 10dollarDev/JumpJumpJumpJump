@@ -1,163 +1,198 @@
 using JumpJumpJumpJump.Networking;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 namespace JumpJumpJumpJump.UI
 {
-    // A lightweight, non-interactive cloud curtain. It observes loading;
-    // it never calls, delays or replaces a network scene-load operation.
+    // The artwork is authored in 01_Room. Only this canvas survives the
+    // local scene change, and it is removed when the reveal has finished.
     [DisallowMultipleComponent]
+    [RequireComponent(typeof(Canvas), typeof(CanvasGroup))]
     public sealed class RoomCloudWipe : MonoBehaviour
     {
-        private static RoomCloudWipe active;
+        [SerializeField] private RectTransform curtain;
+        [SerializeField, Min(0.05f)] private float coverTime = 0.55f;
+        [SerializeField, Min(0f)] private float revealDelay = 0.08f;
+        [SerializeField, Min(0.05f)] private float revealTime = 0.65f;
+        [SerializeField, Min(1f)] private float maxWait = 20f;
+
+        // Includes the cloud puffs extending beyond the sides of the curtain.
+        private const float Travel = 1.35f;
+
+        private static RoomCloudWipe available;
+        private Canvas canvas;
+        private CanvasGroup group;
         private RoomConnection connection;
-        private int originHandle;
-        private RectTransform viewport, curtain;
-        private float age, covered, revealAge, abortAge, abortFrom;
-        private bool arrived, aborting;
-        private const float CoverTime = 0.26f;
-        private const float RevealTime = 0.30f;
-        private const float MaxWait = 8f;
-        private static readonly Color CloudCream = new Color32(255, 245, 223, 255);
+        private AsyncOperation activation;
+        private Scene origin;
+        private string destination;
+        private float elapsed, waitAge, revealFrom, position, revealPosition, revealTarget;
+        private bool running, coveredFrame, revealing, arrived;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatic() => active = null;
+        private static void ResetStatic() => available = null;
 
-        public static void Begin(RoomConnection connection, Sprite cloud, int originHandle)
+        private void Awake()
         {
-            if (!connection || !cloud || connection.State != RoomState.LoadingStageSelection) return;
-            if (active && !active.aborting) return;
-            if (active)
-            {
-                active.gameObject.SetActive(false);
-                Destroy(active.gameObject);
-            }
-            var root = new GameObject("Room cloud scene transition (visual only)", typeof(RectTransform), typeof(Canvas));
+            canvas = GetComponent<Canvas>();
+            group = GetComponent<CanvasGroup>();
+            canvas.enabled = false;
+            group.alpha = 0f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            SetPosition(-Travel);
+        }
+
+        private void OnEnable()
+        {
+            if (!running) available = this;
+        }
+
+        // NGO supplies its own AsyncOperation on every peer. Hold only local
+        // scene activation, not transport messages or the scene-load request.
+        // Without an authored overlay, leave loading completely unchanged.
+        public static void Begin(RoomConnection connection, string destination, AsyncOperation operation)
+        {
+            RoomCloudWipe effect = available;
+            if (!effect || !effect.curtain || effect.running || !connection || operation == null || operation.isDone
+                || !operation.allowSceneActivation || effect.gameObject.scene != SceneManager.GetActiveScene()) return;
+
             try
             {
-                var effect = root.AddComponent<RoomCloudWipe>();
-                effect.Initialize(connection, cloud, originHandle);
-                active = effect;
+                effect.StartFade(connection, destination, operation);
             }
-            catch
+            catch (System.Exception exception)
             {
-                Destroy(root);
-                throw;
+                effect.ReleaseActivation();
+                effect.Finish();
+                Debug.LogWarning("Room cloud fade could not start: " + exception.Message, effect);
             }
         }
 
-        private void Initialize(RoomConnection source, Sprite cloud, int handle)
+        private void StartFade(RoomConnection source, string sceneName, AsyncOperation operation)
         {
+            origin = gameObject.scene;
+            destination = sceneName;
             connection = source;
-            originHandle = handle;
-            viewport = (RectTransform)transform;
-            var canvas = GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 1000;
-            // No GraphicRaycaster is installed and every visual ignores raycasts.
+            elapsed = waitAge = 0f;
+            coveredFrame = revealing = arrived = false;
+            running = true;
+            available = null;
+            group.alpha = 0f;
+            SetPosition(-Travel);
+            canvas.enabled = true;
             DontDestroyOnLoad(gameObject);
-            curtain = MakeRect("Cloud curtain", viewport, Vector2.zero, Vector2.one);
-            var body = curtain.gameObject.AddComponent<Image>();
-            body.color = CloudCream;
-            body.raycastTarget = false;
-
-            for (int side = 0; side < 2; side++)
-            {
-                float edge = side == 0 ? 0f : 1f;
-                for (int i = 0; i < 5; i++)
-                {
-                    float y = i * 0.25f;
-                    float spread = (i % 2 == 0) ? 0.18f : 0.15f;
-                    float center = edge + (side == 0 ? 0.035f : -0.035f);
-                    RectTransform puff = MakeRect("Cloud edge", curtain,
-                        new Vector2(center - spread, y - 0.19f), new Vector2(center + spread, y + 0.19f));
-                    var image = puff.gameObject.AddComponent<Image>();
-                    image.sprite = cloud;
-                    image.color = Color.white;
-                    image.raycastTarget = false;
-                }
-            }
-            SetPosition(-1.35f);
             SceneManager.sceneLoaded += OnSceneLoaded;
-            // Already loaded before our first frame? Cover the destination immediately.
-            if (SceneManager.GetActiveScene().handle != originHandle) MarkArrived();
-        }
-
-        private static RectTransform MakeRect(string name, RectTransform parent, Vector2 min, Vector2 max)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rect = (RectTransform)go.transform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = min;
-            rect.anchorMax = max;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            rect.localScale = Vector3.one;
-            return rect;
+            activation = operation;
+            operation.allowSceneActivation = false;
         }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (mode == LoadSceneMode.Single && scene.handle != originHandle) MarkArrived();
-        }
-
-        private void MarkArrived()
-        {
-            if (arrived) return;
-            arrived = true;
-            aborting = false;
-            covered = 1f;
-            revealAge = 0f;
-            SetPosition(0f);
+            if (!running || mode != LoadSceneMode.Single || scene.handle == origin.handle) return;
+            // The same moving curtain stays in place over the first destination frames.
+            // Also release it if a recovery scene is loaded instead.
+            arrived = scene.name == destination || scene.path == destination;
+            StartReveal(arrived);
         }
 
         private void Update()
         {
-            if (!curtain) return;
+            if (!running) return;
+            // Unscaled and capped so a slow frame never produces a large motion jump.
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            age += dt;
-            if (!arrived && SceneManager.GetActiveScene().handle != originHandle) MarkArrived();
-            if (arrived)
+            if (revealing)
             {
-                revealAge += dt;
-                float t = Mathf.Clamp01((revealAge - 0.07f) / RevealTime);
-                SetPosition(1.35f * Mathf.SmoothStep(0f, 1f, t));
-                if (t >= 1f) Destroy(gameObject);
+                elapsed += dt;
+                float delay = arrived ? revealDelay : 0f;
+                float t = Mathf.Clamp01((elapsed - delay) / Mathf.Max(0.05f, revealTime));
+                float eased = Mathf.SmoothStep(0f, 1f, t);
+                SetPosition(Mathf.Lerp(revealPosition, revealTarget, eased));
+                // Keep the actual wipe opaque, gently fading only as its trailing edge leaves.
+                float fade = arrived ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.75f, 1f, t)) : eased;
+                group.alpha = Mathf.Lerp(revealFrom, 0f, fade);
+                if (t >= 1f) Finish();
                 return;
             }
 
-            if (!aborting && (!connection || connection.State != RoomState.LoadingStageSelection || age >= MaxWait))
+            if (!connection || connection.State != RoomState.LoadingStageSelection)
             {
-                aborting = true;
-                abortFrom = covered;
-                abortAge = 0f;
+                StartReveal(false);
+                return;
             }
-            if (aborting)
+
+            if (!coveredFrame)
             {
-                abortAge += dt;
-                float t = Mathf.Clamp01(abortAge / 0.20f);
-                covered = Mathf.Lerp(abortFrom, 0f, Mathf.SmoothStep(0f, 1f, t));
-                SetPosition((covered - 1f) * 1.35f);
-                if (t >= 1f) Destroy(gameObject);
+                elapsed += dt;
+                float t = Mathf.Clamp01(elapsed / Mathf.Max(0.05f, coverTime));
+                SetPosition(Mathf.Lerp(-Travel, 0f, Mathf.SmoothStep(0f, 1f, t)));
+                group.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.25f));
+                coveredFrame = t >= 1f;
+                return;
             }
-            else
-            {
-                covered = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / CoverTime));
-                SetPosition((covered - 1f) * 1.35f);
-            }
+
+            // The opaque cover has had an entire frame to render before we
+            // allow Unity to activate the new scene. No position snap.
+            ReleaseActivation();
+            waitAge += Time.unscaledDeltaTime;
+            SetPosition(0f);
+            if (waitAge >= maxWait) StartReveal(false);
+        }
+
+        private void StartReveal(bool destinationLoaded)
+        {
+            ReleaseActivation();
+            if (revealing) return;
+            arrived = destinationLoaded;
+            revealing = true;
+            elapsed = 0f;
+            revealFrom = group.alpha;
+            revealPosition = position;
+            // A normal load always continues right, never jumps or reverses.
+            // If loading was canceled before coverage, retreat to expose the original scene.
+            revealTarget = destinationLoaded || coveredFrame ? Travel : -Travel;
         }
 
         private void SetPosition(float fraction)
         {
-            // canvas dimensions may be zero during construction; Screen.width is a safe startup fallback.
-            float width = Mathf.Max(viewport.rect.width, Screen.width);
+            position = fraction;
+            if (!curtain) return;
+            float width = ((RectTransform)transform).rect.width;
+            if (width <= 0f) width = Screen.width;
             curtain.anchoredPosition = new Vector2(fraction * width, 0f);
         }
 
-        private void OnDestroy()
+        private void ReleaseActivation()
         {
+            if (activation == null) return;
+            if (!activation.isDone) activation.allowSceneActivation = true;
+            activation = null;
+        }
+
+        private void Finish()
+        {
+            ReleaseActivation();
             SceneManager.sceneLoaded -= OnSceneLoaded;
-            if (active == this) active = null;
+            running = false;
+            connection = null;
+            group.alpha = 0f;
+            canvas.enabled = false;
+            SetPosition(-Travel);
+            // A canceled request keeps its scene-authored canvas for the next attempt.
+            if (origin.IsValid() && origin.isLoaded && SceneManager.GetActiveScene() == origin)
+            {
+                if (gameObject.scene != origin) SceneManager.MoveGameObjectToScene(gameObject, origin);
+                available = this;
+            }
+            else Destroy(gameObject);
+        }
+
+        private void OnDisable()
+        {
+            // Never leave an AsyncOperation at 90% if the overlay is disabled/destroyed.
+            ReleaseActivation();
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            if (available == this) available = null;
         }
     }
 }

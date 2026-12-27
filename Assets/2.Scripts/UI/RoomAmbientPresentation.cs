@@ -1,5 +1,4 @@
 using System;
-using JumpJumpJumpJump.Networking;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -76,7 +75,6 @@ namespace JumpJumpJumpJump.UI
         [SerializeField] private Button copyButton;
         [SerializeField] private Image copyCheck;
         [SerializeField] private TMP_Text statusText;
-        [SerializeField] private RoomConnection roomConnection;
 
         // A separate random source avoids affecting gameplay or network random state.
         private readonly System.Random visualRandom = new System.Random();
@@ -98,7 +96,6 @@ namespace JumpJumpJumpJump.UI
         private bool[] badgeWasVisible;
         private UnityAction[] buttonListeners;
         private WoodenSignTransition signTransition;
-        private RoomConnection observedConnection;
         private Vector3 shadowScale;
         private Vector2 chickHome, leafHome;
         private Quaternion leafRotation;
@@ -203,29 +200,6 @@ namespace JumpJumpJumpJump.UI
                 badgePulseAt[i] = -100f;
                 badgeWasVisible[i] = false;
             }
-            ObserveConnection();
-        }
-
-        private void Start() => ObserveConnection();
-
-        private void ObserveConnection()
-        {
-            var session = RoomReturnController.Instance;
-            RoomConnection connection = session && session.Connection ? session.Connection : roomConnection;
-            if (observedConnection == connection) return;
-            if (observedConnection) observedConnection.Changed -= OnConnectionChanged;
-            observedConnection = connection;
-            if (observedConnection) observedConnection.Changed += OnConnectionChanged;
-            OnConnectionChanged();
-        }
-
-        private void OnConnectionChanged()
-        {
-            if (!observedConnection || observedConnection.State != RoomState.LoadingStageSelection ||
-                clouds.Length == 0 || !clouds[0] || !clouds[0].sprite) return;
-            // This is an observer, never a gate on the actual load. Cosmetic errors must not interrupt networking.
-            try { RoomCloudWipe.Begin(observedConnection, clouds[0].sprite, gameObject.scene.handle); }
-            catch (Exception exception) { Debug.LogWarning("Room cloud transition could not start: " + exception.Message, this); }
         }
 
         private void OnDisable()
@@ -233,8 +207,6 @@ namespace JumpJumpJumpJump.UI
             ResetTitle();
             // Returning to the menu or disabling this effect restores its original layout.
             if (buttonListeners == null) return;
-            if (observedConnection) observedConnection.Changed -= OnConnectionChanged;
-            observedConnection = null;
             signTransition?.Reset();
             for (int i = 0; i < buttons.Length; i++)
                 if (buttons[i])

@@ -114,15 +114,24 @@ public class JumpPermissionPickup : NetworkBehaviour
         ApplyCollectedState(current);
     }
 
+    internal Color VisualTint { get; private set; }
+
+    internal SpriteRenderer VisualArt
+    {
+        get
+        {
+            SpriteRenderer art = badgeArt && badgeArt.sprite ? badgeArt : null;
+            if (!art)
+                foreach (SpriteRenderer candidate in colorRenderers ??= GetComponentsInChildren<SpriteRenderer>(true))
+                    if (candidate && candidate.sprite && (!art || candidate.sortingOrder > art.sortingOrder))
+                        art = candidate;
+            return art;
+        }
+    }
+
     private void NotifyCollectedVisual()
     {
-        if (CollectedVisual == null) return;
-        SpriteRenderer art = badgeArt && badgeArt.sprite ? badgeArt : null;
-        if (!art)
-            foreach (SpriteRenderer candidate in colorRenderers)
-                if (candidate && candidate.sprite && (!art || candidate.sortingOrder > art.sortingOrder))
-                    art = candidate;
-        if (art) CollectedVisual.Invoke(art);
+        if (CollectedVisual != null && VisualArt is SpriteRenderer art) CollectedVisual.Invoke(art);
     }
 
     private void OnColorChanged(JumpPlayerColor previous, JumpPlayerColor current) => ApplyColor(current);
@@ -136,6 +145,7 @@ public class JumpPermissionPickup : NetworkBehaviour
     private void ApplyColor(JumpPlayerColor color)
     {
         Color tint = wholeTeam ? teamColor : JumpPermissionManager.GetPlayerColor(color);
+        VisualTint = tint;
         foreach (SpriteRenderer sprite in colorRenderers) sprite.color = tint;
         UpdateBadgeArt(color);
     }

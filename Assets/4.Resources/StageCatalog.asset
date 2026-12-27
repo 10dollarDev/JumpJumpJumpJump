@@ -99,6 +99,9 @@ MonoBehaviour:
       sceneName: CC_S04_BossChase
       displayName: "C-4 · 용암 수레 탈출"
       thumbnail: {fileID: 0}
+  - chapterName: Chapter D
+    defaultBgm: {fileID: 0}
+    stages: []
   menuBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
   lobbyBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
   stageSelectionBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}

@@ -8,6 +8,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using JumpJumpJumpJump.UI;
 #if JJJJ_DIRECT_TEST
 using System.Net;
 using System.Net.Sockets;
@@ -84,6 +85,22 @@ namespace JumpJumpJumpJump.Networking
         public override bool CanStartGame => base.CanStartGame && CanLoadRoomScene;
         public override bool CanReturnToStageSelection => base.CanReturnToStageSelection && CanLoadRoomScene;
         public override bool CanReturnToLobby => base.CanReturnToLobby && CanLoadRoomScene;
+
+        internal override bool CanUseHostPauseActions => base.CanUseHostPauseActions && CanUseMenuPause && manager.IsHost;
+        internal override bool CanReturnToStageSelectionFromPause => CanUseHostPauseActions && CanLoadRoomScene
+            && Catalog && IsStageUnlocked(Catalog.FirstStageId)
+            && !string.IsNullOrWhiteSpace(stageSelectionSceneName)
+            && ResolveSceneLoadingState(stageSelectionSceneName.Trim()) == RoomState.LoadingStageSelection
+            && Application.CanStreamedLevelBeLoaded(stageSelectionSceneName.Trim())
+            && !SceneManager.GetSceneByName(stageSelectionSceneName.Trim()).isLoaded;
+
+        // Only a host stage action may release another player's pause. Normal Resume still requires the owner.
+        internal override bool TryReleasePauseForHostAction()
+        {
+            if (!CanUseHostPauseActions || !MenuPauseOwner.HasValue) return false;
+            AcceptMenuPause(MenuPauseOwner.Value, false);
+            return !IsMenuPaused;
+        }
 
         // 실패 상태로 바뀌었더라도 NGO의 종료가 끝나기 전에는 새 접속을 허용하지 않습니다.
         public override bool IsNetworkStopped => !manager || !(manager.IsListening || manager.ShutdownInProgress
@@ -522,6 +539,8 @@ namespace JumpJumpJumpJump.Networking
                 loadingSceneName = sceneEvent.SceneName;
                 RoomState loadingState = ResolveSceneLoadingState(loadingSceneName);
                 SetState(loadingState, GetSceneLoadingStatus(loadingState), ConnectionInfo);
+                if (loadingState == RoomState.LoadingStageSelection && sceneEvent.ClientId == manager.LocalClientId)
+                    RoomCloudWipe.Begin(this, sceneEvent.SceneName, sceneEvent.AsyncOperation);
                 return;
             }
 
