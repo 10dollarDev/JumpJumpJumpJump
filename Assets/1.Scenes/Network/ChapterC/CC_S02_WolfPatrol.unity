@@ -95064,52 +95064,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
   m_PrefabInstance: {fileID: 1523757212}
   m_PrefabAsset: {fileID: 0}
---- !u!61 &1464428640
-BoxCollider2D:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1464428637}
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_IsTrigger: 0
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
-  m_SpriteTilingProperty:
-    border: {x: 0, y: 0, z: 0, w: 0}
-    pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 0.64, y: 0.64}
-    newSize: {x: 0.64, y: 0.64}
-    adaptiveTilingThreshold: 0.5
-    drawMode: 0
-    adaptiveTiling: 0
-  m_AutoTiling: 0
-  m_Size: {x: 0.72, y: 1.1}
-  m_EdgeRadius: 0
 --- !u!114 &1464428644 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 9024473603077431813, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
@@ -98297,15 +98251,11 @@ PrefabInstance:
       value: 0.055422235
       objectReference: {fileID: 0}
     - target: {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-      propertyPath: jumpVelocity
-      value: 10.48889
-      objectReference: {fileID: 0}
-    - target: {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-      propertyPath: jumpHoldAcceleration
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-      propertyPath: fallGravityMultiplier
+      propertyPath: hitCollider
+      value: 
+      objectReference: {fileID: 1523757213}
+    - target: {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_IsTrigger
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
@@ -98319,10 +98269,6 @@ PrefabInstance:
     - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: InScenePlacedSourceGlobalObjectIdHash
       value: 1806117957
-      objectReference: {fileID: 0}
-    - target: {fileID: 4157496353478784775, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-      propertyPath: m_GravityScale
-      value: 3.044512
       objectReference: {fileID: 0}
     - target: {fileID: 4367911870615306084, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: m_LocalPosition.x
@@ -98364,6 +98310,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6832630519712450300, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: m_Name
       value: PlayerMoveTestPlayer
@@ -98372,19 +98322,19 @@ PrefabInstance:
       propertyPath: statusText
       value: 
       objectReference: {fileID: 0}
-    m_RemovedComponents:
-    - {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-    - {fileID: 1383303609654018804, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+    m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-      insertIndex: 1
-      addedObject: {fileID: 1464428640}
-    - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1464428645}
   m_SourcePrefab: {fileID: 100100000, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+--- !u!58 &1523757213 stripped
+CircleCollider2D:
+  m_CorrespondingSourceObject: {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+  m_PrefabInstance: {fileID: 1523757212}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1524588732
 GameObject:
   m_ObjectHideFlags: 0
@@ -140932,6 +140882,36 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &9347521010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6154357138845993878}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 161afb0468144c1f95acf9b7b50073cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StageCameraBounds
+  player: {fileID: 1464428637}
+  chick: {fileID: 0}
+  ridingCart: {fileID: 0}
+  constrainView: 0
+  visibleWorld:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 0
+    height: 0
+  centreX: 0
+  parentLead: 0
+  trackHeight: 0
+  heightOffset: 0
+  verticalSlack: 0
+  minimumViewWidth: 0
+  stopBelow: 0
+  fallStartY: 0
 --- !u!1001 &230058412079267779
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -141195,36 +141175,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &9347521010
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6154357138845993878}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 161afb0468144c1f95acf9b7b50073cb, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::StageCameraBounds
-  player: {fileID: 1464428637}
-  chick: {fileID: 0}
-  ridingCart: {fileID: 0}
-  constrainView: 0
-  visibleWorld:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 0
-    height: 0
-  centreX: 0
-  parentLead: 0
-  trackHeight: 0
-  heightOffset: 0
-  verticalSlack: 0
-  minimumViewWidth: 0
-  stopBelow: 0
-  fallStartY: 0
 --- !u!20 &6223645446324244877
 Camera:
   m_ObjectHideFlags: 0

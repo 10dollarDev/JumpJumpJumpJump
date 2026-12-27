@@ -1099,6 +1099,10 @@ PrefabInstance:
       propertyPath: m_Sprite
       value: 
       objectReference: {fileID: 21300000, guid: 246e967a718e4c6193a9fb4e5653c8f5, type: 3}
+    - target: {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: hitCollider
+      value:
+      objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
     - {fileID: 8835704748388312698, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
@@ -1380,9 +1384,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 179762153}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3af68eac906d4ba9b64229311f0069a0, type: 3}
+  m_Script: {fileID: 11500000, guid: 865cf2a341544640b0d028eaa3a4c883, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabCharacterNetworkController
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.Networking.SharedCharacterNetworkController
   ShowTopMostFoldoutHeaderGroup: 1
   connectionWaitSeconds: 3
   retryDelaySeconds: 0.65
@@ -1397,9 +1401,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 179762153}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1b92c64e30b94f859715626a6893919e, type: 3}
+  m_Script: {fileID: 11500000, guid: cf744290e11960e4c873f4d5af75cd1c, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabJumpPermissionManager
+  m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionManager
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1001 &195525580
 PrefabInstance:
@@ -8690,9 +8694,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 1549373278}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1b1565c116e64a4a995a995775ac8504, type: 3}
+  m_Script: {fileID: 11500000, guid: 7f6c711d574d414b8eac7f96c5bb9a76, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabJumpPermissionHud
+  m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionHud
   permissionManager: {fileID: 179762157}
   iconSlots:
   - {fileID: 1549373276}

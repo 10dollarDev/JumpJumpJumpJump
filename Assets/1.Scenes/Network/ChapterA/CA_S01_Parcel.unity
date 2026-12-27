@@ -3333,6 +3333,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SharedCharacter
       objectReference: {fileID: 0}
+    - target: {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: hitCollider
+      value:
+      objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
     m_RemovedGameObjects: []

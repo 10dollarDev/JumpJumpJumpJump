@@ -108,9 +108,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 1078810214402743218}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0da45704fbb54f979de0755b68e43417, type: 3}
+  m_Script: {fileID: 11500000, guid: 91d60a9dbea442f68fc6ba9528256751, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabJumpPermissionPickup
+  m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionPickup
   ShowTopMostFoldoutHeaderGroup: 1
   wholeTeam: 1
   assignedColor: 0

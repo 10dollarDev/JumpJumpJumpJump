@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using JumpJumpJumpJump.Audio;
+using JumpJumpJumpJump.Networking;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+using static JumpJumpJumpJump.ChapterC.C3GuardianRun;
+namespace JumpJumpJumpJump.ChapterC
+{
+    [DefaultExecutionOrder(100)]
+    [RequireComponent(typeof(SharedCharacterNetworkController), typeof(JumpPermissionManager))]
+    public sealed class C3GuardianStageController : NetworkBehaviour
+    {
+        // Only send currently visible attacks. A negative kind denotes the warning before impact.
+        internal struct Frame : INetworkSerializable, IEquatable<Frame>
+        {
+            public Vector2 Feet;
+            public int Tick;
+            public float Lava, PatternTime;
+            public ushort Spent;
+            public byte Room, Broken, SpecialIn;
+            public bool Left, Airborne, Open, Enraged, Armed;
+            public Pattern Pattern;
+            public Outcome Result;
+            public FixedList512Bytes<Vector4> Effects;
+            public FixedList64Bytes<Vector2> Monsters;
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref Tick);
+                serializer.SerializeValue(ref Feet);
+                serializer.SerializeValue(ref Lava);
+                serializer.SerializeValue(ref PatternTime);
+                serializer.SerializeValue(ref Spent);
+                serializer.SerializeValue(ref Room);
+                serializer.SerializeValue(ref Broken);
+                serializer.SerializeValue(ref SpecialIn);
+                serializer.SerializeValue(ref Left);
+                serializer.SerializeValue(ref Airborne);
+                serializer.SerializeValue(ref Open);
+                serializer.SerializeValue(ref Enraged);
+                serializer.SerializeValue(ref Armed);
+                serializer.SerializeValue(ref Pattern);
+                serializer.SerializeValue(ref Result);
+                byte count = (byte)Effects.Length;
+                serializer.SerializeValue(ref count);
+                if (serializer.IsReader) Effects.Clear();
+                for (int i = 0; i < count; i++)
+                {
+                    Vector4 v = serializer.IsReader ? default : Effects[i];
+                    serializer.SerializeValue(ref v);
+                    if (serializer.IsReader) Effects.Add(v);
+                }
+                count = (byte)Monsters.Length;
+                serializer.SerializeValue(ref count);
+                if (serializer.IsReader) Monsters.Clear();
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2 v = serializer.IsReader ? default : Monsters[i];
+                    serializer.SerializeValue(ref v);
+                    if (serializer.IsReader) Monsters.Add(v);
+                }
+            }
+            public bool Equals(Frame other) => Tick == other.Tick && Room == other.Room && Result == other.Result;
+        }
+        [SerializeField] private C3GuardianView view;
+        private readonly NetworkVariable<Frame> state = new();
+        private SharedCharacterNetworkController character;
+        private JumpPermissionManager permissions;
+        private C3GuardianRun run;
+        private Arena[] rooms;
+        private double speed;
+        private CoursePhysics actor;
+        private bool CanPlayJump() => run?.CanJump == true;
+        private void OnBossJump(bool _) => run?.AcceptedJump();
+
+        private void Awake()
+        {
+            actor = new CoursePhysics(this);
+            character = GetComponent<SharedCharacterNetworkController>();
+            permissions = GetComponent<JumpPermissionManager>();
+            C3GuardianLayout layout = view.GetComponent<C3GuardianLayout>();
+            rooms = new[] { layout.Read(layout.armor), layout.Read(layout.core) };
+            speed = Math.Round(GetComponent<PlayerMove>().MoveSpeed / C3GuardianLayout.Unit, 3);
+            view.Bind(rooms, transform.Find("Chick Art").GetComponent<SpriteRenderer>());
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            if (IsServer) actor.Bind(CanPlayJump, OnBossJump);
+            character.StageStateChanged += StageChanged;
+            StageChanged();
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (IsServer) actor?.Unbind();
+            character.StageStateChanged -= StageChanged;
+            run = null;
+        }
+
+        private void StageChanged() => actor.ResetForLoading(character, state, ref run);
+
+        private void FixedUpdate()
+        {
+            if (!IsSpawned || !IsServer || !character.IsStageGameplayRunning) return;
+            if (run == null)
+            {
+                if (permissions.PlayerCount is < 2 or > 4) return;
+                run = new C3GuardianRun(rooms, speed, (uint)Environment.TickCount);
+                run.Actor = actor;
+                run.Layout = view.GetComponent<C3GuardianLayout>();
+                run.StartCourse();
+            }
+            if (run.Result is Outcome.Playing or Outcome.Transition)
+            {
+                int damage = run.Damage, stomps = run.Stomps;
+                double pattern = run.PatternAt;
+                run.Step();
+                if (damage != run.Damage) permissions.PlayApprovedEffect(SoundIds.BossHit);
+                if (run.Stomps != stomps) permissions.PlayApprovedEffect(SoundIds.Stomp);
+                if (run.PatternAt != pattern && run.Current != Pattern.Break) permissions.PlayApprovedEffect(SoundIds.Warning);
+            }
+            state.Value = Snapshot(run);
+            character.ReportStageResult(run.Result == Outcome.Cleared, run.Result switch
+            {
+                Outcome.Lava => SoundIds.Fall,
+                Outcome.Hit => SoundIds.Hit,
+                _ => null
+            });
+        }
+
+        internal static Frame Snapshot(C3GuardianRun s)
+        {
+            var frame = new Frame
+            {
+                Feet = new Vector2((float)s.Player.X, (float)s.Player.Y),
+                Tick = s.Tick, Room = (byte)s.Phase, SpecialIn = (byte)s.SpecialIn, Pattern = s.Current, Result = s.Result,
+                Left = s.Player.Direction < 0, Airborne = !s.Player.Grounded, Open = s.ShieldOpen,
+                Lava = (float)s.LavaY, Broken = (byte)s.Broken, Enraged = !double.IsInfinity(s.SpikeAt),
+                Armed = s.Time >= s.SpikeAt, PatternTime = (float)(s.Time - s.PatternAt)
+            };
+            for (int i = 0; i < s.ReadyAt.Length; i++)
+                if (s.ReadyAt[i] > s.Time || s.Map.Pickups[i].y >= s.LavaY) frame.Spent |= (ushort)(1 << i);
+            foreach (Monster m in s.Monsters)
+                frame.Monsters.Add(m.Alive && m.Y < s.LavaY ? new Vector2((float)m.X, (float)m.Y) : default);
+            if (s.Tracking)
+                frame.Effects.Add(new Vector4(s.AimSide, (float)s.AimY, -(int)Kind.Sweep, s.Time >= s.LockAt ? 1 : 0));
+            foreach (Attack e in s.Events)
+            {
+                if (e.Kind == Kind.Plan || s.Time < e.At - e.Warning) continue;
+                float data = (float)(e.Kind == Kind.Fire ? e.Height : e.Kind == Kind.Smash ? e.At - s.Time : e.Side);
+                frame.Effects.Add(new Vector4((float)e.X, (float)e.Y, -(int)e.Kind, data));
+            }
+            foreach (Attack h in s.Hazards)
+                frame.Effects.Add(new Vector4((float)h.X, (float)h.Y, (int)h.Kind, (float)h.Vx));
+            return frame;
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsSpawned) return;
+            view.Present(state.Value);
+        }
+    }
+}

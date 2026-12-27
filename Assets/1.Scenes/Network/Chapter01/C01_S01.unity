@@ -2258,6 +2258,10 @@ PrefabInstance:
       propertyPath: m_Materials.Array.data[0]
       value:
       objectReference: {fileID: 2100000, guid: 5c3dc42f3eea4ec18abd364e4e69ff16, type: 2}
+    - target: {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: hitCollider
+      value:
+      objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 2178286117174544530, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
     - {fileID: 1383303609654018804, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
