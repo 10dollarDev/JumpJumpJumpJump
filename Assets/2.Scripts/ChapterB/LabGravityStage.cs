@@ -253,12 +253,16 @@ namespace JumpJumpJumpJump.ChapterB
                 if (ShotIndex(previousElapsed, shooters[i].Offset) != ShotIndex(elapsed, shooters[i].Offset))
                 {
                     state.HitProjectiles = (byte)(state.HitProjectiles & ~(1 << i));
-                    if (elapsed >= shooters[i].Offset) permissions.PlayApprovedEffect(SoundIds.Launch);
+                    if (elapsed >= shooters[i].Offset)
+                    {
+                        Vector3 origin = new(leftWall.position.x, shooters[i].Emitter.position.y, 0f);
+                        permissions.PlayApprovedVisibleEffect(SoundIds.Launch, new Bounds(origin, Vector3.one * projectileRadii[i] * 2f));
+                    }
                 }
             foreach (var laser in lasers)
                 if (LaserPhase((float)previousElapsed, laser.Offset) >= LaserOnSeconds &&
                     LaserPhase((float)elapsed, laser.Offset) < LaserOnSeconds)
-                    permissions.PlayApprovedEffect(SoundIds.Laser);
+                    permissions.PlayApprovedVisibleEffect(SoundIds.Laser, laser.Beam.bounds);
             state.Seconds = (float)elapsed;
             state.FacesRight = travelDirection > 0;
             state.Rising = velocity.y * direction < 0;

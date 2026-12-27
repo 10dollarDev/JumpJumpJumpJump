@@ -251,12 +251,24 @@ public class JumpPermissionManager : NetworkBehaviour
     public void PlayApprovedEffect(string id)
     {
         if (!HasBalanceAuthority || string.IsNullOrEmpty(id)) return;
+        id = AudioManager.ResolveApprovedEffectId(id);
         if (localPlaytest) AudioManager.PlayEffect(id);
         else PlayApprovedEffectRpc(id);
     }
 
     [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
     private void PlayApprovedEffectRpc(string id) => AudioManager.PlayEffect(id);
+
+    public void PlayApprovedVisibleEffect(string id, Bounds bounds)
+    {
+        if (!HasBalanceAuthority || string.IsNullOrEmpty(id)) return;
+        if (localPlaytest) AudioManager.PlayVisibleEffect(id, bounds.center, bounds.size);
+        else PlayApprovedVisibleEffectRpc(id, bounds.center, bounds.size);
+    }
+
+    [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+    private void PlayApprovedVisibleEffectRpc(string id, Vector3 center, Vector3 size)
+        => AudioManager.PlayVisibleEffect(id, center, size);
 
     // 개인 회복은 1개, 전원 회복은 모두 상한까지 채웁니다. 가득 차도 아이템은 획득합니다.
     public bool TryRecover(bool wholeTeam, JumpPlayerColor color)

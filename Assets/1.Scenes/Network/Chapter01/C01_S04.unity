@@ -2457,7 +2457,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_Radius: 0.5
 --- !u!114 &478008461 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
@@ -3851,7 +3851,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_Radius: 0.5
 --- !u!114 &795693205 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
@@ -4330,7 +4330,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_Radius: 0.5
 --- !u!114 &813769510 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
@@ -5039,7 +5039,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_Radius: 0.5
 --- !u!114 &927046276 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
@@ -5754,7 +5754,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_Radius: 0.5
 --- !u!114 &1043184403 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
@@ -8733,7 +8733,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_Radius: 0.5
 --- !u!114 &1564868717 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
@@ -9457,7 +9457,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_Radius: 0.5
 --- !u!114 &1692901588 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}
@@ -9488,7 +9488,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1788186156435984624, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
       propertyPath: m_Size.y
-      value: 0.06
+      value: 0.26
       objectReference: {fileID: 0}
     - target: {fileID: 7699453388462461989, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
       propertyPath: m_LocalPosition.x
@@ -9496,7 +9496,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7699453388462461989, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 11.435
+      value: 11.53
       objectReference: {fileID: 0}
     - target: {fileID: 7699453388462461989, guid: 764493c9cd1e5a143aa090d67ddd0e80, type: 3}
       propertyPath: m_LocalPosition.z
@@ -10593,7 +10593,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.34
+  m_Radius: 0.5
 --- !u!114 &1919790373 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1574363355464363361, guid: 6d6fd032aaaa23b41813ba95b397b59e, type: 3}

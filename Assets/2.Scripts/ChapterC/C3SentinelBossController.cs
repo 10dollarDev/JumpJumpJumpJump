@@ -353,7 +353,8 @@ namespace JumpJumpJumpJump.ChapterC
                     time >= current.BarrageDelay + emittedBarrageShots * current.BarrageSpacing && time < BarrageDuration - .33f)
                 {
                     emittedBarrageShots++;
-                    permissions.PlayApprovedEffect(SoundIds.Launch);
+                    permissions.PlayApprovedVisibleEffect(SoundIds.Launch,
+                        new Bounds(new Vector3(current.BossTo, BarrageFaceY, 0f), Vector3.one * .55f));
                 }
             }
             Bounds player = playerCollider.bounds;

@@ -76,7 +76,7 @@ namespace JumpJumpJumpJump.Networking
             BindButton(inviteFriendsButton, OnInviteFriendsClicked);
             BindButton(startButton, OnStartGameClicked);
             BindButton(unlockAllStagesButton, OnUnlockAllStagesClicked);
-            UISoundEmitter.Attach(connectionInput);
+            UISoundEmitter.Attach(connectionInput, suppressHover: true);
             if (copyButton) copyLabel = copyButton.GetComponentInChildren<TMP_Text>(true);
             if (unlockAllStagesButton) unlockAllStagesLabel = unlockAllStagesButton.GetComponentInChildren<TMP_Text>(true);
             if (connection) connection.Changed += Refresh;
@@ -100,7 +100,7 @@ namespace JumpJumpJumpJump.Networking
         private void BindButton(Button button, UnityAction callback)
         {
             if (!button) return;
-            UISoundEmitter.Attach(button, button == leaveButton || button == quitButton);
+            UISoundEmitter.Attach(button, button == leaveButton || button == quitButton, suppressHover: button == copyButton);
 
             // 다시 활성화되어도 같은 실행 중 이벤트를 중복 등록하지 않습니다.
             button.onClick.RemoveListener(callback);

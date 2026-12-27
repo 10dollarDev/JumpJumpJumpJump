@@ -190,7 +190,18 @@ namespace JumpJumpJumpJump.ChapterC
             permissions.PublishStageBalances(run.Remaining(0), run.Remaining(1), run.Remaining(2), run.Remaining(3));
             Frame frame = Capture();
             Frame previous = Current;
-            if (previous.Tick > 0 && frame.Bridges != previous.Bridges) permissions.PlayApprovedEffect(SoundIds.Gate);
+            if (previous.Tick > 0 && frame.Bridges != previous.Bridges)
+            {
+                int changed = previous.Bridges ^ frame.Bridges;
+                for (int i = 0; i < layout.Bridges.Length; i++)
+                {
+                    if ((changed & (1 << i)) == 0) continue;
+                    var bridge = layout.Bridges[i];
+                    var center = Point((bridge.Left + bridge.Right) / 2, bridge.Y);
+                    permissions.PlayApprovedVisibleEffect(SoundIds.Gate,
+                        new Bounds(center, new Vector3((float)(bridge.Right - bridge.Left) * Units, .3f, 0f)));
+                }
+            }
             if (WolfNearby(frame) && !WolfNearby(previous)) permissions.PlayApprovedEffect(SoundIds.WolfApproach);
             if (character.IsLocalPlaytest) localFrame = frame;
             else state.Value = frame;
