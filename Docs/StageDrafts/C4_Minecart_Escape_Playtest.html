@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chapter C · 4스테이지 광산 탈출</title>
+<style>
+:root{color-scheme:dark;font-family:"Malgun Gothic",system-ui,sans-serif;background:#131a20;color:#e9efea}
+*{box-sizing:border-box}body{margin:0}main{width:min(1360px,calc(100% - 28px));margin:18px auto 26px}
+header,.tools,.hud,.controls,.map-tools,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:9px}header{justify-content:space-between;margin-bottom:12px}h1{font-size:clamp(22px,3vw,32px);margin:0;letter-spacing:-.045em}
+button,select{font:inherit;font-size:13px;color:#eaf0eb;background:#2c3b43;border:1px solid #607077;border-radius:6px;padding:8px 12px;min-height:37px;cursor:pointer}button:hover,select:hover{background:#41525b}button:focus-visible{outline:2px solid #f9d590;outline-offset:2px}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{border-color:#efcb78;background:#55482d}button.primary{background:#e6bf6d;color:#26261d;font-weight:800;border-color:#f8d99b}
+.board{border:1px solid #566773;border-radius:10px;overflow:hidden;background:#1d2a33}.hud{padding:10px 14px;min-height:55px;gap:10px 22px;border-bottom:1px solid #475965}.phase{color:#f1ca7b;font-weight:800;flex:1;min-width:150px}.number{color:#cbd4d6;font-size:13px;font-variant-numeric:tabular-nums}.rights{display:flex;align-items:center;gap:7px}.rights small{font-size:13px;color:#ccd6d7}.pip{display:inline-block;width:18px;height:18px;border:1px solid #d9e3dc;border-radius:3px;background:var(--c)}.pip.empty{background:#35434d;border-color:#687780}
+.notice{padding:10px 14px;display:flex;gap:12px;align-items:center;min-height:49px;border-bottom:1px solid #4b5964;background:#293640}.notice strong{color:#f0d094;white-space:nowrap;font-size:14px}.notice span{font-size:13px;color:#d8e1df;line-height:1.5}.notice.danger{background:#49332f}.notice.danger strong{color:#ffab86}
+.view{position:relative;background:#27323a}.view canvas{display:block;width:100%;height:auto;aspect-ratio:1200/650}.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#141b23b8;padding:18px}.overlay.show{display:flex}.result{width:min(450px,100%);padding:25px;text-align:center;background:#24363e;border:1px solid #93a4a1;border-radius:8px}.result h2{margin:0 0 9px;font-size:25px}.result p{color:#d2dedc;line-height:1.65;margin:0 0 15px;font-size:14px;word-break:keep-all}
+.controls{padding:9px 14px;gap:9px 14px;border-top:1px solid #475965}.status{color:#bdcfd1;font-size:13px;flex:1;min-width:190px}.players{display:flex;gap:5px;flex-wrap:wrap}.players button{border-bottom:3px solid var(--c);min-width:65px}
+.map-view{display:none;background:#1c2a32}.board[data-view=map] .view{display:none}.board[data-view=map] .map-view{display:block}.map-tools{padding:10px 14px;border-bottom:1px solid #465762;font-size:13px}.map-tools select{min-height:32px;padding:5px 8px}.overview{margin:12px 14px 8px;border:1px solid #546772;border-radius:6px;overflow:hidden;cursor:pointer}.overview canvas{display:block;width:100%;height:auto}.map-nav{display:flex;gap:5px;padding:0 14px 8px;flex-wrap:wrap}.map-nav button{font-size:12px;min-height:31px;padding:5px 8px}.map-scroll{overflow:auto;border-top:1px solid #455763;max-height:min(650px,70vh)}.map-scroll canvas{display:block}.legend{font-size:12px;color:#b8c9ce;padding:10px 14px;gap:8px 18px}.legend i{display:inline-block;width:12px;height:12px;background:var(--c);vertical-align:middle;margin-right:5px;border:1px solid #c2cccd}
+.desc{font-size:13px;color:#adbec4;line-height:1.75;margin:10px 2px}.desc kbd{font:inherit;background:#273a43;border:1px solid #647881;border-radius:4px;padding:2px 5px;color:#f4f1e8}
+@media(max-width:700px){main{width:calc(100% - 12px);margin-top:10px}.hud,.notice,.controls{padding:7px;gap:7px}.phase{min-width:100%}.notice{align-items:start}.notice strong{white-space:normal}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Chapter C · 4스테이지 광산 탈출</h1><div class="tools"><button id="guide" aria-pressed="false">공략 재생</button><select id="speed" aria-label="공략 속도"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select><button id="map" aria-pressed="false">전체 맵</button><button id="pause">일시정지</button><button id="restart">처음부터 (R)</button></div></header>
+<section class="board" id="board" data-view="play">
+<div class="hud"><span class="phase" id="phase"></span><span class="number" id="time"></span><span class="number" id="speed-value"></span><span class="number" id="danger-distance"></span><div class="rights"><small>점프권</small><div id="rights"></div><small id="stock"></small></div></div>
+<div class="notice" id="notice"><strong id="section"></strong><span id="hint"></span></div>
+<div class="view"><canvas id="game" width="1200" height="650" aria-label="용암을 피해 광산 수레로 탈출하는 스테이지"></canvas><div class="overlay" id="overlay"><div class="result"><h2 id="result-title"></h2><p id="result-text"></p><button id="result-action" class="primary">시작</button></div></div></div>
+<section class="map-view">
+<div class="map-tools"><label>상세 맵 확대 <select id="zoom"><option value=".28">28%</option><option value=".4" selected>40%</option><option value=".6">60%</option><option value="1">100%</option></select></label><button id="current">현재 위치</button><span class="number">위 전체 맵을 클릭하면 해당 구간으로 이동</span></div>
+<div class="overview"><canvas id="overview" width="1200" height="164" aria-label="스테이지 전체 경로"></canvas></div><div class="map-nav" id="map-nav"></div><div class="map-scroll" id="map-scroll"><canvas id="fullmap"></canvas></div>
+<div class="legend"><span><i style="--c:#b5c6c7"></i>기본 레일</span><span><i style="--c:#85c6c2"></i>상단 분기</span><span><i style="--c:#e3b576"></i>붕괴 레일</span><span><i style="--c:#e66d51"></i>용암</span><span><i style="--c:#e9d58d"></i>팀 회복</span><span><i style="--c:#cc8581"></i>위험 구간</span></div>
+</section>
+<div class="controls"><span class="status" id="status"></span><div class="players" id="players"></div><button class="primary" id="jump">Space · 점프</button></div>
+</section>
+<p class="desc"><kbd>Space</kbd> 점프　<kbd>1~4</kbd> 각 플레이어의 Space　<kbd>R</kbd> 처음부터　<kbd>P</kbd> 일시정지<br>캐릭터와 수레는 자동으로 움직입니다. 점프권은 각 색상당 1개이며 금색 회복은 전원에게 지급됩니다. 내리막에서는 도약 거리가 늘어나고, 오르막에서는 짧아집니다. 천장에 머리를 부딪히면 아래로 떨어지고, 옆면에 걸리면 카메라가 계속 이동합니다. 화면에 들어온 붕괴는 일정한 속도로 진행됩니다.</p>
+</main>
+<script>
+'use strict';
+const W=1200,H=650,DT=1/60,LEFT=80,RIGHT=440,SHAFT_BASE=650,SHAFT_EXIT=10,SHAFT_CEILING=-125,PLAYER_HALF=13,PLAYER_HEIGHT=30;
+const SHAFT_SPEED=230,SHAFT_JUMP=690,SHAFT_GRAVITY=1650,CART_JUMP=625,CART_GRAVITY=1650,CART_HALF=23,CART_HEIGHT=58;
+const LAVA_BASE=1774,LAVA_RISE_SPEED=58,RISE_LEFT=8750,RISE_RIGHT=11590,EXIT_X=25170;
+const CART_CRUISE=560,CART_MIN=325,CART_MAX=880,COLLAPSE_VISIBLE_SPEED=530;
+const VIEW_SCALE=.82,CART_VIEW_BEHIND=750,COLLAPSE_OFFSCREEN_PAD=60;
+const COLLAPSE_SPACING=42;
+const COLORS=['#ef776c','#75adf3','#f0d176','#78cb91'],NAMES=['빨강','파랑','노랑','초록'];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
+const shelf=(id,x1,x2,y)=>({id,x1,x2,y,depth:12});
+const SHELVES=[
+  shelf('s0',LEFT,RIGHT,SHAFT_BASE),
+  shelf('s1',LEFT,209,540),shelf('s2',290,RIGHT,450),shelf('s3',LEFT,209,335),
+  shelf('s4',290,RIGHT,225),shelf('s5',LEFT,225,115),shelf('s6',290,RIGHT,SHAFT_EXIT)
+];
+const SHAFT_BOXES=[{x1:290,x2:321,y:422,depth:28},{x1:173,x2:209,y:299,depth:36}];
+const SHAFT_SOLIDS=[...SHELVES,...SHAFT_BOXES];
+const SHAFT_HEIGHTS=[...new Set(SHELVES.map(f=>f.y))].sort((a,b)=>b-a);
+// 상승 통로를 통과한 뒤에도 전체 경로의 기준 높이가 완만하게 올라갑니다.
+const liftAt=x=>Math.max(0,x-RISE_RIGHT)*.091+Math.max(0,x-18500)*.025;
+const rail=(id,points,next=null,options={})=>({id,points:points.map(([x,y])=>[x,y-liftAt(x)]),next,left:points[0][0],right:points.at(-1)[0],...options});
+// 전체 레일의 실제 지형과 분기 지점을 좌표로 관리합니다.
+const RAILS=[
+  // 그림 1: 수직 통로에서 탑승, 급경사와 도약대.
+  rail('intro',[[420,10],[510,10],[1050,360],[1210,360],[1320,270]],null,{auto:true,label:'자동 도약대'}),
+  // 그림 2: 장애물, 무너지는 레일, 낙석 오르막, 낮은 천장 아래의 내리막.
+  rail('approach',[[1740,60],[2450,170],[3350,170]],'rockup',{label:'붕괴 레일'}),
+  rail('over1',[[3060,88],[3230,88]],null,{upper:true,label:'짧은 상단 레일'}),
+  rail('rockup',[[3350,170],[3670,70],[3860,70]],'downhill',{label:'굴러오는 낙석'}),
+  rail('downhill',[[3860,70],[4380,275],[5350,430],[5550,430],[5750,355]],null,{label:'내리막 천장'}),
+  // 그림 3: 불꽃이 솟는 틈, 역주행 수레 오르막, 상단 레일 낙석과 붕괴.
+  rail('uphill',[[5950,345],[6490,345],[6850,235],[7280,50]],'rockdown',{label:'역주행 수레 오르막'}),
+  rail('over2',[[6180,250],[6370,245],[6860,-18],[7080,-55],[7280,50]],'rockdown',{upper:true,label:'상단 우회 통로'}),
+  rail('rockdown',[[7280,50],[8060,410],[8750,410]],null,{label:'낙석 붕괴'}),
+  rail('rockledge',[[7530,38],[7730,160]],null,{upper:true,label:'막힌 상단 철로'}),
+  // 그림 4: 방향과 경사가 교대로 달라지는 연속 도약.
+  rail('rise0',[[8920,340],[9320,340]],null,{label:'도약 1'}),
+  rail('rise1',[[9440,275],[9820,318]],null,{label:'도약 2 · 내리막'}),
+  rail('rise2',[[9910,278],[10240,210]],null,{label:'도약 3 · 오르막'}),
+  rail('rise3',[[10350,152],[10680,205]],null,{label:'도약 4 · 내리막'}),
+  rail('rise4',[[10790,160],[11080,45]],null,{label:'도약 5 · 오르막'}),
+  rail('rise5',[[11190,-10],[11480,-105]],null,{label:'도약 6 · 오르막'}),
+  rail('crest',[[11590,-160],[13420,-160]],'forkLow',{label:'불꽃과 연속 역주행 수레'}),
+  // 추가 구간: 상단의 낮은 통로 또는 하단의 붕괴 레일, 급경사와 연쇄 낙석.
+  rail('forkLow',[[13420,-160],[14170,66],[14570,66],[15020,-50]],'steep',{label:'하단 붕괴 경로'}),
+  rail('forkHigh',[[13800,-192],[14150,-195],[14840,-145],[15020,-50]],'steep',{upper:true,label:'상단 우회 통로'}),
+  rail('steep',[[15020,-50],[15350,-5],[15910,-255],[16150,-255],[17020,90]],null,{label:'급경사 추격 통로'}),
+  rail('shatter',[[17230,70],[17570,70],[17970,-75],[18290,-75]],'roller',{label:'연쇄 낙석 통로'}),
+  rail('roller',[[18290,-75],[18720,-220],[18980,-220],[19800,48],[20620,-160]],'finalSlope',{label:'오르막 낙석 · 좁은 천장'}),
+  rail('rollerHigh',[[19210,-260],[19550,-245],[20350,-225],[20620,-160]],'finalSlope',{upper:true,label:'상단 협곡 우회로'}),
+  // 마지막으로 천장과 바닥 함정을 통과하고 용암파도를 넘습니다.
+  rail('finalSlope',[[20620,-160],[21070,-30],[21970,105],[23070,105]],null,{label:'마지막 내리막'}),
+  rail('finalB',[[23470,-15],[23830,-15]],null,{label:'4단 점프 준비'}),
+  rail('exit',[[24810,-42],[25230,-42]],null,{label:'출구'})
+];
+const BY_ID=Object.fromEntries(RAILS.map(r=>[r.id,r]));
+let totalRailTiles=0;
+RAILS.forEach(r=>{
+  r.tileStart=Math.floor(r.left/COLLAPSE_SPACING);r.tileCount=Math.floor(r.right/COLLAPSE_SPACING)-r.tileStart+1;
+  r.tileOffset=totalRailTiles;totalRailTiles+=r.tileCount;
+});
+const SECTIONS=[
+  {x:LEFT,end:440,name:'수직 용암 통로',hint:'첫 상자는 한 번의 점프로, 두 번째 상자는 연속 두 번의 점프로 넘으세요.'},
+  {x:420,end:1740,name:'급경사 · 자동 도약',hint:'도약대 끝에서 자동으로 뛰어 건너편에 착지합니다.'},
+  {x:1740,end:3350,name:'장애물 · 붕괴 레일',hint:'앞쪽 돌무더기와 갈라지는 레일을 넘어가세요.'},
+  {x:3350,end:3860,name:'오르막 낙석',hint:'위에서 떨어진 돌이 경사를 따라 굴러옵니다.'},
+  {x:3860,end:5750,name:'첫 내리막 · 좁은 천장',hint:'돌무더기는 점프로 넘고, 낮은 천장 아래는 그대로 통과하세요.'},
+  {x:5750,end:7280,name:'불꽃 틈 · 첫 갈림길',hint:'상단의 좁은 통로와 돌무더기, 하단의 역주행 수레 중 경로를 선택하세요.'},
+  {x:7280,end:8750,name:'막힌 상단 철로 · 레일 파괴',hint:'상단 철로 끝의 고장난 수레를 조심하고 낙석으로 파괴되는 레일을 넘으세요.'},
+  {x:8750,end:11590,name:'용암 상승 · 교차 경사',hint:'각 레일에서 속도와 높이가 달라집니다. 용암 위로 연속 도약하세요.'},
+  {x:11590,end:13420,name:'고지대 불꽃 · 연속 수레',hint:'불꽃을 넘고 속도가 서로 다른 역주행 수레 두 대를 차례로 피하세요.'},
+  {x:13420,end:15020,name:'갈림길 · 붕괴 터널',hint:'상단은 좁은 천장과 돌무더기, 하단은 고장난 수레와 붕괴 레일입니다.'},
+  {x:15020,end:17230,name:'급경사 추격 통로',hint:'오르막에서 빈 수레를 피하고, 내리막의 돌무더기와 끊긴 레일을 넘으세요.'},
+  {x:17230,end:18290,name:'연쇄 낙석 통로',hint:'낙석으로 부서지는 레일과 앞의 돌무더기를 뛰어넘으세요.'},
+  {x:18290,end:20620,name:'굴러오는 돌 · 협곡 갈림길',hint:'굴러오는 돌을 피하고 상단의 좁은 통로나 하단의 불꽃 경로를 선택하세요.'},
+  {x:20620,end:23070,name:'마지막 내리막 판단',hint:'좁아지는 천장 아래는 그대로 통과하고 바닥 불꽃과 용암파도를 넘으세요.'},
+  {x:23070,end:23470,name:'마지막 도약 · 2단',hint:'두 번 연속 점프해 중간 레일에 착지하세요.'},
+  {x:23470,end:EXIT_X,name:'마지막 도약 · 4단',hint:'중간 레일에서 전체 점프권을 회복하고 네 번 연속 점프해 탈출하세요.'}
+];
+const ROOFS=[
+  {rail:'intro',x1:510,x2:1150,clearance:105,intro:true},
+  {rail:'downhill',x1:3890,x2:5380,clearance:315},
+  {rail:'downhill',x1:4700,x2:4810,clearance:90,narrow:true,taper:0},
+  {rail:'over2',x1:6490,x2:6635,clearance:91,narrow:true,taper:45},
+  {rail:'forkHigh',x1:13960,x2:14080,clearance:90,narrow:true,taper:45},
+  {rail:'steep',x1:15445,x2:15555,clearance:91,narrow:true,taper:40},
+  {rail:'rollerHigh',x1:19385,x2:19500,clearance:92,narrow:true,taper:60},
+  {rail:'finalSlope',x1:20660,x2:22120,clearance:300},
+  {rail:'finalSlope',x1:21170,x2:21285,clearance:90,narrow:true,taper:60},
+  {rail:'finalSlope',x1:21990,x2:22110,clearance:90,narrow:true,taper:60}
+];
+const OBSTACLES=[
+  {rail:'approach',x:2200,r:24},
+  {rail:'downhill',x:4140,r:24},{rail:'downhill',x:5050,r:25},
+  {rail:'uphill',x:6320,r:23},{rail:'over2',x:7070,r:24},{rail:'rockledge',x:7700,kind:'cart'},
+  {rail:'forkLow',x:14210,kind:'cart'},{rail:'forkHigh',x:14385,r:24},
+  {rail:'steep',x:16530,r:25},{rail:'shatter',x:18090,r:24},{rail:'roller',x:19740,r:25},{rail:'rollerHigh',x:19910,kind:'cart'}
+];
+const TRAPS=[
+  {id:'break1',type:'impactBreak',rail:'approach',cue:2070,x:2755,x1:2680,x2:2830,delay:.08},
+  {id:'rock1',type:'rock',rail:'rockup',cue:2450,x:3830,delay:.08,dir:-1,fall:true,speed:140},
+  {id:'ember1',type:'ember',rail:'uphill',cue:4560,x:5855,delay:.10,peak:245},
+  {id:'cart1',type:'cart',rail:'uphill',cue:5900,x:7250,delay:.08,speed:210},
+  {id:'break2',type:'impactBreak',rail:'rockdown',cue:7770,x:8435,x1:8350,x2:8510,delay:.08},
+  {id:'fire1',type:'fire',rail:'crest',cue:11680,x:12040,delay:.10,peak:-210},
+  {id:'cart2',type:'cart',rail:'crest',cue:12000,x:13390,delay:.08,speed:510},
+  {id:'cart2b',type:'cart',rail:'forkLow',cue:12610,x:13670,delay:.08,speed:245},
+  {id:'break3',type:'impactBreak',rail:'forkLow',cue:13830,x:14545,x1:14475,x2:14620,delay:.08},
+  {id:'cart3',type:'cart',rail:'steep',cue:15470,x:16650,delay:.08,speed:365},
+  {id:'break4',type:'impactBreak',rail:'shatter',cue:16990,x:17660,x1:17580,x2:17735,delay:.06},
+  {id:'rock3',type:'rock',rail:'roller',cue:17710,x:18950,delay:.08,dir:-1,fall:true,speed:315,maxSpeed:570},
+  {id:'fire5',type:'fire',rail:'roller',cue:20020,x:20420,delay:.08,peak:-138},
+  {id:'fire2',type:'fire',rail:'finalSlope',cue:20550,x:20880,delay:.08,peak:-125},
+  {id:'fire3',type:'fire',rail:'finalSlope',cue:21160,x:21475,delay:.12,peak:5},
+  {id:'fire4',type:'fire',rail:'finalSlope',cue:22110,x:22330,delay:.08,peak:45},
+  {id:'wave',type:'wave',rail:'finalSlope',cue:22410,offset:200,delay:.12,speed:860,end:22840}
+];
+const PICKUP_DATA=[
+  {shaft:'s2',x:346,slot:-1},{shaft:'s3',x:163,slot:-1},{shaft:'s4',x:375,slot:-1},{shaft:'s5',x:126,slot:-1},
+  {rail:'approach',x:1940,slot:-1},{rail:'over1',x:3180,slot:-1},
+  {rail:'downhill',x:3880,slot:-1},{rail:'uphill',x:6020,slot:-1},
+  {rail:'rockdown',x:7340,slot:-1},{rail:'rockdown',x:8620,slot:-1},
+  {rail:'rise2',x:10060,slot:-1},{rail:'rise5',x:11350,slot:-1},
+  {rail:'crest',x:11650,slot:-1},{rail:'forkLow',x:13450,slot:-1},
+  {rail:'steep',x:15060,slot:-1},{rail:'steep',x:16250,slot:-1},
+  {rail:'shatter',x:17295,slot:-1},{rail:'roller',x:18330,slot:-1},{rail:'roller',x:19020,slot:-1},
+  {rail:'roller',x:20220,slot:-1},{rail:'finalSlope',x:20650,slot:-1},
+  {rail:'finalSlope',x:22150,slot:-1},{rail:'finalSlope',x:22955,slot:-1},{rail:'finalB',x:23625,slot:-1}
+];
+function yAt(r,x){
+  const p=r.points;if(x<=r.left)return p[0][1];if(x>=r.right)return p.at(-1)[1];
+  for(let i=1;i<p.length;i++)if(x<=p[i][0])return mix(p[i-1][1],p[i][1],(x-p[i-1][0])/(p[i][0]-p[i-1][0]));
+  return p.at(-1)[1];
+}
+function slopeAt(r,x){
+  const p=r.points;
+  for(let i=1;i<p.length;i++)if(x<p[i][0])return (p[i][1]-p[i-1][1])/(p[i][0]-p[i-1][0]);
+  return 0;
+}
+function routeY(x,r){
+  if(r&&x>=r.left&&x<=r.right)return yAt(r,x);
+  const main=RAILS.find(t=>!t.upper&&x>=t.left&&x<=t.right);
+  if(main)return yAt(main,x);
+  const previous=RAILS.findLast(t=>!t.upper&&t.right<x),next=RAILS.find(t=>!t.upper&&t.left>x);
+  if(previous&&next)return mix(yAt(previous,previous.right),yAt(next,next.left),(x-previous.right)/(next.left-previous.right));
+  if(previous)return yAt(previous,previous.right);if(next)return yAt(next,next.left);return 260;
+}
+function ceilingAt(x){
+  let y=routeY(x)-390+Math.sin(x/170)*9+Math.sin(x/61)*5;
+  for(const r of RAILS){
+    if(!r.upper||x<r.left-150||x>r.right+150)continue;
+    const blend=clamp(1-Math.max(r.left-x,x-r.right,0)/150,0,1);
+    y=Math.min(y,mix(y,yAt(r,x)-275,blend));
+  }
+  for(const roof of ROOFS){
+    const taper=roof.taper??(roof.intro?0:40),outside=Math.max(roof.x1-x,x-roof.x2,0);
+    if(outside>taper)continue;
+    const blend=taper===0?1:1-outside/taper;
+    y=Math.max(y,mix(y,yAt(BY_ID[roof.rail],x)-roof.clearance,blend));
+  }
+  return y;
+}
+function sectionFor(s){return s.phase==='shaft'?SECTIONS[0]:SECTIONS.slice(1).findLast(a=>s.player.x>=a.x)||SECTIONS[1];}
+function rng(s){s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0;return s.seed/4294967296;}
+function createRun(seed=41722){
+  return {seed:seed>>>0,time:0,tick:0,phase:'shaft',mode:'running',reason:'',rights:[1,1,1,1],lastSlot:3,jumps:0,autoJumps:0,
+    player:{x:340,y:SHAFT_BASE,dir:-1,vy:0,speed:SHAFT_SPEED,ground:true,air:false,rail:null,lastJump:-100},
+    shaftLava:SHAFT_BASE+70,shaftLevel:0,cartTime:0,chaseX:-100,collapseX:-100,collapseSpeed:COLLAPSE_VISIBLE_SPEED,riseAt:0,riseY:LAVA_BASE,
+    cameraX:420,cartBoost:0,sideBlocked:false,sideFlash:0,cartHeadFlash:0,cartHeadBumps:0,sideBumps:0,
+    triggers:{},breaks:{},hazards:[],debris:[],lastDebris:0,collapsed:new Uint8Array(totalRailTiles),landedIntro:false,flash:0,bumpFlash:0,headBumps:0,
+    pickups:PICKUP_DATA.map(a=>({...a,y:a.shaft?SHELVES.find(f=>f.id===a.shaft).y-23:yAt(BY_ID[a.rail],a.x)-24,collected:false}))};
+}
+function fail(s,why){if(s.mode==='running'){s.mode='dead';s.reason=why;}}
+function recover(s,slot=-1){
+  if(slot<0){s.rights=[1,1,1,1];}else s.rights[slot]=1;
+  s.flash=s.time+.28;
+}
+function canJump(s){const p=s.player;return s.mode==='running'&&(s.phase==='shaft'||s.landedIntro)&&(p.ground||p.air)&&s.rights.some(Boolean)&&s.time-p.lastJump>.115;}
+function jump(s,slot=-1){
+  if(!canJump(s))return false;
+  if(slot<0)for(let i=1;i<=4;i++){const next=(s.lastSlot+i)%4;if(s.rights[next]){slot=next;break;}}
+  if(!s.rights[slot])return false;
+  const p=s.player;p.vy=-(s.phase==='shaft'?SHAFT_JUMP:CART_JUMP);p.ground=false;p.air=true;p.rail=null;p.lastJump=s.time;
+  s.lastSlot=slot;s.rights[slot]=0;s.jumps++;return true;
+}
+function collectible(s,half,height){
+  const p=s.player;for(const item of s.pickups){
+    if(item.collected||((s.phase==='shaft')!==!!item.shaft))continue;
+    if(s.phase==='cart'&&p.rail!==item.rail)continue;
+    if(Math.abs(p.x-item.x)>half+14||item.y+13<p.y-height||item.y-13>p.y)continue;
+    if(item.slot<0?s.rights.every(Boolean):s.rights[item.slot])continue;
+    item.collected=true;recover(s,item.slot);
+  }
+}
+function boardCart(s){
+  s.phase='cart';s.cartTime=s.time;s.chaseX=-100;s.collapseX=-100;s.lastDebris=420;
+  s.cameraX=420;s.cartBoost=0;
+  // 큰 동굴의 수위는 수레 탑승 전부터 계속 상승하므로 여기서 초기화하지 않습니다.
+  Object.assign(s.player,{x:420,y:10,dir:1,vy:0,speed:315,ground:true,air:false,rail:'intro',lastJump:-100});
+}
+function stepShaft(s,dt){
+  const p=s.player,oldX=p.x,oldY=p.y;
+  let x=p.x+p.dir*SHAFT_SPEED*dt;
+  if(x<=LEFT+PLAYER_HALF){x=LEFT+PLAYER_HALF;p.dir=1;}
+  if(x>=RIGHT-PLAYER_HALF){
+    if(p.ground&&p.y===SHAFT_EXIT){boardCart(s);return;}
+    x=RIGHT-PLAYER_HALF;p.dir=-1;
+  }
+  // 처음 상승하는 방의 발판은 일반 고체 지형으로 옆과 아랫면도 막습니다.
+  for(const f of SHAFT_SOLIDS){
+    if(oldY<=f.y||oldY-PLAYER_HEIGHT>=f.y+f.depth)continue;
+    if(x>oldX&&oldX+PLAYER_HALF<=f.x1+.05&&x+PLAYER_HALF>=f.x1){x=f.x1-PLAYER_HALF;p.dir=-1;break;}
+    if(x<oldX&&oldX-PLAYER_HALF>=f.x2-.05&&x-PLAYER_HALF<=f.x2){x=f.x2+PLAYER_HALF;p.dir=1;break;}
+  }
+  p.x=x;p.vy+=SHAFT_GRAVITY*dt;p.y+=p.vy*dt;p.ground=false;
+  if(p.vy<0){
+    let underside=p.y-PLAYER_HEIGHT<SHAFT_CEILING?SHAFT_CEILING:-Infinity;
+    for(const f of SHAFT_SOLIDS){
+      const bottom=f.y+f.depth;
+      if(p.x+PLAYER_HALF>f.x1&&p.x-PLAYER_HALF<f.x2&&oldY-PLAYER_HEIGHT>=bottom-.05&&p.y-PLAYER_HEIGHT<=bottom)
+        underside=Math.max(underside,bottom);
+    }
+    if(underside>-Infinity){
+      p.y=underside+PLAYER_HEIGHT;p.vy=230;s.bumpFlash=s.time+.25;s.headBumps++;
+    }
+  }else{
+    let landing=Infinity;
+    for(const f of SHAFT_SOLIDS)if(oldY<=f.y+.05&&p.y>=f.y&&p.x+PLAYER_HALF>f.x1&&p.x-PLAYER_HALF<f.x2)landing=Math.min(landing,f.y);
+    if(landing<Infinity){p.y=landing;p.vy=0;p.ground=true;p.air=false;s.shaftLevel=Math.max(s.shaftLevel,SHAFT_HEIGHTS.indexOf(landing));}
+  }
+  // 빠르게 올라가더라도 용암이 화면 아래 가까이 따라 올라오도록 상승 속도를 조절합니다.
+  s.shaftLava-=clamp(48+Math.max(0,s.shaftLava-p.y-170)*.23,48,112)*dt;
+  if(p.y>=s.shaftLava){fail(s,'수직 통로의 용암이 따라잡았습니다.');return;}
+  collectible(s,PLAYER_HALF,PLAYER_HEIGHT);
+}
+function surfaceAt(s,x){return s.riseAt===null?LAVA_BASE:s.riseY;}
+function collapseTile(r,x){return r.tileOffset+clamp(Math.floor(x/COLLAPSE_SPACING)-r.tileStart,0,r.tileCount-1);}
+function railBroken(s,r,x){
+  return !!s.collapsed[collapseTile(r,x)]||TRAPS.some(t=>t.x1!==undefined&&t.rail===r.id&&s.breaks[t.id]!==undefined&&s.time>=s.breaks[t.id]&&x>t.x1&&x<t.x2);
+}
+function activeRail(s,r,x){
+  return !r.hazardOnly&&x>=r.left-.01&&x<=r.right+.01&&!railBroken(s,r,x);
+}
+function cartCameraLeft(s){return Math.min(s.cameraX-CART_VIEW_BEHIND,EXIT_X+170-W/VIEW_SCALE);}
+function collapseSpeed(s){
+  const p=s.player,gap=p.x-s.collapseX;
+  // 화면 바깥에 있는 동안에만 추격 거리를 조정합니다. 화면에 가까워지면 고정 속도에 부드럽게 연결됩니다.
+  const hidden=cartCameraLeft(s)-s.collapseX-COLLAPSE_OFFSCREEN_PAD;
+  if(hidden<=0)return COLLAPSE_VISIBLE_SPEED;
+  const current=p.rail?slopeAt(BY_ID[p.rail],p.x):(routeY(p.x+80)-routeY(p.x-80))/160;
+  const upcoming=Math.min((routeY(p.x+430)-routeY(p.x+100))/330,(routeY(p.x+820)-routeY(p.x+430))/390);
+  const targetGap=current<-.12||upcoming<-.12?500:current>.13?1100:940;
+  const catchUp=clamp(p.speed+(gap-targetGap)*1.5,270,1030);
+  return mix(COLLAPSE_VISIBLE_SPEED,catchUp,clamp(hidden/85,0,1));
+}
+function updateChase(s,dt){
+  const p=s.player;
+  s.collapseSpeed=collapseSpeed(s);
+  s.collapseX+=s.collapseSpeed*dt;s.chaseX=s.collapseX-115;
+  while(s.lastDebris+COLLAPSE_SPACING<s.collapseX){
+    s.lastDebris+=COLLAPSE_SPACING;
+    const x=s.lastDebris,size=20+rng(s)*13;
+    const targets=RAILS.filter(r=>x+size>=r.left&&x-size<=r.right).map(r=>{
+      const contactX=clamp(x,r.left,r.right);return {x:contactX,y:yAt(r,contactX),tile:collapseTile(r,contactX)};
+    });
+    s.debris.push({x,y:ceilingAt(x)-14,vy:180,at:s.time,turn:(rng(s)-.5)*3,size,targets,ceiling:true});
+  }
+  const debris=[];
+  for(const d of s.debris){
+    const oldY=d.y;d.vy=Math.min(1250,d.vy+1450*dt);d.y+=d.vy*dt;
+    if(d.ceiling){
+      // 해당 암반의 아래쪽이 레일 높이를 지나는 순간에만 레일 조각을 파괴합니다.
+      for(const {x,y,tile} of d.targets){
+        if(!s.collapsed[tile]&&oldY+d.size<y&&d.y+d.size>=y){
+          s.collapsed[tile]=1;
+          debris.push({x,y,vy:Math.max(100,d.vy*.38),at:s.time,turn:(rng(s)-.5)*4,size:14,ceiling:false});
+        }
+      }
+    }
+    if(d.y-d.size<surfaceAt(s,d.x)&&s.time-d.at<2.6)debris.push(d);
+  }
+  s.debris=debris;
+  if(p.x-s.collapseX<36)fail(s,'뒤에서 무너지는 천장에 붙잡혔습니다.');
+}
+function cartSpeed(p,r,dt){
+  const slope=slopeAt(r,p.x);
+  const target=clamp(CART_CRUISE+slope*850,CART_MIN,CART_MAX);
+  p.speed=clamp(p.speed+(target-p.speed)*2.9*dt,CART_MIN,CART_MAX);
+}
+function stepCartMovement(s,dt){
+  const p=s.player,oldX=p.x,oldY=p.y;
+  if(p.ground&&p.rail){
+    let r=BY_ID[p.rail];cartSpeed(p,r,dt);
+    const x=p.x+(p.speed+s.cartBoost)*dt;
+    if(x>r.right&&r.next){
+      const next=BY_ID[r.next];
+      if(activeRail(s,next,x)){p.x=x;p.y=yAt(next,x);p.rail=next.id;p.vy=0;return;}
+    }
+    if(activeRail(s,r,x)){p.x=x;p.y=yAt(r,x);p.vy=0;return;}
+    if(r.auto&&x>r.right){
+      p.x=r.right;p.y=yAt(r,r.right);p.vy=-970;p.speed=Math.max(620,p.speed);p.ground=false;p.air=true;p.rail=null;s.autoJumps++;return;
+    }
+    p.ground=false;p.air=false;p.rail=null;p.vy=0;
+  }
+  p.x+=(p.speed+s.cartBoost)*dt;p.vy+=CART_GRAVITY*dt;p.y+=p.vy*dt;
+  if(p.vy>=0){
+    let landing=null,landingY=Infinity;
+    for(const r of RAILS){
+      if(!activeRail(s,r,p.x))continue;
+      const y0=yAt(r,oldX),y1=yAt(r,p.x);
+      if(oldY<=y0+.2&&p.y>=y1&&y1<landingY){landing=r;landingY=y1;}
+    }
+    if(landing){
+      // 경사진 레일에 착지하면 낙하 운동량 일부가 레일 방향의 속도로 전달됩니다.
+      const slope=slopeAt(landing,p.x),tangent=(p.speed+p.vy*slope)/(1+slope*slope);
+      p.speed=clamp(mix(p.speed,tangent,.65),CART_MIN,CART_MAX);
+      p.y=landingY;p.vy=0;p.ground=true;p.air=false;p.rail=landing.id;
+      if(landing.id==='approach'&&!s.landedIntro){
+        s.landedIntro=true;s.collapseX=p.x-500;s.chaseX=s.collapseX-115;s.lastDebris=(Math.floor(s.collapseX/COLLAPSE_SPACING)-6+.5)*COLLAPSE_SPACING;
+      }
+    }
+  }
+}
+function cartCeilingY(x){return Math.max(ceilingAt(x-CART_HALF),ceilingAt(x),ceilingAt(x+CART_HALF));}
+function resolveCartCeiling(s,oldX,oldY){
+  const p=s.player,oldHead=oldY-CART_HEIGHT,oldRoof=cartCeilingY(oldX);
+  let roof=cartCeilingY(p.x),blocked=false;
+  if(p.y-CART_HEIGHT<roof&&p.x>oldX+.01&&oldHead>=oldRoof-.1&&oldHead<roof&&roof-oldRoof>Math.max(1.5,(p.x-oldX)*.65)){
+    // 왼쪽에서 천장 벽면을 만나면 수레만 충돌 직전의 위치에 멈춥니다.
+    let lo=oldX,hi=p.x;
+    for(let i=0;i<10;i++){const mid=(lo+hi)/2;if(cartCeilingY(mid)<=oldHead)lo=mid;else hi=mid;}
+    p.x=lo;blocked=true;
+    if(p.ground&&p.rail)p.y=yAt(BY_ID[p.rail],p.x);
+    if(!s.sideBlocked)s.sideBumps++;
+    s.sideFlash=s.time+.35;roof=cartCeilingY(p.x);
+  }
+  if(p.y-CART_HEIGHT<roof){
+    // 아래에서 닿으면 머리를 천장 아랫면에 맞추고 수레를 아래로 떨어뜨립니다.
+    p.y=roof+CART_HEIGHT;p.vy=Math.max(p.vy,175);p.ground=false;p.air=true;p.rail=null;
+    s.cartHeadFlash=s.time+.30;s.cartHeadBumps++;
+  }
+  s.sideBlocked=blocked;
+  return blocked;
+}
+function playerBox(s){const p=s.player;return {x:p.x-CART_HALF,y:p.y-CART_HEIGHT,w:CART_HALF*2,h:CART_HEIGHT};}
+function rectHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+function circleHit(a,x,y,r){const dx=x-clamp(x,a.x,a.x+a.w),dy=y-clamp(y,a.y,a.y+a.h);return dx*dx+dy*dy<r*r;}
+function pilePieces(o){
+  const rail=BY_ID[o.rail];
+  return [[-19,.66],[0,1],[19,.69]].map(([offset,scale])=>{
+    const x=o.x+offset,r=o.r*scale;return {x,y:yAt(rail,x)-r,r};
+  });
+}
+function moveToPreviousRail(h,rail){
+  const previous=RAILS.find(r=>r.next===rail.id&&!r.upper&&Math.abs(r.right-rail.left)<1);
+  if(!previous)return false;
+  h.rail=previous.id;return true;
+}
+function fireFromLava(s,x,peak){
+  const y=surfaceAt(s,x)-17;
+  peak-=liftAt(x);
+  return {type:'fire',x,y,vy:-Math.sqrt(2*1000*Math.max(25,y-peak)),r:17,age:0};
+}
+function spawnTrap(s,t){
+  const r=BY_ID[t.rail];
+  if(t.type==='cart')s.hazards.push({id:t.id,type:'cart',x:t.x,y:yAt(r,t.x),rail:r.id,v:t.speed,fast:t.speed>=330});
+  if(t.type==='rock'){
+    const origin=BY_ID[t.source]||r;
+    s.hazards.push({id:t.id,type:'rock',x:t.x,y:yAt(origin,t.x)-24-(t.fall?220:0),rail:origin.id,landRail:r.id,v:t.speed,maxSpeed:t.maxSpeed??440,fast:t.speed>=280,vy:70,r:24,dir:t.dir,angle:0,falling:!!t.fall,fixedX:!!t.fall});
+  }
+  if(t.type==='fire')s.hazards.push(fireFromLava(s,t.x,t.peak));
+  if(t.type==='impactBreak'||t.type==='ember'){
+    s.hazards.push({type:'impact',id:t.id,rail:r.id,x:t.x,y:ceilingAt(t.x)-20,vy:70,r:25,angle:0,peak:t.peak,breaks:t.type==='impactBreak',impacted:false});
+  }
+  if(t.type==='wave'){
+    const x=s.player.x-t.offset;
+    s.hazards.push({type:'wave',x,y:routeY(x,r),rail:r.id,v:t.speed,end:t.end});
+  }
+}
+function updateTraps(s,dt){
+  const p=s.player;
+  // 모든 장애물은 첫 자동 착지 이후에만 움직입니다.
+  if(!s.landedIntro)return;
+  for(const t of TRAPS){
+    if(s.triggers[t.id]===undefined&&p.x>=t.cue){
+      s.triggers[t.id]=s.time;
+    }
+    if(typeof s.triggers[t.id]==='number'&&s.time>=s.triggers[t.id]+t.delay){
+      spawnTrap(s,t);s.triggers[t.id]='done';
+    }
+  }
+  const hit=playerBox(s),surviving=[];
+  for(const h of s.hazards){
+    let alive=true,collision=false,why='';
+    if(h.type==='cart'){
+      const r=BY_ID[h.rail];h.x-=h.v*dt;
+      alive=h.x>=r.left||moveToPreviousRail(h,r);h.y=yAt(BY_ID[h.rail],h.x);
+      alive=alive&&h.x>s.collapseX&&!railBroken(s,BY_ID[h.rail],h.x);
+      collision=alive&&rectHit(hit,{x:h.x-24,y:h.y-34,w:48,h:34});why='역주행하는 빈 수레와 충돌했습니다.';
+    }
+    if(h.type==='rock'){
+      const r=BY_ID[h.rail],landing=BY_ID[h.landRail];
+      if(h.falling){
+        if(!h.fixedX)h.x+=h.dir*h.v*dt;
+        h.vy+=1100*dt;h.y+=h.vy*dt;
+        if(h.x>=landing.left&&h.x<=landing.right&&h.y+h.r>=yAt(landing,h.x)){
+          h.rail=landing.id;h.y=yAt(landing,h.x)-h.r;h.falling=false;h.fixedX=false;
+        }
+      }else{
+        h.v=clamp(h.v+(h.dir*slopeAt(r,h.x)*420+8)*dt,110,h.maxSpeed);h.x+=h.dir*h.v*dt;
+        if(h.x<r.left||h.x>r.right){
+          if(h.dir<0&&moveToPreviousRail(h,r))h.y=yAt(BY_ID[h.rail],h.x)-h.r;
+          else if(h.dir>0&&r.id!==h.landRail){h.falling=true;h.vy=30;}
+          else alive=false;
+        }else h.y=yAt(r,h.x)-h.r;
+      }
+      h.angle+=h.dir*h.v*dt/h.r;
+      alive=alive&&h.y-h.r<surfaceAt(s,h.x)&&h.x>s.collapseX;
+      collision=alive&&circleHit(hit,h.x,h.y,h.r);why='굴러오는 돌에 맞았습니다.';
+    }
+    if(h.type==='fire'){
+      h.age+=dt;h.vy+=1000*dt;h.y+=h.vy*dt;
+      alive=h.age<3.2&&!(h.vy>0&&h.y+h.r>=surfaceAt(s,h.x));collision=alive&&circleHit(hit,h.x,h.y,h.r);why='용암에서 솟는 불 구체에 맞았습니다.';
+    }
+    if(h.type==='impact'){
+      h.vy=Math.min(900,h.vy+1250*dt);h.y+=h.vy*dt;h.angle+=dt*2;
+      if(h.breaks&&!h.impacted&&h.y+h.r>=yAt(BY_ID[h.rail],h.x)){
+        h.impacted=true;s.breaks[h.id]=s.time;
+      }
+      alive=h.y-h.r<surfaceAt(s,h.x);collision=alive&&circleHit(hit,h.x,h.y,h.r);why='떨어지는 돌에 맞았습니다.';
+      if(!alive&&!h.breaks)surviving.push(fireFromLava(s,h.x,h.peak));
+    }
+    if(h.type==='wave'){
+      h.x+=h.v*dt;h.y=routeY(h.x,BY_ID[h.rail]);
+      alive=h.x<h.end;collision=alive&&rectHit(hit,{x:h.x-43,y:h.y-53,w:86,h:53});why='뒤에서 밀려온 용암파도를 넘지 못했습니다.';
+    }
+    if(collision){fail(s,why);return;}
+    if(alive)surviving.push(h);
+  }
+  s.hazards=surviving;
+}
+function step(s,dt=DT){
+  if(s.mode!=='running')return;
+  s.tick++;s.time+=dt;
+  s.riseY=LAVA_BASE-(s.time-s.riseAt)*LAVA_RISE_SPEED;
+  if(s.phase==='shaft'){stepShaft(s,dt);return;}
+  const p=s.player,oldX=p.x,oldY=p.y,lag=Math.max(0,s.cameraX-oldX);
+  s.cartBoost=Math.min(220,lag*2.8,lag/dt);
+  stepCartMovement(s,dt);
+  const sideHit=resolveCartCeiling(s,oldX,oldY);
+  // 카메라는 지형에 따른 정상 속도로 전진하고, 충돌이 끝난 수레만 부족한 거리를 보정합니다.
+  s.cameraX=sideHit||lag>.01?Math.max(p.x,s.cameraX+p.speed*dt):p.x;
+  if(p.x+CART_HALF<cartCameraLeft(s)){fail(s,'수레가 천장 옆면에 밀려 화면 밖으로 떨어졌습니다.');return;}
+  if(s.landedIntro)updateChase(s,dt);
+  if(s.mode!=='running')return;
+  if(p.y>=surfaceAt(s,p.x)){fail(s,'수레가 용암에 빠졌습니다.');return;}
+  const hit=playerBox(s);
+  for(const obstacle of OBSTACLES){
+    if(Math.abs(p.x-obstacle.x)>CART_HALF+47)continue;
+    const track=BY_ID[obstacle.rail];
+    // 위쪽 발판의 장애물은 해당 발판 높이에 도달한 캐릭터와 충돌합니다.
+    if(track.upper&&p.y>yAt(track,p.x)+8)continue;
+    const y=yAt(track,obstacle.x);
+    const collision=obstacle.kind==='cart'?rectHit(hit,{x:obstacle.x-27,y:y-34,w:54,h:34}):pilePieces(obstacle).some(o=>circleHit(hit,o.x,o.y,o.r));
+    if(collision){fail(s,obstacle.kind==='cart'?'고장난 수레와 충돌했습니다.':'돌무더기와 충돌했습니다.');return;}
+  }
+  collectible(s,CART_HALF,CART_HEIGHT);
+  updateTraps(s,dt);
+  if(s.mode==='running'&&p.x>=EXIT_X&&p.ground&&p.rail==='exit'){s.mode='clear';s.reason='모두 무너지는 광산에서 탈출했습니다!';}
+}
+const GUIDE_SEED=41722;
+// 각 입력은 실제 클리어 경로에서 기록한 [프레임, 플레이어 색상 슬롯]입니다.
+const GUIDE_INPUTS=[16,0,96,1,174,2,184,3,254,0,364,1,438,2,647,3,703,0,749,1,791,2,849,3,923,0,975,1,1011,2,1119,3,1211,0,1273,1,1309,2,1349,3,1389,0,1435,1,1463,2,1503,3,1591,0,1667,1,1727,2,1811,3,1859,0,2049,1,2109,2,2169,3,2209,0,2247,1,2313,2,2459,3,2519,0,2589,1,2669,2,2741,3,2791,0,2859,1,2895,2,2959,3,3003,0,3047,1,3087,2];
+if(typeof module!=='undefined')module.exports={createRun,step,jump,canJump,RAILS,BY_ID,SHELVES,SECTIONS,TRAPS,GUIDE_SEED,GUIDE_INPUTS,yAt,DT};
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const ui=Object.fromEntries(['board','phase','time','speed-value','danger-distance','rights','stock','notice','section','hint','game','overlay','result-title','result-text','result-action','status','players','jump','guide','speed','map','pause','restart','zoom','current','overview','fullmap','map-scroll','map-nav'].map(id=>[id,$(id)]));
+let run=createRun(),ctx=ui.game.getContext('2d'),ready=true,paused=false,guide=false,guideIndex=0,fullMap=false,last=null,acc=0;
+let viewCamera=null,drawScale=VIEW_SCALE;
+const MAP_LEFT=-100,MAP_RIGHT=EXIT_X+170,MAP_TOP=-2050,MAP_BOTTOM=1500;
+let guideWaterProfile=null;
+function waterProfile(){
+  if(guideWaterProfile)return guideWaterProfile;
+  const sample=createRun();let input=0,lastX=-Infinity;const points=[];
+  while(sample.mode==='running'&&sample.tick<8000){
+    if(GUIDE_INPUTS[input]===sample.tick){jump(sample,GUIDE_INPUTS[input+1]);input+=2;}
+    step(sample);
+    if(sample.phase==='cart'&&(sample.player.x-lastX>=100||sample.mode==='clear')){
+      lastX=sample.player.x;points.push([lastX,sample.riseY]);
+    }
+  }
+  guideWaterProfile=points;return points;
+}
+function fill(x,y,w,h,c,stroke){ctx.fillStyle=c;ctx.fillRect(x,y,w,h);if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.4;ctx.strokeRect(x,y,w,h);}}
+function line(x1,y1,x2,y2,c,width=1,dash=[]){ctx.save();ctx.strokeStyle=c;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();}
+function poly(points,c,stroke){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=c;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.6;ctx.stroke();}}
+function circle(x,y,r,c,stroke){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
+function label(x,y,value,c='#d2e0df',size=15,align='center'){ctx.font='bold '+size+'px "Malgun Gothic",sans-serif';ctx.fillStyle=c;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(value,x,y);}
+function diamond(x,y,r,c,stroke){poly([[x,y-r],[x+r,y],[x,y+r],[x-r,y]],c,stroke);}
+function spike(x,y,r,c='#bda99b'){poly([[x-r,y],[x+r,y],[x,y+r*1.7]],c,'#e6d0b1');}
+function drawLava(x1,x2,y,bottom,t,caption=false,map=false){
+  fill(x1,y,x2-x1,bottom-y,'#7f2c27');fill(x1,y,x2-x1,12,'#ed7446');
+  for(let x=Math.floor(x1/44)*44;x<x2;x+=44){if(x<x1)continue;line(x,y+8+Math.sin(x*.03+t*4)*2,Math.min(x+27,x2),y+8,'#ffb25c',2);}
+  if(caption)label((x1+x2)/2,y+24,'용암','#ffd29a',map?32:15);
+}
+function drawCave(s,left,right,top,bottom,map){
+  fill(left,top,right-left,bottom-top,'#27343e');
+  const collapsed=!map&&s.landedIntro?s.collapseX:-Infinity;
+  for(let x=Math.floor(left/250)*250;x<right;x+=250){
+    const y=ceilingAt(Math.max(RIGHT,x));
+    poly([[x,y],[x+118,y+48],[x+101,y+210],[x+58,y+260],[x+12,y+167]],'#303e47');
+    line(x+15,y+28,x+15,bottom,'#34434b',2);
+  }
+  // 암반 천장의 실제 윤곽을 레일 높이와 같은 월드 좌표로 그립니다.
+  const start=Math.max(left-32,RIGHT,collapsed);
+  if(start<right){
+    const xs=[];for(let x=start;x<right+24;x+=24)xs.push(x);
+    for(const roof of ROOFS)if(roof.taper===0){for(const x of [roof.x1-.01,roof.x1,roof.x2,roof.x2+.01])if(x>start&&x<right+24)xs.push(x);}
+    const edge=xs.sort((a,b)=>a-b).map(x=>[x,ceilingAt(x)]);
+    poly([[start,top-30],[right+30,top-30],...edge.slice().reverse()],'#36434a','#869098');
+    for(let i=0;i<edge.length-2;i+=3){
+      const [x,y]=edge[i],end=edge[i+2];line(x,y-7,end[0],end[1]-7,'#596971',2);
+      line(x+12,y-8,x+3,y-35,'#45555e',2);
+    }
+  }
+}
+function drawShaft(s,map=false){
+  const roof=SHAFT_CEILING-35,bottom=SHAFT_BASE+88;
+  fill(LEFT-55,roof,55,bottom-roof,'#69493c','#a97a55');
+  fill(LEFT,SHAFT_CEILING,RIGHT-LEFT,bottom-SHAFT_CEILING,'#2e2a31');
+  fill(LEFT-3,roof,RIGHT-LEFT+58,35,'#69493c','#a97a55');
+  // 최상층 오른쪽은 수레 레일로 이어지는 실제 출구입니다.
+  fill(RIGHT,24,55,bottom-24,'#69493c','#a97a55');
+  for(let y=SHAFT_CEILING+65;y<bottom;y+=64){
+    line(LEFT-55,y,LEFT,y,'#9d6549',2);if(y>24)line(RIGHT,y,RIGHT+55,y,'#9d6549',2);
+    line(LEFT,y,RIGHT,y,'#403843',1);
+  }
+  for(const f of SHELVES){
+    fill(f.x1,f.y,f.x2-f.x1,f.depth,'#a66a3d','#dcaa74');
+    line(f.x1,f.y,f.x2,f.y,'#e2b181',2);
+    if(f.id!=='s0'){
+      const wall=f.x1===LEFT?f.x1:f.x2,end=f.x1===LEFT?f.x2-18:f.x1+18;
+      line(wall,f.y+44,end,f.y+f.depth,'#76513b',6);
+    }
+  }
+  for(const box of SHAFT_BOXES){
+    fill(box.x1,box.y,box.x2-box.x1,box.depth,'#b27748','#e0b284');
+    line(box.x1+4,box.y+4,box.x2-4,box.y+box.depth-4,'#765038',4);
+    line(box.x2-4,box.y+4,box.x1+4,box.y+box.depth-4,'#765038',4);
+  }
+  drawLava(LEFT,RIGHT,map?SHAFT_BASE+52:s.shaftLava,bottom,s.time,true,map);
+  if(map||s.phase==='shaft')drawCart(420,SHAFT_EXIT);
+  label((LEFT+RIGHT)/2,SHAFT_CEILING+20,'수직 용암 통로','#eacb85',map?28:18);
+  line(RIGHT-4,10,RIGHT+50,10,'#f2cb7c',3,[6,5]);
+  label(RIGHT+28,-16,'수레 탑승 →','#f5d886',map?28:15,'left');
+}
+function isMissing(s,r,x,map){
+  if(map)return false;
+  return railBroken(s,r,x);
+}
+function drawRail(s,r,left,right,map=false){
+  const start=Math.max(r.left,left-30),end=Math.min(r.right,right+30);
+  if(end<start)return;
+  // 실제 지형의 직선 구간 전체를 연속된 선으로 그리고, 끊어진 부분만 비웁니다.
+  const stroke=r.hazardOnly?'#d1b19a':r.upper?'#88c9c4':'#aebfc3',bed=r.upper?'#547a78':'#657881';
+  for(let i=1;i<r.points.length;i++){
+    const a=Math.max(start,r.points[i-1][0]),b=Math.min(end,r.points[i][0]);if(b<=a)continue;
+    let spanStart=null;
+    const drawSpan=(x1,x2)=>{line(x1,yAt(r,x1)+6,x2,yAt(r,x2)+6,bed,8);line(x1,yAt(r,x1),x2,yAt(r,x2),stroke,3);};
+    for(let x=a;x<b;){
+      const z=Math.min(b,x+12),missing=isMissing(s,r,(x+z)/2,map);
+      if(!missing&&spanStart===null)spanStart=x;
+      if(missing&&spanStart!==null){drawSpan(spanStart,x);spanStart=null;}
+      if(z===b&&spanStart!==null)drawSpan(spanStart,z);
+      x=z;
+    }
+    const slope=(r.points[i][1]-r.points[i-1][1])/(r.points[i][0]-r.points[i-1][0]);
+    for(let x=Math.ceil(a/24)*24;x<b;x+=24){
+      if(isMissing(s,r,x,map))continue;const y=yAt(r,x);
+      line(x+slope*4,y-1,x-slope*4,y+10,'#d2d7cb',2.3);
+    }
+  }
+  if(map&&r.upper)label((r.left+r.right)/2,yAt(r,(r.left+r.right)/2)-30,r.label,'#b5e4d5',24);
+}
+function drawRoof(s,roof,map){
+  if(!roof.narrow||(!map&&roof.x2<s.collapseX))return;
+  const mid=(roof.x1+roof.x2)/2;
+  label(mid,ceilingAt(mid)-23,'좁은 천장 · 아래 통과','#e6d0ac',map?26:15);
+}
+function drawObstacles(left,right,map){
+  for(const o of OBSTACLES){
+    if(o.x+48<left||o.x-48>right)continue;
+    const y=yAt(BY_ID[o.rail],o.x);
+    if(o.kind==='cart'){
+      ctx.save();ctx.translate(o.x,y);ctx.rotate(-.15);drawCart(0,0);line(-17,-28,13,-10,'#51463f',4);line(12,-28,-7,-12,'#51463f',3);ctx.restore();
+      label(o.x,y-52,'고장난 수레','#e8c7a2',map?25:14);
+    }else{
+      for(const stone of pilePieces(o)){
+        const {x,y:sy,r}=stone;
+        poly([[x-r,sy+r*.72],[x-r*.93,sy-r*.22],[x-r*.34,sy-r],[x+r*.55,sy-r*.77],[x+r,sy-r*.05],[x+r*.78,sy+r]],'#90877b','#cfbaa1');
+        line(x-r*.33,sy-r*.55,x+r*.17,sy+r*.28,'#656058',2);
+      }
+      label(o.x,y-o.r*2-13,'돌무더기','#e8c7a2',map?25:14);
+    }
+  }
+}
+function drawTrapMarkers(s,left,right,map){
+  for(const t of TRAPS){
+    if(t.x1!==undefined){
+      if(t.x2<left||t.x1>right)continue;
+      const broken=s.breaks[t.id],age=broken===undefined?-1:s.time-broken;
+      if(map||age<0){
+          const warned=s.triggers[t.id]!==undefined;
+          for(let x=t.x1+10;x<t.x2;x+=24){
+            const y=yAt(BY_ID[t.rail],x);line(x-8,y-7,x+8,y+9,warned?'#f4a967':'#739eea',4);line(x+8,y-7,x-8,y+9,warned?'#ed7954':'#94c8ff',2);
+          }
+      }else if(age<1.1)for(let x=t.x1+10;x<t.x2;x+=24){
+          const y=yAt(BY_ID[t.rail],x)+age*age*240;ctx.save();ctx.translate(x,y);ctx.rotate(age*1.9);fill(-9,-5,18,10,'#a69981','#e5b58a');ctx.restore();
+      }
+      const mid=(t.x1+t.x2)/2;
+      label(mid,yAt(BY_ID[t.rail],mid)-44,t.type==='impactBreak'?'낙석에 파괴되는 레일':age>=0?'붕괴 구간':'무너지는 레일','#ffb480',map?27:15);
+    }
+    const x=t.type==='wave'&&!map?s.player.x-t.offset:(t.x??t.cue+250);
+    if(x<left-100||x>right+100)continue;
+    const state=s.triggers[t.id],pending=typeof state==='number';
+    if(!map&&(!pending||t.type==='cart'||t.type==='rock'))continue;
+    const y=routeY(x,BY_ID[t.rail]);
+    const name={cart:t.speed>=330?'빠른 역주행 수레 ←':'역주행 수레 ←',rock:t.speed>=280?'빠른 낙석 ←':'굴러오는 돌 ←',fire:'용암 불꽃',ember:'낙석 → 불꽃',impactBreak:'낙석 ↓',wave:'후방 용암파도 →'}[t.type];
+    const c=map?'#ecb17c':'#ffc67e';
+    if(['fire','ember','impactBreak'].includes(t.type)){line(x,t.type==='fire'?y-110:ceilingAt(x),x,y+95,c,2,[8,8]);}
+    poly([[x,y-58],[x-11,y-38],[x+11,y-38]],'#c86b48','#fbd5a4');
+    label(x,y-76,map?name:'위험 · '+name,c,map?30:15);
+  }
+}
+function drawPickups(s,left,right,map){
+  for(const item of s.pickups){
+    if(item.x<left-20||item.x>right+20||(!map&&item.collected))continue;
+    if(!map&&item.shaft&&s.phase==='cart')continue;
+    const r=map?17:12,c=item.slot<0?'#ebcd76':COLORS[item.slot];
+    diamond(item.x,item.y,r,c,'#f4e7c6');label(item.x,item.y+1,'+','#51452e',map?23:16);
+  }
+}
+function drawCart(x,y,enemy=false,fast=false){
+  const c=enemy?(fast?'#de654c':'#bd7169'):'#b39a77',edge=enemy?'#efd2b8':'#e3c797';
+  if(fast)for(let i=0;i<3;i++)line(x+30,y-12-i*9,x+70+i*7,y-12-i*9,'#eea074',2);
+  poly([[x-25,y-31],[x+25,y-31],[x+19,y-10],[x-19,y-10]],c,edge);
+  line(x-19,y-21,x+20,y-21,'#6f675c',3);
+  circle(x-15,y-7,6,'#45515a','#c4c9c3');circle(x+15,y-7,6,'#45515a','#c4c9c3');
+  if(enemy)label(x,y-47,fast?'← 빠른 수레':'← 빈 수레','#ffd2ba',13);
+}
+function drawHazard(s,h){
+  if(h.type==='cart')drawCart(h.x,h.y,true,h.fast);
+  if(h.type==='rock'){
+    if(h.fast)for(let i=0;i<3;i++)line(h.x+29,h.y-10+i*10,h.x+58+i*8,h.y-10+i*10,'#e4c4a0',2);
+    circle(h.x,h.y,h.r,'#aaa296','#e3cdb0');
+    line(h.x-15*Math.cos(h.angle),h.y-15*Math.sin(h.angle),h.x+15*Math.cos(h.angle),h.y+15*Math.sin(h.angle),'#6b655b',4);
+    label(h.x,h.y-h.r-13,h.fast?'← 빠른 낙석':h.dir<0?'← 낙석':'낙석 →','#f3c495',13);
+  }
+  if(h.type==='fire'){circle(h.x,h.y,h.r,'#ef8746','#ffd780');circle(h.x,h.y,h.r*.5,'#ffda7d');}
+  if(h.type==='impact'){
+    ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.angle);poly([[-22,-19],[13,-24],[25,9],[1,24],[-25,14]],'#a89482','#e2c6a3');ctx.restore();
+  }
+  if(h.type==='wave'){
+    const lava=surfaceAt(s,h.x);
+    poly([[h.x-95,lava],[h.x-70,h.y+8],[h.x-32,h.y-15],[h.x-9,h.y-53],[h.x+18,h.y-45],[h.x+43,h.y-17],[h.x+56,lava]],'#e46837','#ffad61');
+    line(h.x-20,h.y-31,h.x+12,h.y-44,'#ffe091',4);
+    label(h.x,h.y-72,'용암파도 →','#ffd894',15);
+  }
+}
+function drawPlayer(s){
+  const p=s.player;
+  if(s.phase==='shaft'){
+    fill(p.x-PLAYER_HALF,p.y-PLAYER_HEIGHT,PLAYER_HALF*2,PLAYER_HEIGHT,'#efd07b','#fff0c0');
+    circle(p.x+p.dir*5,p.y-21,2.8,'#303339');
+    poly([[p.x+p.dir*PLAYER_HALF,p.y-19],[p.x+p.dir*(PLAYER_HALF+7),p.y-15],[p.x+p.dir*PLAYER_HALF,p.y-12]],'#edb96a');
+    label(p.x,p.y-44,'플레이어','#fff0b1',13);
+    if(s.bumpFlash>s.time)label(p.x,p.y-61,'머리 충돌!','#ffb285',13);
+  }else{
+    if(p.ground&&p.speed>CART_CRUISE*1.14){
+      const strength=clamp((p.speed-CART_CRUISE)/180,0,1);
+      for(let i=0;i<4;i++){
+        const end=p.x-35-i*8-(s.tick%9)*2;
+        line(end-22-strength*40-i*8,p.y-9-i*9,end,p.y-9-i*9,'#c3cfcc85',2);
+      }
+    }
+    drawCart(p.x,p.y);
+    fill(p.x-11,p.y-58,22,29,'#efd07b','#fff0c0');circle(p.x+5,p.y-48,2.5,'#303339');
+    label(p.x,p.y-72,'플레이어','#fff0b1',Math.max(13,12/drawScale));
+    if(s.sideBlocked||s.sideFlash>s.time)label(p.x,p.y-94,'옆면 충돌 · 밀리는 중','#ffad85',15);
+    else if(s.cartHeadFlash>s.time){label(p.x,p.y-94,'머리 충돌!','#ffcc98',15);for(let j=-1;j<=1;j++)line(p.x+j*12,p.y-61,p.x+j*18,p.y-78,'#ffd4a3',3);}
+    else if(s.cameraX-p.x>18)label(p.x,p.y-94,'가속 복귀 →','#a6e0b3',15);
+  }
+  if(s.flash>s.time)circle(p.x,p.y-(s.phase==='shaft'?15:30),29,'#ffdf8521','#efd391');
+}
+function drawCollapse(s,left,top,bottom){
+  const x=s.collapseX;
+  if(x>left-38){
+    const y=ceilingAt(x);
+    // 떨어져 나온 천장 단면을 실제 붕괴 경계 가까이에 표시합니다.
+    poly([[x+19,y-62],[x+27,ceilingAt(x+27)-10],[x+7,y+12],[x-13,y-8],[x-27,y+8],[x-19,y-64]],'#5a615e','#d3c0a4');
+    line(x+6,y-55,x-8,y-30,'#e2b982',4);
+    line(x-8,y-30,x+18,y-10,'#e2b982',4);
+    if(x>=left+20)label(x+10,clamp(y+55,top+35,bottom-85),'천장 붕괴 →','#ffcf9d',Math.max(19,15/drawScale));
+  }
+  for(const d of s.debris){
+    const t=s.time-d.at,y=d.y,size=d.size;
+    if(d.x<left-80||y<top-120||y>bottom+100)continue;
+    ctx.save();ctx.globalAlpha=clamp(1-Math.pow(t/2.6,3),0,1);ctx.translate(d.x,y);ctx.rotate(d.turn*t);
+    if(d.ceiling){
+      poly([[-size,-size*.5],[-size*.25,-size],[size*.78,-size*.7],[size,size*.26],[size*.1,size*.85],[-size*.73,size*.6]],'#92928a','#d8c6aa');
+      line(-size*.5,-size*.4,size*.27,size*.24,'#565e5d',3);
+    }
+    else{fill(-size,-5,size*2,10,'#88979d','#cfb89a');line(-size+2,0,size-3,0,'#d2b496',2);}
+    ctx.restore();
+    if(d.ceiling&&t<.34){
+      for(let i=0;i<3;i++)circle(d.x+(i-1)*16,d.y+10+t*110+i*6,6+t*24,'#c5b8a644');
+    }
+    if(d.ceiling){
+      // 파편의 가로 위치도 고정하여 암반과 나란히 수직 낙하하도록 표시합니다.
+      for(let i=0;i<2;i++){
+        const px=d.x+(i?1:-1)*(size*.65+8),py=y-16+i*12;
+        poly([[px-7,py-3],[px+1,py-10],[px+8,py+3],[px+1,py+9]],'#aba495','#d5c4ae');
+        if(t<1.1)line(px,py-18,px,py-9,'#e1c4a36c',2);
+      }
+      if(t<.95)line(d.x-5,y-size-21,d.x-5,y-size-5,'#e1c4a35c',4);
+    }
+    if(!d.ceiling&&t<.24){for(let i=0;i<3;i++)circle(d.x+(i-1)*18,d.y-6-i*7,5+t*16,'#e2bea05e');}
+  }
+}
+function drawWorld(s,left,right,top,bottom,map=false){
+  drawCave(s,left,right,top,bottom,map);
+  if(left<RIGHT+80)drawShaft(s,map);
+  if(right>RIGHT){
+    const a=Math.max(left,RIGHT),b=right;
+    const water=map?LAVA_BASE:surfaceAt(s,s.player.x);
+    if(water<bottom)drawLava(a,b,water,bottom,s.time,!map&&s.riseAt!==null,map);
+    if(map){
+      const profile=waterProfile();
+      if(profile.length>1){
+        poly([...profile,[profile.at(-1)[0],bottom],[profile[0][0],bottom]],'#a4433545');
+        for(let i=1;i<profile.length;i++)line(...profile[i-1],...profile[i],'#f5a66e',3,[12,8]);
+        const mark=profile.find(([x])=>x>=RISE_LEFT)||profile[0];
+        label(mark[0],mark[1]+42,'공략 진행 시 용암 수위','#f8b47f',30);
+      }
+    }
+    for(const r of RAILS)drawRail(s,r,left,right,map);
+    for(const roof of ROOFS)if(roof.x2>left&&roof.x1<right)drawRoof(s,roof,map);
+    drawObstacles(left,right,map);
+    if(left<1320&&right>1120){
+      label(1280,220,'자동 도약 →','#ffe097',map?30:16);
+      poly([[1290,245],[1336,231],[1311,267]],'#dbbd76');
+    }
+    if(map)for(const section of SECTIONS.slice(1)){
+      const x=(section.x+section.end)/2;
+      const ground=routeY(x),titleY=Math.min(ground-530,ceilingAt(x)-65);
+      label(x,titleY,section.name,'#e5d2a0',30);
+      line(section.x,titleY+25,section.x,routeY(section.x)+130,'#83949b',1,[10,12]);
+    }
+    if(!map)for(const id of ['over2','forkHigh','rollerHigh']){const r=BY_ID[id];if(r.left>=left&&r.left<=right)label(r.left+40,yAt(r,r.left)-40,'↑ 상단 경로','#b3e2db',15);}
+    for(const r of RAILS){
+      const x=r.right,y=yAt(r,x);
+      if(r.next||r.upper||r.auto||r.id==='exit'||x<left||x>right)continue;
+      poly([[x-8,y-9],[x-32,y-9],[x-8,y-24]],'#efc46d');
+      if(!r.id.startsWith('rise'))label(x-42,y-40,r.id==='finalSlope'?'2단 점프':r.id==='finalB'?'4단 점프':'도약','#f4d48d',map?26:14);
+    }
+    if(right>EXIT_X-140){
+      const y=yAt(BY_ID.exit,EXIT_X);
+      fill(EXIT_X-60,y-85,116,85,'#648786','#d3e1cd');fill(EXIT_X-36,y-57,67,57,'#243840','#8db5a9');
+      label(EXIT_X,y-71,'탈출','#fff0bd',map?32:17);
+    }
+    drawTrapMarkers(s,left,right,map);
+    if(!map&&s.phase==='cart'&&s.landedIntro){
+      for(const h of s.hazards)drawHazard(s,h);
+      drawCollapse(s,left,top,bottom);
+    }
+  }
+  drawPickups(s,left,right,map);
+  if(!map)drawPlayer(s);
+}
+function gameCamera(s){
+  const p=s.player;
+  if(s.phase==='shaft'){
+    const wh=H/VIEW_SCALE,y=clamp(p.y-wh*.66,SHAFT_CEILING-35,Math.max(SHAFT_CEILING-35,SHAFT_BASE+88-wh));
+    return {scale:VIEW_SCALE,x:(LEFT+RIGHT)/2-W/VIEW_SCALE/2,y};
+  }
+  const x=cartCameraLeft(s);
+  // 플레이어가 화면의 일정한 높이에 머물도록 하고, 진행 방향의 경사만 조금 미리 반영합니다.
+  const rail=BY_ID[p.rail],lookahead=routeY(p.x+155,rail)-routeY(p.x,rail);
+  const y=p.y-H/VIEW_SCALE*.54+clamp(lookahead*.32,-42,42);
+  return {scale:VIEW_SCALE,x,y};
+}
+function render(){
+  ctx=ui.game.getContext('2d');ctx.save();fill(0,0,W,H,'#263741');
+  const target=gameCamera(run),p=run.player,targetY=target.y-p.y;
+  if(!viewCamera||viewCamera.phase!==run.phase||ready||run.tick<viewCamera.tick){
+    viewCamera={phase:run.phase,tick:run.tick,offsetY:targetY};
+  }else{
+    const blend=1-Math.pow(.72,Math.max(1,Math.min(6,run.tick-viewCamera.tick)));
+    viewCamera.offsetY=mix(viewCamera.offsetY,targetY,blend);viewCamera.tick=run.tick;
+  }
+  const camera=run.phase==='shaft'?target:{...target,y:p.y+viewCamera.offsetY};
+  drawScale=camera.scale;
+  const ww=W/camera.scale,wh=H/camera.scale;
+  ctx.scale(camera.scale,camera.scale);ctx.translate(-camera.x,-camera.y);
+  drawWorld(run,camera.x,camera.x+ww,camera.y,camera.y+wh,false);ctx.restore();
+}
+function mapZoom(){return Number(ui.zoom.value)||.4;}
+function drawOverview(){
+  ctx=ui.overview.getContext('2d');fill(0,0,1200,164,'#1c2933');
+  const sx=1160/(MAP_RIGHT-MAP_LEFT),px=x=>20+(x-MAP_LEFT)*sx,py=y=>24+(y-MAP_TOP)/(MAP_BOTTOM-MAP_TOP)*130;
+  const profile=waterProfile();
+  if(profile.length>1){poly([...profile.map(([x,y])=>[px(x),py(y)]),[px(profile.at(-1)[0]),150],[px(profile[0][0]),150]],'#9d3c3045');
+    for(let i=1;i<profile.length;i++)line(px(profile[i-1][0]),py(profile[i-1][1]),px(profile[i][0]),py(profile[i][1]),'#ee8c60',1.5,[5,4]);}
+  for(const section of SECTIONS){const x=px(section.x);line(x,21,x,146,'#4c606a',1,[4,4]);}
+  for(const f of SHELVES)line(px(f.x1),py(f.y),px(f.x2),py(f.y),'#94b7ba',2);
+  for(const r of RAILS)for(let i=1;i<r.points.length;i++)line(px(r.points[i-1][0]),py(r.points[i-1][1]),px(r.points[i][0]),py(r.points[i][1]),r.upper?'#83cfc9':'#b1c4c5',2.4);
+  for(const roof of ROOFS){if(roof.narrow)line(px(roof.x1),py(ceilingAt(roof.x1)),px(roof.x2),py(ceilingAt(roof.x2)),'#b2a28d',1.5);}
+  const groups=[[1050,'탑승'],[2700,'붕괴'],[4700,'내리막'],[6500,'갈림길'],[8000,'낙석'],[10180,'용암 상승'],[12500,'불꽃·수레'],[14220,'갈림길'],[15950,'급경사'],[17800,'낙석'],[19600,'갈림길'],[22100,'마지막 내리막'],[24200,'2단·4단 도약']];
+  for(const [x,t] of groups)label(px(x),20,t,'#d8d4b9',11);
+  circle(px(run.player.x),py(run.player.y)-3,5,'#f3ce71','#fff6d0');
+}
+function drawFullMap(){
+  const z=mapZoom(),c=ui.fullmap;c.width=Math.ceil((MAP_RIGHT-MAP_LEFT)*z);c.height=Math.ceil((MAP_BOTTOM-MAP_TOP)*z);
+  ctx=c.getContext('2d');ctx.save();ctx.scale(z,z);ctx.translate(-MAP_LEFT,-MAP_TOP);
+  drawWorld(createRun(),MAP_LEFT,MAP_RIGHT,MAP_TOP,MAP_BOTTOM,true);
+  circle(run.player.x,run.player.y-15,18,'#f2d17a','#fff2c3');ctx.restore();drawOverview();
+}
+function scrollMap(x){const z=mapZoom(),view=ui['map-scroll'],y=x<RIGHT?(SHAFT_BASE+SHAFT_CEILING)/2:routeY(x);view.scrollTo({left:Math.max(0,(x-MAP_LEFT)*z-view.clientWidth*.45),top:Math.max(0,(y-MAP_TOP)*z-view.clientHeight*.47),behavior:'smooth'});}
+function status(){
+  if(run.mode!=='running')guide=false;
+  const p=run.player,section=sectionFor(run),elapsed=Math.floor(run.time);
+  ui.phase.textContent=run.phase==='shaft'?'수직 탈출':!run.landedIntro?'수레 · 자동 도약':'광산 수레 탈출';
+  ui.time.textContent=Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
+  const slope=p.rail?slopeAt(BY_ID[p.rail],p.x):0;
+  ui['speed-value'].textContent=run.phase==='cart'?'수레 '+((run.sideBlocked?0:p.speed+run.cartBoost)/CART_CRUISE).toFixed(2)+'×'+(slope>.08?' · 내리막':slope<-.08?' · 오르막':''):'자동 이동';
+  const distance=run.phase==='shaft'?run.shaftLava-p.y:p.x-run.collapseX;
+  const waterGap=run.riseY-p.y,waterVisible=run.phase==='cart'&&p.x>=RISE_LEFT;
+  ui['danger-distance'].textContent=run.phase==='cart'&&!run.landedIntro?'착지 준비':(run.phase==='shaft'?'용암까지 ':'붕괴까지 ')+Math.max(0,Math.round(distance/40))+'m'+(waterVisible?' · 용암까지 '+Math.max(0,Math.round(waterGap/40))+'m':'');
+  ui['danger-distance'].style.color=distance<(run.phase==='shaft'?140:350)||(waterVisible&&waterGap<120)?'#ff9c81':'#cbd4d6';
+  ui.rights.innerHTML=run.rights.map((n,i)=>'<i class="pip '+(!n?'empty':'')+'" style="--c:'+COLORS[i]+'"></i>').join(' ');ui.stock.textContent=run.rights.reduce((a,b)=>a+b,0)+'/4';
+  ui.section.textContent=section.name;
+  let hint=section.hint,danger=distance<(run.phase==='shaft'?140:350)||(waterVisible&&waterGap<120);
+  if(run.phase==='shaft'&&run.bumpFlash>run.time){hint='머리를 부딪혔습니다. 발판 옆의 빈 공간으로 점프하세요.';danger=true;}
+  if(run.phase==='cart'){
+    if(!run.landedIntro&&run.autoJumps)hint='수레가 자동으로 도약했습니다. 착지하면 탈출이 시작됩니다.';
+    else if(run.riseAt!==null&&p.x<RISE_RIGHT&&p.x>=RISE_LEFT){hint='용암이 계속 상승 중입니다. '+section.hint;danger=true;}
+    else if(run.landedIntro&&p.speed<run.collapseSpeed&&(slope<-.14||distance<350))hint='붕괴가 가까워집니다. '+section.hint;
+    else if(waterVisible&&waterGap<160)hint='아래의 용암이 가까워지고 있습니다. '+section.hint;
+    const wave=run.hazards.find(h=>h.type==='wave'&&h.x<p.x&&p.x-h.x<240);
+    if(wave){hint='후방 용암파도가 접근합니다. 파도가 닿기 직전에 점프하세요!';danger=true;}
+    if(TRAPS.some(t=>t.x1!==undefined&&run.triggers[t.id]!==undefined&&p.x<t.x2&&p.x>t.x1-280)){hint='앞쪽 레일 붕괴 예고! 끊어지는 구간을 뛰어넘으세요.';danger=true;}
+    if(run.sideBlocked||run.sideFlash>run.time){hint='천장 옆면에 걸렸습니다. 카메라는 계속 이동합니다.';danger=true;}
+    else if(run.cameraX-p.x>18){hint='수레가 가속해 화면의 원래 위치를 따라잡습니다.';danger=true;}
+    else if(run.cartHeadFlash>run.time){hint='천장에 머리를 부딪혀 아래로 떨어집니다.';danger=true;}
+  }
+  ui.hint.textContent=hint;ui.notice.classList.toggle('danger',danger);
+  ui.status.textContent=(guide?'공략 재생 · ':'')+(paused?'일시정지 · ':'')+(run.mode==='dead'?run.reason:run.mode==='clear'?run.reason:ready?'시작 대기':'사용한 점프 '+run.jumps+'회 · '+(run.phase==='shaft'?'상승 '+run.shaftLevel+'/'+(SHAFT_HEIGHTS.length-1)+'층':'탈출 진행 '+Math.round(clamp((p.x-420)/(EXIT_X-420),0,1)*100)+'%'));
+  ui.guide.textContent=guide?'공략 중지':'공략 재생';ui.guide.setAttribute('aria-pressed',guide);
+  ui.pause.textContent=paused?'재개':'일시정지';ui.pause.disabled=ready||run.mode!=='running';
+  ui.jump.disabled=guide||paused||run.mode!=='running'||(!ready&&!canJump(run));
+  if(run.phase==='cart'&&!run.landedIntro)ui.jump.textContent='자동 도약 구간';else ui.jump.textContent='Space · 점프';
+  [...ui.players.children].forEach((b,i)=>b.disabled=guide||paused||run.mode!=='running'||(!ready&&(!canJump(run)||!run.rights[i])));
+  const show=ready||run.mode!=='running';ui.overlay.classList.toggle('show',show);
+  if(show){
+    ui['result-title'].textContent=ready?'광산 탈출':run.mode==='clear'?'탈출 성공':'사망';
+    ui['result-text'].textContent=ready?'차오르는 용암을 피해 발판을 오르고, 수레를 탄 뒤 광산이 무너지기 전에 탈출하세요. Space로 시작합니다.':run.reason;
+    ui['result-action'].textContent=ready?'시작':'처음부터';
+  }
+}
+function reset(auto=false){run=createRun(auto?GUIDE_SEED:Math.floor(Math.random()*4294967296));ready=!auto;paused=false;guide=auto;guideIndex=0;acc=0;viewCamera=null;render();status();if(fullMap)drawFullMap();}
+function input(slot=-1){if(guide||paused||fullMap)return;if(ready){ready=false;return;}if(run.mode==='running')jump(run,slot);}
+function toggleGuide(){if(guide){guide=false;return;}if(fullMap)toggleMap();reset(true);}
+function toggleMap(){fullMap=!fullMap;ui.board.dataset.view=fullMap?'map':'play';ui.map.textContent=fullMap?'플레이 화면':'전체 맵';ui.map.setAttribute('aria-pressed',fullMap);if(fullMap){drawFullMap();scrollMap(run.player.x);}}
+function togglePause(){if(!ready&&run.mode==='running')paused=!paused;}
+ui.guide.onclick=toggleGuide;ui.map.onclick=toggleMap;ui.pause.onclick=togglePause;ui.restart.onclick=()=>reset();
+ui.jump.onclick=()=>input();ui['result-action'].onclick=()=>{if(ready)ready=false;else reset();};
+ui.zoom.onchange=()=>{drawFullMap();scrollMap(run.player.x);};ui.current.onclick=()=>scrollMap(run.player.x);
+ui.overview.onclick=e=>{const rect=ui.overview.getBoundingClientRect(),x=MAP_LEFT+(e.clientX-rect.left)/rect.width*(MAP_RIGHT-MAP_LEFT);scrollMap(x);};
+for(const section of SECTIONS){const b=document.createElement('button');b.textContent=section.name;b.onclick=()=>scrollMap((section.x+section.end)/2);ui['map-nav'].append(b);}
+NAMES.forEach((n,i)=>{const b=document.createElement('button');b.textContent=(i+1)+' '+n;b.style.setProperty('--c',COLORS[i]);b.onclick=()=>input(i);ui.players.append(b);});
+document.addEventListener('keydown',e=>{if(e.repeat||e.target.matches('select,input'))return;const digit=/^(?:Digit|Numpad)([1-4])$/.exec(e.code);if(e.code==='Space'||digit||e.code==='KeyR'||e.code==='KeyP')e.preventDefault();if(e.code==='Space'||digit)input(digit?Number(digit[1])-1:-1);if(e.code==='KeyR')reset();if(e.code==='KeyP')togglePause();});
+function guideInput(){while(guideIndex<GUIDE_INPUTS.length&&GUIDE_INPUTS[guideIndex]===run.tick){jump(run,GUIDE_INPUTS[guideIndex+1]);guideIndex+=2;}}
+function frame(now){if(last===null)last=now;const elapsed=Math.min(.05,(now-last)/1000);last=now;
+  if(!ready&&!paused&&!fullMap&&run.mode==='running'){acc+=elapsed*(guide?Number(ui.speed.value):1);while(acc>=DT){if(guide)guideInput();step(run);acc-=DT;}}else acc=0;
+  if(!fullMap)render();else drawOverview();status();requestAnimationFrame(frame);
+}
+reset();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

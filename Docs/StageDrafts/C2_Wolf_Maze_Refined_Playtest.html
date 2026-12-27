@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter C · 2스테이지 늑대의 미궁</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Malgun Gothic", system-ui, sans-serif; background: #121a24; color: #e8edf0; }
+    * { box-sizing: border-box; } body { margin: 0; }
+    main { width: min(1380px, calc(100% - 28px)); margin: 20px auto 28px; }
+    header { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 13px; }
+    h1 { margin: 0; font-size: clamp(22px, 3.1vw, 34px); letter-spacing: -.045em; }
+    .tools, .group { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    button, select { border: 1px solid #566675; background: #283643; color: #eef1e9; padding: 7px 11px; border-radius: 6px; font: inherit; font-size: 13px; min-height: 37px; cursor: pointer; }
+    button:hover, select:hover { background: #374b5b; } button:focus-visible, select:focus-visible { outline: 2px solid #ffda86; outline-offset: 2px; }
+    button:disabled { opacity: .46; cursor: default; } button.active, button[aria-pressed="true"] { background: #514a32; border-color: #e9c974; color: #fff0bd; }
+    button.primary { background: #e5bd69; color: #2a261b; border-color: #f5da97; font-weight: 750; }
+    .board { border: 1px solid #576675; border-radius: 10px; overflow: hidden; background: #1b2733; }
+    .hud { display: flex; gap: 12px 20px; align-items: center; flex-wrap: wrap; min-height: 54px; padding: 9px 14px; border-bottom: 1px solid #485763; }
+    .floor { font-weight: 750; color: #f3d080; flex: 1; min-width: 130px; } .time { color: #c9d4d8; font-variant-numeric: tabular-nums; }
+    .rights { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .rights b { font-size: 13px; color: #b4c6cf; }
+    .right { display: inline-flex; align-items: center; gap: 4px; background: #263542; border: 1px solid #4b5a65; border-radius: 5px; font-size: 12px; padding: 4px 7px; }
+    .right i { width: 12px; height: 12px; background: var(--color); transform: rotate(45deg); border: 1px solid #e3e1d0; } .right.empty i { background: #30424e; border-color: #64727e; }
+    .right span { font-variant-numeric: tabular-nums; color: #d5e0df; }
+    .play-area { display: grid; grid-template-columns: minmax(0, 1fr) 190px; }
+    .view { position: relative; min-width: 0; background: #111d28; }
+    canvas { display: block; width: 100%; height: auto; }
+    #game { aspect-ratio: 1200/630; }
+    .mini { padding: 11px 10px; border-left: 1px solid #485763; background: #1b2b37; display: flex; flex-direction: column; align-items: center; }
+    .mini h2 { margin: 0 0 8px; color: #d7e3e4; font-size: 14px; }
+    #minimap { width: 100%; flex: 1 1 auto; height: 0; min-height: 290px; background: #14202a; border: 1px solid #4b6171; border-radius: 5px; cursor: pointer; }
+    .mini small { font-size: 11px; color: #bacad0; margin-top: 7px; }
+    .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #0e1923b8; padding: 18px; }
+    .overlay.visible { display: flex; } .result { width: min(400px, 100%); border-radius: 9px; border: 1px solid #7c8a91; background: #1d2b37; padding: 23px; text-align: center; }
+    .result h2 { margin: 0 0 9px; font-size: 26px; } .result p { margin: 0 0 15px; color: #c8d5d9; line-height: 1.5; font-size: 14px; }
+    .map-view { display: none; background: #182630; } .board[data-view="map"] .map-view { display: block; } .board[data-view="map"] .play-area { display: none; }
+    .map-tools { display: flex; flex-wrap: wrap; gap: 8px 15px; align-items: center; padding: 9px 13px; border-bottom: 1px solid #465969; font-size: 13px; }
+    .map-tools label { display: flex; align-items: center; gap: 5px; color: #c6d4d9; } .map-tools input { accent-color: #e5c477; }
+    .wolf-legend { display: inline-flex; gap: 9px; align-items: center; color: #c6d4d9; }
+    .wolf-legend b { color: var(--wolf); font-size: 12px; font-weight: 700; }
+    .map-scroll { max-height: clamp(340px, calc(100vh - 250px), 780px); overflow: auto; }
+    .map-content { margin: 0 auto; width: max-content; } #fullmap { width: auto; height: auto; max-width: none; }
+    .bottom { padding: 9px 13px; border-top: 1px solid #465765; display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; }
+    .status { flex: 1; min-width: 200px; color: #c9d8de; font-size: 13px; } .status.danger { color: #ffaaa0; }
+    .players { display: flex; flex-wrap: wrap; gap: 5px; } .players button { border-bottom: 3px solid var(--color); min-width: 68px; }
+    .players button.hit { background: #e9c575; color:#282518; opacity: 1; }
+    .key-info { margin: 9px 2px; color: #acbec8; font-size: 13px; line-height: 1.7; }
+    kbd { font: inherit; color: #e3e9e8; border: 1px solid #526877; border-radius: 4px; padding: 2px 5px; background: #283947; }
+    @media(max-width: 820px) { .play-area { grid-template-columns: minmax(0, 1fr) 125px; } .mini { padding: 8px 5px; } .mini small { display: none; } }
+    @media(max-width: 620px) { main { width: calc(100% - 12px); margin: 10px auto; } .play-area { display: block; } .mini { display: none; } .hud, .bottom { padding: 7px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Chapter C · 2스테이지 늑대의 미궁</h1>
+    <div class="tools">
+      <label>인원 <select id="count"><option value="2">2인</option><option value="3">3인</option><option value="4" selected>4인</option></select></label>
+      <select id="route" aria-label="공략 경로"><option value="short">분기 경로</option><option value="mixed">상단 통로 경로</option><option value="outer">기본 경로</option></select>
+      <button id="guide" type="button" aria-pressed="false">공략 재생</button>
+      <select id="speed" aria-label="공략 재생 속도"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      <button id="map" type="button" aria-pressed="false">전체 맵</button><button id="pause" type="button">일시정지</button><button id="restart" type="button">처음부터 (R)</button>
+    </div>
+  </header>
+  <section class="board" id="board" data-view="play" aria-label="늑대 추격 플레이테스트">
+    <div class="hud"><div id="floor" class="floor"></div><span id="time" class="time"></span><div class="rights" id="rights"><b>점프권</b></div></div>
+    <div class="play-area">
+      <div class="view" id="view"><canvas id="game" width="1200" height="630" aria-label="현재 미궁 층과 늑대"></canvas>
+        <div class="overlay" id="overlay"><div class="result"><h2 id="result-title"></h2><p id="result-text"></p><button class="primary" id="result-action" type="button">시작</button></div></div>
+      </div>
+      <aside class="mini"><h2>전체 14층</h2><canvas id="minimap" width="174" height="390" aria-label="층별 지형과 현재 위치"></canvas><small>클릭하여 전체 맵 보기</small></aside>
+    </div>
+    <div class="map-view">
+      <div class="map-tools"><label>확대 <select id="zoom"><option value="fit" selected>전체 맞춤</option><option value=".5">50%</option><option value=".75">75%</option><option value="1">100%</option></select></label><label>층 <select id="floor-select"></select></label><button id="current-floor" type="button">현재 위치</button><label><input id="follow-map" type="checkbox">현재 위치 추적</label><label><input id="show-routes" type="checkbox" checked>늑대 이동 기록</label><label><input id="show-guide-route" type="checkbox">공략 경로 · 이동 기록</label><span style="color:#b6c9d2">금색·민트색 계단 · 보라색 늑대 전용 복귀 계단 · 하늘색 상단 통로 · 나무색 붕괴 발판 · 갈색 방향 전환벽 · 붉은 가시</span></div>
+      <div class="map-scroll" id="map-scroll"><div class="map-content"><canvas id="fullmap" aria-label="전체 층과 계단 및 늑대 이동 경로"></canvas></div></div>
+    </div>
+    <div class="bottom"><div id="status" class="status"></div><div id="players" class="players"></div><button class="primary" id="jump" type="button">Space · 점프</button></div>
+  </section>
+  <p class="key-info"><kbd>Space</kbd> 남은 점프권 사용　 <kbd>1~4</kbd> 각 플레이어의 Space　 <kbd>R</kbd> 처음부터　 <kbd>P</kbd> 일시정지<br>높은 통로는 옆에서 뛰어올라야 합니다. 계단은 바닥에 닿은 상태로 진입하고 같은 속도로 이동합니다. 점프 입력은 계단 이동이 끝난 뒤 사용할 수 있습니다. 늑대와 접촉하거나 점유된 철창에 닿으면 사망합니다. 보라색 복귀 계단은 늑대만 이용합니다. 붕괴 발판은 두 번째 발걸음에 무너집니다.<br><span class="wolf-legend"><b style="--wolf:#ed7167">빨강 · 직진 추격</b><b style="--wolf:#69aaf0">파랑 · 장애물과 늑대를 넘어 추격</b><b style="--wolf:#72c991">초록 · 층 순찰</b></span></p>
+</main>
+<script>
+'use strict';
+
+const W = 4300, FIRST_Y = 190, FLOOR_GAP = 320, CEILING_HEIGHT = 180;
+const STEP = 1 / 120, PLAYER_SPEED = 245, STAIR_SPEED=520, GRAVITY = 1850, JUMP_SPEED = 670;
+const PLAYER_HALF = 12, PLAYER_HEIGHT = 32, WOLF_HALF = 20, WOLF_HEIGHT = 33, WOLF_SPACING = 52, STAIR_SPACING=68;
+const COLORS = ['#ed7167', '#69aaf0', '#f0d071', '#72c991'];
+const COLOR_NAMES = ['빨강', '파랑', '노랑', '초록'];
+const WOLF_COLORS = ['#ed7167', '#69aaf0', '#72c991'];
+const WOLF_NAMES = ['빨간 직진', '파란 도약', '초록 순찰'];
+
+// Each floor owns its terrain and both staircase endpoints. All coordinates are in world pixels.
+const FLOOR_DATA = [
+  { name:'첫 갈림길', offset:900,left:120,right:1330,mainStraight:[570,320],branchStraight:[1170,1620],crate:780,pit:[880,995],gap:'bridge',refills:[[730,2,105],[1070,1]] },
+  { name:'엇갈린 회랑', offset:800,left:160,right:1900,mainReturn:[1480,1720,1660],branchStraight:[1100,1020],crate:590,pit:[800,920],gap:'spikes',upper:[1230,1370,86],refills:[[455,3,105],[650,0,90],[970,1],[1520,3],[1330,1,105],[1170,2]] },
+  { name:'협공과 상단 분기 통로', offset:560,left:180,right:1900,mainReturn:[850,560,670],mainSkippable:true,branchStraight:[1200,1280],crate:null,pit:null,upper:[520,860,86],upperWall:520,refills:[[830,1,105],[1010,0],[1140,2],[1540,0]] },
+  { name:'철창과 붕괴 발판', offset:850,left:180,right:1420,mainReturn:[1140,1230,1320],branchReturn:[280,370,100],collapse:[970,1080],crate:null,pit:null,refills:[[460,0],[800,1],[940,3],[1370,2]] },
+  { name:'서쪽 돌턱', offset:760,left:160,right:1440,mainStraight:[500,890],branchStraight:[1050,1430],crate:640,pit:[740,855],gap:'spikes',refills:[[480,0],[660,1,102],[890,2,85],[1090,3]] },
+  { name:'협공과 두 갈래 회랑', offset:0,left:200,right:1760,ceilingHeight:220,mainStraight:[1250,1220],branchStraight:[680,-90],branchSkippable:true,crate:420,pit:null,upper:[760,1030,86],refills:[[620,1],[810,2,105],[1100,3],[1450,1]] },
+  { name:'순찰층과 늑대 복귀로', offset:400,left:-160,right:1850,mainStraight:[1560,670],wolfReturn:[1070,1100],crate:null,pit:[1325,1440],gap:'bridge',upper:[420,700,86],refills:[[190,0],[510,2,105],[870,0],[1100,1],[1300,2],[1440,3]] },
+  { name:'가시와 상단 우회 통로', offset:1610,left:250,right:1360,mainStraight:[1250,1230],wolfReturn:[910,1750],crate:null,pit:[750,855],gap:'bridge',upper:[990,1140,86],refills:[[620,3],[715,0,90],[920,3],[1080,1,105]] },
+  { name:'동쪽 갈림길', offset:1950,left:180,right:1650,mainReturn:[320,520,140],branchStraight:[1400,1240],branchSkippable:true,crate:1010,pit:[650,765],gap:'spikes',refills:[[805,2],[1100,2],[1270,1],[1500,3],[1590,2]] },
+  { name:'유인용 종과 붕괴 발판', offset:1750,left:280,right:1600,mainStraight:[1420,1530],crate:940,pit:null,bell:700,collapse:[1030,1160],refills:[[760,1],[980,3,100],[1040,2,95],[1190,0],[1350,3]] },
+  { name:'천장 방향 전환벽', offset:2000,left:200,right:1750,mainReturn:[340,540,160],branchStraight:[1010,1590],wolfReturn:[690,570],crate:null,pit:null,hanging:820,refills:[[910,3,80],[1110,2],[1300,1],[760,2]] },
+  { name:'합류 통로와 늑대 복귀로', offset:1800,left:350,right:1750,mainStraight:[1660,1270],wolfReturn:[640,810],crate:null,pit:[670,790],gap:'bridge',refills:[[835,2],[920,0],[1400,1]] },
+  { name:'마지막 높은 통로', offset:2560,left:320,right:1650,mainReturn:[505,405,325],wolfReturn:[1140,1530],crate:null,pit:null,upper:[630,1000,86],refills:[[930,3,105]] },
+  { name:'최종 탈출 통로', offset:2660,left:260,right:1450,crate:null,pit:null,refills:[] }
+];
+const EXIT_X = 1330+FLOOR_DATA.at(-1).offset;
+
+function makeStair(floor, kind, x, dir, points, exitDir,straight=false,toFloor=floor+1) {
+  const lengths = points.slice(1).map((point, index) => Math.hypot(point[0] - points[index][0], point[1] - points[index][1]));
+  return { floor, toFloor, kind, x, dir, points, exitDir, straight, lengths, length: lengths.reduce((sum, n) => sum + n, 0) };
+}
+
+const floors = FLOOR_DATA.map((data, index) => {
+  const y=FIRST_Y+index*FLOOR_GAP,next=FLOOR_DATA[index+1],offset=data.offset;
+  const world=x=>x+offset;
+  function staircase(kind){
+    const direct=kind==='outer'?data.mainStraight:data.branchStraight;
+    const returning=kind==='outer'?data.mainReturn:data.branchReturn;
+    if(direct){
+      const start=world(direct[0]),end=direct[1]+next.offset,dir=Math.sign(end-start);
+      return makeStair(index,kind,start,dir,[[start,y],[end,y+FLOOR_GAP]],dir,true);
+    }
+    if(returning){
+      const start=world(returning[0]),end=returning[1]+next.offset,turn=world(returning[2]);
+      const dir=Math.sign(turn-start),exitDir=Math.sign(end-turn);
+      return makeStair(index,kind,start,dir,[[start,y],[turn,y+160],[end,y+FLOOR_GAP]],exitDir);
+    }
+    return null;
+  }
+  const main=next?staircase('outer'):null,branch=next?staircase('branch'):null;
+  let rise=null;
+  if(data.wolfReturn){
+    const start=world(data.wolfReturn[0]),end=data.wolfReturn[1]+FLOOR_DATA[index-1].offset;
+    const dir=Math.sign(end-start);
+    rise=makeStair(index,'wolf rise',start,dir,[[start,y],[end,y-FLOOR_GAP]],dir,true,index-1);
+  }
+  const crate=data.crate===null?null:world(data.crate);
+  const pit=data.pit?data.pit.map(world):null;
+  const upper=data.upper?[world(data.upper[0]),world(data.upper[1]),data.upper[2]]:null;
+  const ceilingHeight=data.ceilingHeight||CEILING_HEIGHT;
+  const collapse=data.collapse?data.collapse.map(world):null;
+  const dropX=collapse?(collapse[0]+collapse[1])/2:0;
+  const dropPath=collapse?makeStair(index,'collapse',dropX,1,[[dropX,y],[dropX,y+FLOOR_GAP]],1):null;
+  if(dropPath)dropPath.drop=true;
+  const obstacles=[];
+  if(crate!==null)obstacles.push({id:'crate',x:crate,half:21,top:y-32,bottom:y});
+  if(upper)obstacles.push({id:'upper platform',x:(upper[0]+upper[1])/2,half:(upper[1]-upper[0])/2,top:y-upper[2],bottom:y-upper[2]+12});
+  if(data.upperWall!==undefined)obstacles.push({id:'upper wall',x:world(data.upperWall),half:14,top:y-ceilingHeight+14,bottom:y-data.upper[2]});
+  if(data.hanging!==undefined)obstacles.push({id:'hanging wall',x:world(data.hanging),half:14,top:y-ceilingHeight+14,bottom:y-67});
+  return {...data,left:world(data.left),right:world(data.right),crate,pit,upper,collapse,dropPath,ceilingHeight,
+    bell:data.bell===undefined?undefined:world(data.bell),refills:data.refills.map(([x,...rest])=>[world(x),...rest]),
+    index,y,last:!next,main,branch,rise,obstacles,pressureBridge:data.gap==='bridge'};
+});
+const WORLD_H = floors.at(-1).y + 150;
+const refills = floors.flatMap(floor => floor.refills.map(([x, color, lift = 19]) => ({ floor: floor.index, x, y: floor.y - lift, color })));
+// Local X, home floor, direction, speed, behavior, wake delay, cage.
+const WOLF_SPAWNS = [
+  [140,0,1,280,1,0,false], [1280,0,-1,350,0,0,false],
+  [400,2,1,345,0,.35,true], [860,3,-1,320,0,.35,true],
+  [250,4,1,305,1,.45,false], [1690,5,-1,320,1,.3,true],
+  [340,5,1,280,2,.2,false], [1460,6,-1,275,2,.2,false],
+  [620,6,1,310,1,.3,false], [1300,7,-1,348,0,.2,false],
+  [530,8,1,280,2,.2,false], [840,9,-1,325,1,.55,true]
+];
+
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const crosses = (previous, next, point) => (previous <= point && next > point) || (previous >= point && next < point);
+const near = (a, b, radius) => Math.abs(a - b) <= radius;
+const capacityFor = (count, slot) => slot < count ? Math.floor(4 / count) + (slot < 4 % count ? 1 : 0) : 0;
+const recoverySlot = (color, count) => count === 2 && color === 2 ? 1 : count < 4 && color === 3 ? 0 : color;
+
+function actor(x, floor, direction, speed) {
+  return { x, y: floors[floor].y, floor, dir: direction, speed, vy: 0, ground: true, airborne: false, stair: null, lastObstacle: null, plateContact:-1 };
+}
+
+function createRun(count = 4) {
+  const player = actor(395+floors[0].offset, 0, 1, PLAYER_SPEED);
+  const wolves = WOLF_SPAWNS.map(([x,floor,dir,speed,type,delay,caged], id) => ({
+    ...actor(x+floors[floor].offset,floor,dir,speed), id,type,homeFloor:floor,spawnX:x+floors[floor].offset,baseSpeed:speed,turnAt:0,
+    active:floor===0,delay,caged,releaseAt:floor===0?0:Infinity,overWolf:null,
+    intent:floor===0?['직진 추격','장애물 도약','층 전체 순찰'][type]:caged?'철창 대기':'잠들어 있음',changes:0,trail:[],bounceUntil:0,lastBump:-Infinity
+  }));
+  const capacity = COLORS.map((_, index) => capacityFor(count, index));
+  return { count, capacity, remaining: capacity.slice(), player, wolves, time: 0, tick: 0, mode: 'ready', paused: false, reason: '', bridge: floors.map(() => false),bridgeUntil:floors.map(()=>0),
+    used: refills.map(() => false), routes: floors.map(() => null), bells:floors.map(()=>0),upperVisits:floors.map(()=>false),crumble:floors.map(()=>({visits:0,broken:false})), turns: 0, wolfBumps: 0, jumps: 0, pickups: 0, lastJump: -1, lastInput: -Infinity,
+    cameraX: 0, cameraY: 0, lastStair: '', playerTrail: [], message: '자동 이동과 늑대의 방향을 살펴보세요.' };
+}
+
+let run = createRun();
+
+function activateWolves(){
+  for(const w of run.wolves){
+    if(w.active)continue;
+    if(w.releaseAt===Infinity&&run.player.floor>=w.homeFloor){
+      w.releaseAt=run.time+w.delay;
+      if(w.caged)run.message='계단 스위치 작동 · 철창이 열립니다.';
+    }
+    if(run.time<w.releaseAt)continue;
+    const occupied=run.wolves.some(other=>other!==w&&other.active&&!other.stair&&other.floor===w.floor&&near(other.x,w.x,WOLF_SPACING));
+    if(occupied)continue;
+    w.active=true;
+    w.intent=w.caged?'철창 개방':'추격 시작';
+  }
+}
+
+function fail(reason) { if (run.mode === 'running') { run.mode = 'dead'; run.reason = reason; guide.active = false; } }
+function finish() { if (run.mode === 'running') { run.mode = 'clear'; run.reason = '늑대의 미궁을 탈출했습니다.'; guide.active = false; } }
+const stock = () => run.remaining.reduce((sum, n) => sum + n, 0);
+
+function nextSlot() {
+  return run.remaining.reduce((best, amount, i) => amount > 0 && (best < 0 || amount > run.remaining[best]) ? i : best, -1);
+}
+
+function jump(slot = -1) {
+  if (run.mode === 'ready') { run.mode = 'running'; return false; }
+  if (run.mode !== 'running' || run.paused || run.player.stair) return false;
+  if (slot < 0) slot = nextSlot();
+  if (slot < 0 || slot >= run.count || run.remaining[slot] === 0) return false;
+  --run.remaining[slot]; run.jumps++; run.lastJump = slot; run.lastInput = run.time;
+  const p = run.player;
+  p.vy = -JUMP_SPEED; p.ground = false; p.airborne = true;
+  return true;
+}
+
+function beginStair(a, path, isPlayer) {
+  a.stair = { path, distance: 0 };
+  a.x = path.points[0][0]; a.y = path.points[0][1];
+  a.dir = path.dir; a.ground = true; a.airborne=false;a.vy=0;a.lastObstacle = null;
+  if (isPlayer) {
+    run.routes[path.floor] = path.kind; run.lastStair = path.straight?'직선계단':'반환계단';
+  } else { a.intent = path.kind==='wolf rise'?'전용 계단 복귀':path.straight?'직선계단 이동':'반환계단 이동'; a.overWolf=null; }
+}
+
+function beginDrop(a,f,isPlayer){
+  a.stair={path:f.dropPath,distance:0,fallX:a.x,fallVelocity:0,entryDir:a.dir};
+  a.y=f.y;a.vy=0;a.ground=false;a.airborne=true;a.lastObstacle=null;a.plateContact=-1;
+  if(isPlayer){
+    run.routes[f.index]='collapse';run.lastStair='붕괴 발판';
+    run.message='발판이 무너져 아래층으로 낙하합니다!';
+  }else{
+    a.intent='붕괴 발판 낙하';a.overWolf=null;
+  }
+}
+
+function updateCollapseContacts(){
+  const actors=[run.player,...run.wolves.filter(w=>w.active)];
+  function touching(a,f){
+    return !a.stair&&a.floor===f.index&&a.ground&&near(a.y,f.y,1)&&a.x>=f.collapse[0]&&a.x<=f.collapse[1];
+  }
+  for(const a of actors){
+    const f=floors[a.floor];
+    if(!f.collapse||!touching(a,f)){a.plateContact=-1;continue;}
+    const plate=run.crumble[f.index];
+    if(plate.broken){beginDrop(a,f,a===run.player);continue;}
+    if(a.plateContact===f.index)continue;
+    a.plateContact=f.index;
+    plate.visits++;
+    if(plate.visits===1){
+      run.message='붕괴 발판에 균열이 생겼습니다. 다음 발걸음에 무너집니다.';
+      continue;
+    }
+    plate.broken=true;run.message='두 번째 발걸음 · 발판 붕괴!';
+    for(const other of actors)if(touching(other,f))beginDrop(other,f,other===run.player);
+  }
+}
+
+function pathPoint(path, distance) {
+  let left = distance;
+  for (let index = 0; index < path.lengths.length; index++) {
+    if (left > path.lengths[index] && index < path.lengths.length - 1) { left -= path.lengths[index]; continue; }
+    const a = path.points[index], b = path.points[index + 1], t = clamp(left / path.lengths[index], 0, 1);
+    return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, dir: Math.sign(b[0] - a[0]) || path.dir };
+  }
+  const point = path.points.at(-1); return { x: point[0], y: point[1], dir: path.exitDir };
+}
+
+function moveStair(a, dt, isPlayer) {
+  const stair = a.stair, path = stair.path;
+  if(path.drop){
+    stair.fallVelocity+=GRAVITY*dt;
+    stair.distance=Math.min(stair.distance+stair.fallVelocity*dt,path.length);
+    a.x=stair.fallX;a.y=path.points[0][1]+stair.distance;a.dir=stair.entryDir;
+  }else{
+    stair.distance=Math.min(stair.distance+STAIR_SPEED*dt,path.length);
+    const point=pathPoint(path,stair.distance);
+    a.x=point.x;a.y=point.y;a.dir=point.dir;
+  }
+  if(stair.distance<path.length)return;
+  a.floor=path.toFloor;a.dir=path.drop?stair.entryDir:path.exitDir;a.vy=0;a.ground=true;a.airborne=false;a.stair=null;a.lastObstacle=null;
+  if(isPlayer){
+    run.message=(a.floor+1)+'층 · '+run.lastStair+' 도착';
+  }else{
+    a.turnAt=run.time+.35;a.bounceUntil=0;
+  }
+}
+
+function updateBridges() {
+  floors.forEach((floor, index) => {
+    if (!floor.pressureBridge) { run.bridge[index] = false; return; }
+    const [low, high] = floor.pit;
+    const wolfOnPlate = run.wolves.some(w => w.active && w.floor === index && !w.stair && w.ground && w.x >= low - 58 && w.x <= high + 58);
+    if(wolfOnPlate)run.bridgeUntil[index]=run.time+.85;
+    const p = run.player;
+    const playerOnBridge = run.bridge[index] && p.floor === index && !p.stair && p.ground && p.x >= low && p.x <= high;
+    run.bridge[index] = run.bridgeUntil[index]>run.time || playerOnBridge;
+  });
+}
+
+function hasFloor(x, floor) { return !floor.pit||x<floor.pit[0]||x>floor.pit[1]||run.bridge[floor.index]; }
+
+function upperSurface(f,x){
+  if(!f.upper||x<f.upper[0]||x>f.upper[1])return null;
+  return f.y-f.upper[2];
+}
+
+function supported(a,f,x){
+  const upper=upperSurface(f,x);
+  return upper!==null&&near(a.y,upper,1)||near(a.y,f.y,1)&&hasFloor(x,f);
+}
+
+function landActor(a,f,previousY){
+  if(a.vy<0)return false;
+  const upper=upperSurface(f,a.x);
+  const surfaces=upper===null?[f.y]:[upper,f.y];
+  for(const surface of surfaces){
+    if(surface===f.y&&!hasFloor(a.x,f))continue;
+    if(previousY<=surface&&a.y>=surface){
+      a.y=surface;a.vy=0;a.ground=true;a.airborne=false;
+      if(a===run.player&&surface!==f.y){run.upperVisits[f.index]=true;run.message='높은 통로 진입';}
+      return true;
+    }
+  }
+  return false;
+}
+
+function turnAtObstacle(a,f,next,isPlayer){
+  const half=isPlayer?PLAYER_HALF:WOLF_HALF,height=isPlayer?PLAYER_HEIGHT:WOLF_HEIGHT;
+  if(a.lastObstacle){
+    const last=f.obstacles.find(o=>o.id===a.lastObstacle);
+    if(!last||Math.abs(a.x-last.x)>last.half+half+20)a.lastObstacle=null;
+  }
+  for(const o of f.obstacles){
+    if(a.lastObstacle===o.id||a.y<=o.top||a.y-height>=o.bottom)continue;
+    const front=o.x-a.dir*(o.half+half);
+    if(crosses(a.x,next,front)){
+      a.lastObstacle=o.id;
+      turn(a,-a.dir,isPlayer,o.id==='crate'?'돌턱에서 방향 반전':o.id==='upper platform'?'상단 통로 옆면에 닿아 반전':'위쪽 벽에서 방향 반전');
+      if(!isPlayer)a.intent='장애물 반전';
+      return front;
+    }
+  }
+  return next;
+}
+
+function hitUnderside(a,f,previousY,isPlayer){
+  if(a.vy>=0)return;
+  const half=isPlayer?PLAYER_HALF:WOLF_HALF,height=isPlayer?PLAYER_HEIGHT:WOLF_HEIGHT;
+  for(const o of f.obstacles){
+    if(o.id==='crate'||a.lastObstacle===o.id||Math.abs(a.x-o.x)>=o.half+half)continue;
+    if(previousY-height>=o.bottom&&a.y-height<o.bottom){
+      a.y=o.bottom+height;a.vy=0;
+      if(o.id==='upper platform'){
+        if(isPlayer)run.message='위쪽 발판의 밑면 · 옆에서 뛰어올라야 합니다.';
+      }else{
+        a.lastObstacle=o.id;
+        turn(a,-a.dir,isPlayer,'천장 벽에 닿아 방향 반전');
+      }
+      return;
+    }
+  }
+}
+
+function turn(a, direction, isPlayer, reason = '') {
+  if (a.dir === direction) return;
+  a.dir = direction;
+  if (isPlayer) { run.turns++; if (reason) run.message = reason; }
+  else { a.changes++; a.turnAt = run.time + .7; }
+}
+
+function bounceWolf(w, direction) {
+  turn(w,direction,false);
+  w.bounceUntil=run.time+.7; w.turnAt=w.bounceUntil;
+  w.overWolf=null; w.intent='충돌 · 방향 반전';
+}
+
+function noteWolfBump(a,b) {
+  if (run.time-Math.max(a.lastBump,b.lastBump)>.15) run.wolfBumps++;
+  a.lastBump=b.lastBump=run.time;
+}
+
+function separateStairWolf(stairWolf,corridorWolf){
+  const path=stairWolf.stair.path;
+  const adjacentFloor=corridorWolf.floor===path.floor||corridorWolf.floor===path.toFloor;
+  if(!adjacentFloor||!near(stairWolf.x,corridorWolf.x,WOLF_SPACING)||!near(stairWolf.y,corridorWolf.y,WOLF_HEIGHT))return;
+  const f=floors[corridorWolf.floor];
+  let side=corridorWolf.x<stairWolf.x?-1:1;
+  if(stairWolf.x+side*WOLF_SPACING<f.left||stairWolf.x+side*WOLF_SPACING>f.right)side*=-1;
+  corridorWolf.x=clamp(stairWolf.x+side*WOLF_SPACING,f.left,f.right);
+  bounceWolf(corridorWolf,side);
+  noteWolfBump(stairWolf,corridorWolf);
+}
+
+function resolveWolfCollisions() {
+  for (let pass=0;pass<4;pass++) {
+    for(let i=0;i<run.wolves.length;i++)for(let j=i+1;j<run.wolves.length;j++){
+      const a=run.wolves[i],b=run.wolves[j];
+      if(!a.active||!b.active)continue;
+      if(a.stair&&!b.stair){separateStairWolf(a,b);continue;}
+      if(b.stair&&!a.stair){separateStairWolf(b,a);continue;}
+      if(a.stair||b.stair)continue;
+      if(a.floor===b.floor&&Math.abs(a.x-b.x)<WOLF_SPACING&&Math.abs(a.y-b.y)<WOLF_HEIGHT){
+        const first=a.x<=b.x?a:b, second=first===a?b:a, f=floors[a.floor];
+        const leftLimit=f.last&&f.pit&&first.x>=f.pit[1]?f.pit[1]+1:f.left;
+        const rightLimit=f.last&&f.pit&&second.x<=f.pit[0]?f.pit[0]-1:f.right;
+        const center=clamp((first.x+second.x)/2,leftLimit+WOLF_SPACING/2,rightLimit-WOLF_SPACING/2);
+        first.x=center-WOLF_SPACING/2;second.x=center+WOLF_SPACING/2;
+        bounceWolf(first,-1);bounceWolf(second,1);noteWolfBump(first,second);
+      }
+    }
+  }
+}
+
+function patrolBounds(w,f){return [f.left+20,f.right-20];}
+
+function wolfIntent(w) {
+  if (w.stair) return;
+  const p = run.player, f = floors[w.floor];
+  if(w.overWolf){
+    if(!w.ground&&w.dir===w.overWolf.dir){w.speed=w.overWolf.speed;w.intent='늑대 뛰어넘기';return;}
+    w.overWolf=null;
+  }
+  if(w.type===2){
+    const [min,max]=patrolBounds(w,f);
+    w.speed=w.baseSpeed;w.intent=run.time<w.bounceUntil?'충돌 · 방향 반전':'층 전체 순찰';
+    if(w.x<=min&&w.dir<0)turn(w,1,false);
+    if(w.x>=max&&w.dir>0)turn(w,-1,false);
+    return;
+  }
+  const below=w.floor<p.floor||(w.floor===p.floor&&p.stair);
+  w.speed=w.baseSpeed;
+  const passingBelowPlayer=!p.stair&&w.floor===p.floor&&w.dir===p.dir&&w.ground
+    &&(p.x-w.x)*w.dir>0&&Math.abs(p.x-w.x)<120&&f.y-p.y>WOLF_HEIGHT+8;
+  if(run.time<w.bounceUntil)return;
+  if(w.type===0){
+    if(passingBelowPlayer)w.speed=Math.max(w.speed,PLAYER_SPEED+150);
+    w.intent='직진 추격';return;
+  }
+  if(f.bell!==undefined&&run.bells[f.index]>run.time){
+    const offset=f.bell-w.x;
+    w.speed=Math.abs(offset)>42?w.baseSpeed:0;w.intent='종소리 추적';
+    if(w.speed&&run.time>=w.turnAt)turn(w,Math.sign(offset),false);
+    return;
+  }
+  // A wolf follows its current lane until a physical turn, a staircase or the bell.
+  const chasing=w.floor===p.floor&&(p.x-w.x)*w.dir>0;
+  if(below)w.speed=w.baseSpeed+30;
+  if(chasing&&w.dir===p.dir)w.speed=w.baseSpeed+15;
+  if(passingBelowPlayer)w.speed=Math.max(w.speed,PLAYER_SPEED+150);
+  w.intent=below?'아래층 추격':chasing?'도약 추격':'도약 순찰';
+}
+
+function wolfAheadToJump(w,f){
+  const underPlatform=f.upper&&near(w.y,f.y,1)&&w.x>f.upper[0]-WOLF_HALF&&w.x<f.upper[1]+WOLF_HALF;
+  if(underPlatform)return null;
+  const p=run.player;
+  const pursuingLower=w.floor<p.floor||w.floor===p.floor&&!!p.stair;
+  const crowd=run.wolves.filter(other=>other!==w&&other.active&&!other.stair&&other.floor===w.floor&&near(other.x,w.x,200));
+  if(!p.stair&&p.floor===w.floor&&near(p.x,w.x,240))return null;
+  if(!pursuingLower&&crowd.length<2)return null;
+  const candidates=run.wolves.filter(other=>{
+    if(other===w||!other.active||other.stair||other.floor!==w.floor||!near(other.y,w.y,16))return false;
+    const distance=(other.x-w.x)*w.dir;
+    const maxDistance=other.dir===w.dir?82:120;
+    return distance>WOLF_SPACING+4&&distance<maxDistance;
+  });
+  return candidates.sort((a,b)=>Math.abs(a.x-w.x)-Math.abs(b.x-w.x))[0]||null;
+}
+
+function moveWolf(w, dt) {
+  wolfIntent(w);
+  if (w.stair) {
+    moveStair(w, dt, false); return;
+  }
+  const f = floors[w.floor], previous = w.x, previousY=w.y;
+  const blue=w.type===1;
+  const [low,high]=f.pit||[Infinity,Infinity],edge=w.dir>0?low:high;
+  const gapDistance=(edge-w.x)*w.dir;
+  const crateDistance=f.crate===null?Infinity:(f.crate-w.x)*w.dir;
+  const shouldJumpGap=!!f.pit&&!run.bridge[f.index];
+  const otherWolf=blue&&w.ground&&w.speed>0?wolfAheadToJump(w,f):null;
+  if(otherWolf){
+    const speed=otherWolf.dir===w.dir?Math.max(w.speed,otherWolf.speed+195):w.speed;
+    w.overWolf={dir:w.dir,speed};w.speed=speed;w.vy=-680;w.ground=false;w.intent='늑대 뛰어넘기';
+  }else if(blue&&w.ground&&w.speed>0&&((crateDistance>41&&crateDistance<95)||(shouldJumpGap&&gapDistance>0&&gapDistance<(high-low>160?15:50)))){
+    w.vy=-680;w.ground=false;w.intent='장애물 도약';
+  }
+  if(blue&&!w.ground){
+    w.intent=w.overWolf?'늑대 뛰어넘기':'장애물 도약';
+    const far=w.dir>0?high:low;
+    const land=(-w.vy+Math.sqrt(w.vy*w.vy+2*GRAVITY*Math.max(0,f.y-w.y)))/GRAVITY;
+    if(shouldJumpGap&&w.x>low&&w.x<high&&w.vy>0&&land<.12&&(far-w.x)*w.dir>land*w.speed)w.vy=-680;
+  }
+  const direction=w.dir;
+  let next = turnAtObstacle(w,f,previous+w.dir*w.speed*dt,false);
+  const enter=path=>{
+    const blocker=run.wolves.find(other=>other.active&&other!==w&&other.stair?.path===path&&other.stair.distance<STAIR_SPACING);
+    if(blocker){
+      // A physical collision at the mouth redirects the second wolf. Neither wolf queues on a stair.
+      w.x=path.x-w.dir*WOLF_SPACING;
+      bounceWolf(w,-w.dir);
+      noteWolfBump(w,blocker);return;
+    }
+    beginStair(w,path,false);
+  };
+  const paths=w.type===2?[]:[f.main,f.branch,f.rise];
+  const path=paths.find(path=>path&&direction===w.dir
+    &&w.dir===path.dir&&crosses(previous,next,path.x)&&w.y>=f.y-18);
+  if(path){enter(path);return;}
+  if (next < f.left || next > f.right) {
+    const at = next < f.left ? f.left : f.right;
+    w.x = at; turn(w, -w.dir, false); return;
+  }
+  if(w.ground&&near(w.y,f.y,1)&&!hasFloor(next,f)){
+    w.x=w.dir>0?low-1:high+1;turn(w,-w.dir,false);w.intent='가시 앞 반전';return;
+  }
+  w.x=next;
+  if(w.ground&&!supported(w,f,w.x)){w.ground=false;w.vy=0;}
+  if(!w.ground){
+    w.vy+=GRAVITY*dt;w.y+=w.vy*dt;
+    const headLimit=f.y-f.ceilingHeight+14+WOLF_HEIGHT;
+    if(w.y<headLimit){w.y=headLimit;w.vy=Math.max(0,w.vy);}
+    hitUnderside(w,f,previousY,false);
+    if(!landActor(w,f,previousY)&&w.vy>=0&&w.y>=f.y){
+      w.x=w.dir>0?low-1:high+1;w.y=f.y;w.vy=0;w.ground=true;turn(w,-w.dir,false);
+    }
+  }
+}
+
+function movePlayer(dt) {
+  const p = run.player;
+  if (p.stair) { moveStair(p, dt, true); return; }
+  const f = floors[p.floor], previousX = p.x, previousY = p.y;
+  const direction=p.dir;
+  let next=turnAtObstacle(p,f,p.x+p.dir*p.speed*dt,true);
+  const atStairLevel=p.y>=f.y-12&&(p.ground||p.vy>=0);
+  if (f.branch && atStairLevel&&direction===p.dir&&p.dir === f.branch.dir && crosses(previousX, next, f.branch.x)) {
+    beginStair(p, f.branch, true); return;
+  }
+  if(f.main&&atStairLevel&&direction===p.dir&&(p.dir===f.main.dir||f.mainBidirectional)&&crosses(previousX,next,f.main.x)){
+    beginStair(p,f.main,true);return;
+  }
+  if (next < f.left || next > f.right) {
+    const at = next < f.left ? f.left : f.right;
+    next = at; turn(p, -p.dir, true, '벽에 닿아 방향이 반전됩니다.');
+  }
+  p.x = next;
+  if (p.ground && !supported(p,f,p.x)) { p.ground = false; p.airborne = false; p.vy = 0; }
+  if (!p.ground) {
+    p.vy += GRAVITY * dt; p.y += p.vy * dt;
+    const headLimit = f.y - f.ceilingHeight + 14 + PLAYER_HEIGHT;
+    if (p.y < headLimit) { p.y = headLimit; p.vy = Math.max(0,p.vy); }
+    hitUnderside(p,f,previousY,true);
+    if(!landActor(p,f,previousY)&&p.vy>=0&&p.y>=f.y+3&&!hasFloor(p.x,f)){
+      fail('구덩이의 가시에 닿았습니다.');return;
+    }
+  }
+}
+
+function collect() {
+  const p = run.player;
+  const f=floors[p.floor];
+  if(f.bell!==undefined&&!p.stair&&!run.bells[f.index]&&near(p.x,f.bell,26)&&near(p.y-PLAYER_HEIGHT/2,f.y-111,28)){
+    run.bells[f.index]=run.time+2.1;run.message='종이 울려 파란 늑대의 주의를 끕니다.';
+  }
+  refills.forEach((item, index) => {
+    if (run.used[index] || item.floor !== p.floor || p.stair || !near(p.x, item.x, 24) || !near(p.y - PLAYER_HEIGHT/2, item.y, 38)) return;
+    const slot = recoverySlot(item.color, run.count);
+    if (run.remaining[slot] >= run.capacity[slot]) return;
+    run.used[index] = true; run.remaining[slot]++; run.pickups++;
+  });
+}
+
+function detectWolves() {
+  const p = run.player;
+  for (const w of run.wolves) {
+    const closedCage=w.caged&&!w.active;
+    const half=closedCage?34:WOLF_HALF,height=closedCage?66:WOLF_HEIGHT;
+    if (near(w.x,p.x,PLAYER_HALF+half)&&p.y>=w.y-height&&p.y-PLAYER_HEIGHT<=w.y) {
+      fail(closedCage?'늑대가 갇힌 철창에 닿았습니다.':WOLF_NAMES[w.type] + ' 늑대에게 잡혔습니다.'); return;
+    }
+  }
+}
+
+function step(dt) {
+  if (run.mode !== 'running' || run.paused) return;
+  run.time += dt; run.tick++;
+  activateWolves();
+  updateBridges();
+  for (const w of run.wolves) if(w.active)moveWolf(w, dt);
+  resolveWolfCollisions();
+  movePlayer(dt);
+  if (run.mode !== 'running') return;
+  updateCollapseContacts();
+  collect(); detectWolves();
+  const p=run.player;
+  if(run.mode==='running'&&!p.stair&&p.floor===floors.length-1&&near(p.x,EXIT_X,15)&&p.y>=floors[p.floor].y-48)finish();
+  if (run.tick % 12 === 0) {
+    run.playerTrail.push([run.player.x,run.player.y-PLAYER_HEIGHT/2]);
+    if(run.playerTrail.length>1600)run.playerTrail.shift();
+    for (const w of run.wolves) if(w.active) {
+      w.trail.push([w.x,w.y-WOLF_HEIGHT/2]);
+      if (w.trail.length > 1600) w.trail.shift();
+    }
+  }
+}
+
+// These input recordings use the same jump permission and movement rules as direct play.
+const GUIDE_RECORDINGS = {
+  short: {"inputs":[[180,2],[780,1],[860,3],[1486,0],[2299,1],[3136,3],[3796,0],[4477,1],[4697,2],[5136,2],[5388,0],[5488,3],[5998,2],[6229,0],[6329,3],[6915,0]],"routes":["branch","branch","branch","branch","outer","outer","outer","outer","branch","collapse","branch","outer","outer",null]},
+  mixed: {"inputs":[[170,2],[570,3],[760,1],[880,0],[1478,2],[1558,0],[2128,3],[2778,0],[3875,2],[3965,0],[4125,1],[4225,3],[4425,0],[5136,0],[5236,3],[5826,1],[6674,2],[7079,0]],"routes":["outer","outer","branch","branch","outer","branch","outer","outer","branch","collapse","branch","outer","outer",null]},
+  outer: {"inputs":[[170,2],[570,3],[760,1],[880,0],[1488,2],[1817,3],[1947,2],[2027,3],[2751,3],[3027,2],[3369,3],[4221,2]],"routes":["outer","outer","outer","collapse","branch","outer","outer","outer","branch","collapse","branch","outer","outer",null]}
+};
+const guide = {active:false,route:'short',cursor:0};
+
+function plannedExit(f,route){
+  const kind=GUIDE_RECORDINGS[route].routes[f.index];
+  return kind==='collapse'?f.dropPath:kind==='branch'?f.branch:kind==='outer'?f.main:null;
+}
+
+function guideStep(){
+  if(!guide.active||run.mode!=='running'||run.paused)return;
+  const inputs=GUIDE_RECORDINGS[guide.route].inputs;
+  while(guide.cursor<inputs.length&&inputs[guide.cursor][0]===run.tick){
+    const slot=recoverySlot(inputs[guide.cursor][1],run.count);
+    if(!jump(slot)){guide.active=false;return;}
+    guide.cursor++;
+  }
+}
+
+const $ = id => document.getElementById(id);
+const canvas = $('game'), miniCanvas = $('minimap'), fullCanvas = $('fullmap');
+let ctx = canvas.getContext('2d');
+const ui = Object.fromEntries(['board','floor','time','rights','status','players','jump','count','route','guide','speed','map','pause','restart','overlay','result-title','result-text','result-action','zoom','floor-select','current-floor','follow-map','show-routes','show-guide-route','map-scroll'].map(id=>[id,$(id)]));
+let fullMap = false, mapZoom = 1, mapDrawAt = -Infinity;
+const playerControls = [], rightControls=[];
+
+function reset(start = false) {
+  run = createRun(Number(ui.count.value) || 4);
+  if (start) run.mode = 'running';
+  guide.active = false; guide.cursor = 0;
+  syncUI();
+}
+
+function toggleGuide() {
+  if (guide.active) guide.active = false;
+  else { reset(true); guide.active = true; guide.route = ui.route.value || 'short'; }
+  syncUI();
+}
+
+function rect(x,y,width,height,fill,stroke = null) {
+  ctx.fillStyle = fill; ctx.fillRect(x,y,width,height);
+  if (stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=1.5; ctx.strokeRect(x,y,width,height); }
+}
+function line(x1,y1,x2,y2,color,width=2,dash=null) {
+  ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=width; if(dash)ctx.setLineDash(dash);
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+}
+function polygon(points,color,stroke=null) {
+  ctx.beginPath(); points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}
+}
+function text(value,x,y,color='#dbe7e9',size=14,align='center') {
+  ctx.font='650 '+size+'px "Malgun Gothic", sans-serif';ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillStyle=color;ctx.fillText(value,x,y);
+}
+function circle(x,y,r,color,stroke=null) { ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();} }
+function floorPlate(a,b,y) { rect(a,y,b-a,23,'#576973','#7d9299');rect(a,y,b-a,4,'#9eaeb0');for(let x=a+48;x<b-4;x+=48)rect(x,y+6,1.5,15,'#43535d'); }
+function teeth(a,b,y) { const count=Math.max(3,Math.ceil((b-a)/15)),unit=(b-a)/count;for(let i=0;i<count;i++)polygon([[a+i*unit,y],[a+(i+.5)*unit,y-22],[a+(i+1)*unit,y]],'#db746f','#f9b4a9'); }
+function drawPickup(item,index,mini=false) {
+  if(run.used[index])return;const slot=recoverySlot(item.color,run.count),r=mini?10:11;
+  polygon([[item.x,item.y-r],[item.x+r,item.y],[item.x,item.y+r],[item.x-r,item.y]],COLORS[slot],'#f4ead8');
+  if(!mini)text('+',item.x,item.y,'#25323b',15);
+}
+
+function drawStair(path,mini=false) {
+  const wolfOnly=path.kind==='wolf rise';
+  const color=wolfOnly?'#ac99ce':path.kind==='branch'?'#79b9ad':'#baa06f';
+  for(let i=1;i<path.points.length;i++){
+    const [ax,ay]=path.points[i-1],[bx,by]=path.points[i];
+    const count=Math.max(1,Math.round(Math.abs(by-ay)/18));
+    line(ax,ay+11,bx,by+11,color,mini?10:12);
+    if(!mini){
+      ctx.save();ctx.strokeStyle='#d1d3c2';ctx.lineWidth=5;ctx.lineJoin='miter';ctx.beginPath();ctx.moveTo(ax,ay+2);
+      for(let step=1;step<=count;step++){
+        const x=ax+(bx-ax)*step/count,y=ay+(by-ay)*step/count+2;
+        ctx.lineTo(x,ay+(by-ay)*(step-1)/count+2);ctx.lineTo(x,y);
+      }
+      ctx.stroke();ctx.restore();
+    }
+    if(i<path.points.length-1)rect(bx-22,by+1,44,8,color,'#dfd2b0');
+  }
+  if(!mini){
+    const p=pathPoint(path,path.length*.5);
+    text(wolfOnly?(path.dir>0?'늑대 전용 복귀 ↗':'늑대 전용 복귀 ↖'):path.straight?(path.dir>0?'직선 ↘':'직선 ↙'):(path.dir>0?'반환 ↶':'반환 ↷'),p.x+path.dir*12,p.y-22,color,13);
+  }
+  circle(path.points[0][0],path.points[0][1]+2,mini?6:6,color);circle(path.points.at(-1)[0],path.points.at(-1)[1]+2,mini?6:6,color);
+}
+
+function drawFloor(f,mini=false) {
+  const y=f.y,left=f.left,right=f.right;
+  rect(left,y-f.ceilingHeight,right-left,f.ceilingHeight,f.index%2?'#273644':'#263b47');
+  const previous=floors[f.index-1],ceiling=y-f.ceilingHeight;
+  const openings=[];
+  if(previous?.collapse)openings.push([Math.max(left,previous.collapse[0]-8),Math.min(right,previous.collapse[1]+8)]);
+  for(const path of [previous?.main,previous?.branch,f.rise].filter(Boolean)){
+    for(let i=1;i<path.points.length;i++){
+      const start=path.points[i-1],end=path.points[i];
+      if(ceiling>=Math.min(start[1],end[1])&&ceiling<=Math.max(start[1],end[1])){
+        const x=start[0]+(end[0]-start[0])*(ceiling-start[1])/(end[1]-start[1]);
+        openings.push([Math.max(left,x-66),Math.min(right,x+66)]);break;
+      }
+    }
+  }
+  let roof=left;
+  const roofSpans=[];
+  for(const [start,end] of openings.sort((a,b)=>a[0]-b[0])){
+    if(start>roof){rect(roof,ceiling,start-roof,14,'#455861');roofSpans.push([roof,start]);}
+    roof=Math.max(roof,end);
+  }
+  if(roof<right){rect(roof,ceiling,right-roof,14,'#455861');roofSpans.push([roof,right]);}
+  const titleWall=f.obstacles.find(o=>o.id==='hanging wall'||o.id==='upper wall');
+  const titleSpans=titleWall?roofSpans.flatMap(([a,b])=>{
+    if(titleWall.x<=a||titleWall.x>=b)return [[a,b]];
+    return [[a,titleWall.x-titleWall.half],[titleWall.x+titleWall.half,b]];
+  }):roofSpans;
+  const titleSpan=titleSpans.reduce((best,span)=>span[1]-span[0]>best[1]-best[0]?span:best,[left,left]);
+  const titleX=(titleSpan[0]+titleSpan[1])/2;
+  let slabStart=left;
+  for(const [a,b] of [f.pit,f.collapse].filter(Boolean).sort((a,b)=>a[0]-b[0])){
+    if(a>slabStart)floorPlate(slabStart,a,y);
+    slabStart=b;
+  }
+  if(slabStart<right)floorPlate(slabStart,right,y);
+  if(f.pit){
+    const [a,b]=f.pit;
+    rect(a,y,b-a,23,'#19212b');rect(a,y+20,b-a,3,'#6b474d');teeth(a,b,y+23);
+    if(f.pressureBridge){
+      const plateColor=run.bridge[f.index]?'#ffd18a':'#988371';
+      rect(a-52,y-5,49,5,plateColor);rect(b+3,y-5,49,5,plateColor);
+      if(run.bridge[f.index]){rect(a,y,b-a,9,'#c99d61','#ecd29a');for(let x=a+18;x<b;x+=18)rect(x,y+1,2,7,'#92764f');}
+      if(!mini)text(run.bridge[f.index]?'압력 다리 열림':'압력 다리',(a+b)/2,y-38,'#e0b799',13);
+    }else if(!mini)text(f.last?'최종 협곡':'가시 구간',(a+b)/2,y-42,'#f3aba0',13);
+  }
+  if(f.collapse){
+    const [a,b]=f.collapse,plate=run.crumble[f.index],mid=(a+b)/2;
+    if(plate.broken){
+      rect(a,y,b-a,23,'#101922');
+      if(!mini){text('낙하 통로 ↓',mid,y-22,'#eecb91',14);}
+    }else{
+      rect(a,y-2,b-a,17,plate.visits?'#c69764':'#ae9674','#f2d3a0');
+      for(let x=a+22;x<b;x+=26)line(x,y+1,x,y+13,'#776148',2);
+      if(plate.visits){
+        line(mid-12,y,mid,y+7,'#563b28',3);line(mid,y+7,mid-5,y+15,'#563b28',3);
+      }
+      if(!mini)text(plate.visits?'균열 · 다음 밟으면 붕괴':'붕괴 발판 · 0/2',mid,y-28,'#f1cd93',13);
+    }
+  }
+  rect(left-14,ceiling,14,f.ceilingHeight+23,'#667c86','#9cadaf');
+  rect(right,ceiling,14,f.ceilingHeight+23,'#667c86','#9cadaf');
+  const caged=run.wolves.filter(w=>w.caged&&w.homeFloor===f.index);
+  if(caged.length){
+    const triggered=caged.every(w=>w.releaseAt!==Infinity);
+    for(const path of [previous?.main,previous?.branch].filter(Boolean)){
+      const x=path.points.at(-1)[0];
+      rect(x-32,y-8,64,7,triggered?'#87be9c':'#c18d79','#d9c9b2');
+      if(!mini)text(triggered?'스위치 작동':'철창 스위치',x,y-63,triggered?'#b7e7c9':'#f0b9a0',12);
+    }
+    for(const w of caged.filter(w=>w.active)){
+      const x=w.spawnX;
+      rect(x-34,y-66,68,65,'#15232b41');
+      line(x-34,y-1,x-34,y-66,'#819497',3);
+      line(x-34,y-66,x+34,y-66,'#819497',3);
+      line(x-34,y-1,x+34,y-1,'#819497',3);
+      for(let bar=x-22;bar<x+17;bar+=13)rect(bar,y-66,3,65,'#637780');
+      if(!mini)text('열린 철창',x,y-78,'#a0b7b8',12);
+    }
+  }
+  if(f.bell!==undefined){
+    const x=f.bell,cy=y-111,active=run.bells[f.index]>run.time,spent=run.bells[f.index]>0;
+    line(x,ceiling+14,x,cy-17,'#9c9275',2);
+    circle(x,cy,mini?11:13,spent&&!active?'#6c7376':'#f2cd73','#e9e2c3');
+    if(active)circle(x,cy,29,'#eecf7419','#ecd797');
+    if(!mini)text(active?'종소리 유인 중':spent?'종 사용 완료':'유인용 종 · 점프',x,cy-27,'#f1d38d',13);
+  }
+  if(f.upper){
+    const [start,end,height]=f.upper,top=y-height;
+    rect(start,top,end-start,12,'#6a9bb0','#a9d2df');rect(start,top,end-start,3,'#b5dbe8');rect(start,top+9,end-start,3,'#456875');
+    const wall=f.obstacles.find(o=>o.id==='upper wall');
+    const titleX=wall?(wall.x-start>end-wall.x?(start+wall.x)/2:(wall.x+end)/2):(start+end)/2;
+    if(!mini)text('상단 우회 통로',titleX,top-19,'#b6dfed',14);
+  }
+  for(const o of f.obstacles){
+    if(o.id==='upper platform')continue;
+    rect(o.x-o.half,o.top,o.half*2,o.bottom-o.top,'#a68a69','#d2b68e');
+    if(!mini)text('↶',o.x,(o.top+o.bottom)/2,'#eee0bc',20);
+    if(!mini&&o.id==='hanging wall')text('점프 시 방향 반전',o.x,o.bottom+17,'#f1cc9b',12);
+  }
+  for(const path of [f.main,f.branch].filter(Boolean)){
+    const branch=path.kind==='branch',color=branch?'#8cc9ba':'#baa06f';
+    rect(path.x-30,y-5,60,5,color,branch?'#c1e3d8':'#e9d5a6');
+    if(!mini)text(path===f.main&&f.mainBidirectional?'↔ 계단':path.dir>0?'계단 →':'← 계단',path.x,y-67,branch?'#b1e5d6':'#d9c58d',14);
+    if(!mini&&(branch?f.branchSkippable:f.mainSkippable))text('높게 점프하면 통과',path.x,y-46,branch?'#b1e5d6':'#d9c58d',12);
+  }
+  if(f.rise){
+    rect(f.rise.x-30,y-5,60,5,'#ac99ce','#e2d3f4');
+    if(!mini)text('늑대만 위층으로 ↑',f.rise.x,y-65,'#d7bdee',13);
+  }
+  if(!mini){text((f.index+1)+'층 · '+f.name,titleX,ceiling+32,'#c4d6de',17);if(f.last)text('출구 →',right-115,y-115,'#d9c58d',14);}
+  else text(String(f.index+1).padStart(2,'0'),titleX,y-118,'#cadae0',58);
+  for(let i=0;i<refills.length;i++)if(refills[i].floor===f.index)drawPickup(refills[i],i,mini);
+  if(f.last){rect(EXIT_X-25,y-70,50,70,'#977c56','#f1cf88');rect(EXIT_X-17,y-61,34,61,'#e4b968');if(!mini)text('출구',EXIT_X,y-83,'#f9df9d',15);}
+}
+
+function drawPack(showPaths,mini=false) {
+  for(const green of run.wolves.filter(w=>w.type===2&&!w.stair)){
+    const [min,max]=patrolBounds(green,floors[green.floor]),y=floors[green.floor].y-7;
+    line(min,y,max,y,'#72c991',mini?7:3,[12,8]);
+    line(min,y-9,min,y+5,'#72c991',3);line(max,y-9,max,y+5,'#72c991',3);
+    if(!mini)text('층 전체 순찰',(min+max)/2,y-13,'#a0e3b4',12);
+  }
+  if(showPaths){
+    for(const w of run.wolves.filter(w=>w.active)){
+      const offset=10+w.type*8;
+      ctx.save();ctx.lineWidth=mini?10:5;ctx.strokeStyle=WOLF_COLORS[w.type]+'ce';ctx.setLineDash(mini?[14,7]:[12,7]);ctx.beginPath();
+      w.trail.forEach(([x,y],i)=>i?ctx.lineTo(x,y-offset):ctx.moveTo(x,y-offset));ctx.stroke();ctx.restore();
+    }
+  }
+  for(const w of run.wolves){
+    const c=WOLF_COLORS[w.type];
+    ctx.save();
+    if(!w.active)ctx.globalAlpha=.65;
+    rect(w.x-20,w.y-30,40,27,c,'#e6ddd4');polygon([[w.x+w.dir*16,w.y-32],[w.x+w.dir*26,w.y-22],[w.x+w.dir*16,w.y-13]],c);polygon([[w.x-12,w.y-30],[w.x-6,w.y-46],[w.x+1,w.y-30]],c);
+    ctx.restore();
+    if(w.caged&&!w.active){
+      rect(w.x-34,w.y-66,68,65,'#633b3b33','#e7a39b');
+      for(let x=w.x-26;x<=w.x+27;x+=13)rect(x,w.y-66,3,65,'#aebbbd');
+    }
+    if(!mini){
+      text(['빨강','파랑','초록'][w.type]+(w.active?(w.dir>0?' →':' ←'):''),w.x,w.y-(w.caged&&!w.active?81:60),c,15);
+      text(w.active?w.intent:w.caged?(w.releaseAt===Infinity?'철창 대기':'철창 개방 예고'):'잠들어 있음',w.x,w.y-(w.caged&&!w.active?99:78),c,12);
+    }
+  }
+  const p=run.player;rect(p.x-12,p.y-32,24,29,'#efd077','#fff2ba');polygon([[p.x+p.dir*12,p.y-27],[p.x+p.dir*21,p.y-21],[p.x+p.dir*12,p.y-16]],'#e6aa64');circle(p.x+p.dir*6,p.y-24,2.6,'#29333d');
+  if(!mini)text('플레이어 '+(p.dir>0?'→':'←'),p.x,p.y-48,'#ffdf8d',13);
+}
+
+function drawWorld(showPaths=false,mini=false,visibleFloors=floors) {
+  rect(0,0,W,WORLD_H,'#101922');
+  visibleFloors.forEach(f=>drawFloor(f,mini));
+  for(const f of visibleFloors.filter(f=>f.collapse)){
+    const broken=run.crumble[f.index].broken;
+    if(broken||fullMap||mini){
+      const [a,b]=f.collapse,lower=floors[f.index+1],ceiling=lower.y-lower.ceilingHeight;
+      line(a,f.y+20,a,ceiling,broken?'#ccab7d':'#8e806c',mini?6:2,[12,9]);
+      line(b,f.y+20,b,ceiling,broken?'#ccab7d':'#8e806c',mini?6:2,[12,9]);
+      if(!mini&&broken)text('↓',(a+b)/2,(f.y+ceiling)/2,'#e8c48d',23);
+    }
+  }
+  visibleFloors.forEach(f=>{if(f.main)drawStair(f.main,mini);if(f.branch)drawStair(f.branch,mini);if(f.rise)drawStair(f.rise,mini);});
+  drawPack(showPaths,mini);
+}
+
+function drawGuideRoute() {
+  const selected=ui.route.value||'short';
+  for(const f of floors) {
+    const traversed=guide.route===selected?run.routes[f.index]:null;
+    const path=traversed==='collapse'?f.dropPath:traversed==='branch'?f.branch:traversed==='outer'?f.main:plannedExit(f,selected);
+    if(!path)break;
+    for(let i=1;i<path.points.length;i++) {
+      const a=path.points[i-1],b=path.points[i];
+      line(a[0],a[1]+6,b[0],b[1]+6,'#ffdc8fe8',path.drop?5:9,path.drop?[14,10]:null);
+    }
+  }
+  const trail=run.playerTrail;
+  if(trail.length>1){
+    ctx.save();ctx.strokeStyle='#ffdc8fdd';ctx.lineWidth=6;ctx.setLineDash([14,8]);ctx.beginPath();
+    trail.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.restore();
+  }
+}
+
+function corridorCameraX(f,x){
+  const min=f.left-48,max=f.right+48-canvas.width;
+  return min>max?(min+max)/2:clamp(x-canvas.width/2,min,max);
+}
+
+function updateCamera() {
+  const p=run.player;
+  let horizontal=corridorCameraX(floors[p.floor],p.x);
+  if(p.stair){
+    const {path,distance}=p.stair;
+    const start=corridorCameraX(floors[path.floor],path.x);
+    const end=corridorCameraX(floors[path.toFloor],path.points.at(-1)[0]);
+    horizontal=start+(end-start)*distance/path.length;
+  }
+  run.cameraX=clamp(horizontal,0,W-canvas.width);
+  run.cameraY=clamp(p.y-255,0,WORLD_H-canvas.height);
+}
+
+function drawGame() {
+  ctx=canvas.getContext('2d'); updateCamera();
+  const visible=floors.filter(f=>f.y+FLOOR_GAP>=run.cameraY&&f.y-f.ceilingHeight<=run.cameraY+canvas.height);
+  ctx.save();ctx.translate(-run.cameraX,-run.cameraY);drawWorld(false,false,visible);ctx.restore();
+}
+
+function drawMini() {
+  const old=ctx;ctx=miniCanvas.getContext('2d');const sx=miniCanvas.width/W,sy=miniCanvas.height/WORLD_H;
+  ctx.save();ctx.scale(sx,sy);drawWorld(true,true);rect(run.cameraX,run.cameraY,canvas.width,canvas.height,'#bdd5df19','#d3e2e4');ctx.restore();
+  const p=run.player;circle(p.x*sx,p.y*sy,3.6,'#f9d47c','#fff4c7');ctx=old;
+}
+
+function redrawFullMap() {
+  if(!fullMap)return;
+  const old=ctx;ctx=fullCanvas.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,fullCanvas.width,fullCanvas.height);
+  ctx.save();ctx.scale(mapZoom,mapZoom);drawWorld(ui['show-routes'].checked,mapZoom<.3);if(ui['show-guide-route'].checked)drawGuideRoute();rect(run.cameraX,run.cameraY,canvas.width,canvas.height,'#bdd5df10','#d3e2e4');ctx.restore();ctx=old;
+  if(ui['follow-map'].checked)scrollToFloor(run.player.floor,false);
+}
+
+function setMapZoom() {
+  mapZoom=ui.zoom.value==='fit'?Math.min((Math.min(780,Math.max(340,window.innerHeight-250))-10)/WORLD_H,(ui['map-scroll'].clientWidth-12)/W):Number(ui.zoom.value)||.5;
+  fullCanvas.width=Math.ceil(W*mapZoom);fullCanvas.height=Math.ceil(WORLD_H*mapZoom);redrawFullMap();
+}
+
+function scrollToFloor(index,smooth=true) {
+  ui['floor-select'].value=String(index);
+  const p=run.player,floor=floors[index],y=index===p.floor?p.y:floor.y;
+  const x=index===p.floor?p.x:(floor.left+floor.right)/2;
+  ui['map-scroll'].scrollTo({top:Math.max(0,y*mapZoom-ui['map-scroll'].clientHeight*.48),left:Math.max(0,x*mapZoom-ui['map-scroll'].clientWidth*.5),behavior:smooth?'smooth':'auto'});
+}
+
+function toggleMap() {
+  fullMap=!fullMap;ui.board.dataset.view=fullMap?'map':'play';ui.map.setAttribute('aria-pressed',fullMap);ui.map.textContent=fullMap?'플레이 화면':'전체 맵';
+  if(fullMap){setMapZoom();scrollToFloor(run.player.floor,false);}
+}
+
+function threat() {
+  const p=run.player;
+  if(p.stair){
+    if(p.stair.path.drop)return '';
+    return run.wolves.some(w=>w.active&&w.stair?.path===p.stair.path&&w.stair.distance<p.stair.distance)?'늑대가 같은 계단을 따라오는 중':'';
+  }
+  let front=Infinity,rear=Infinity;
+  for(const w of run.wolves){
+    if(!w.active||w.floor!==p.floor||w.stair)continue;
+    const d=(w.x-p.x)*p.dir;
+    if(d>0&&d<330&&w.dir!==p.dir)front=Math.min(front,d);
+    if(d<0&&d>-330&&w.dir===p.dir)rear=Math.min(rear,-d);
+  }
+  return front<Infinity&&rear<Infinity?'앞뒤 협공!':front<Infinity?'정면 늑대 접근':rear<Infinity?'뒤에서 추격 중':'';
+}
+
+function syncUI() {
+  const p=run.player,f=floors[p.floor],danger=threat();
+  const travelLabel=p.stair?.path.drop?'낙하 중':'계단 이동 중';
+  ui.floor.textContent=(p.floor+1)+'/14층 · '+f.name+(p.stair?' · '+travelLabel:'');ui.time.textContent=run.time.toFixed(1)+'초';
+  rightControls.forEach((control,i)=>{control.root.hidden=i>=run.count;control.root.classList.toggle('empty',run.remaining[i]===0);control.count.textContent=run.remaining[i]+'/'+run.capacity[i];});
+  const jumpBlocked=!!p.stair;
+  playerControls.forEach((b,i)=>{b.hidden=i>=run.count;b.disabled=guide.active||run.paused||jumpBlocked||run.remaining[i]===0||run.mode==='dead'||run.mode==='clear';b.classList.toggle('hit',run.lastJump===i&&run.time-run.lastInput<.26);});
+  const movementStatus=p.stair?(danger||travelLabel):danger||run.message;
+  ui.status.textContent=(guide.active?'공략 재생 · ':'')+(run.paused?'일시정지':run.mode==='dead'?run.reason:run.mode==='clear'?'스테이지 클리어':run.mode==='ready'?run.message:movementStatus)+'　점프 '+run.jumps+'회 · 늑대 충돌 '+run.wolfBumps+'회 · 활동 늑대 '+run.wolves.filter(w=>w.active).length+'/'+run.wolves.length;
+  ui.status.classList.toggle('danger',!!danger&&run.mode==='running');ui.pause.textContent=run.paused?'재개':'일시정지';ui.pause.disabled=run.mode!=='running';ui.jump.disabled=guide.active||run.paused||jumpBlocked||stock()===0||run.mode==='dead'||run.mode==='clear';
+  ui.jump.textContent=p.stair?travelLabel:'Space · 점프';
+  ui.guide.textContent=guide.active?'공략 중지':'공략 재생';ui.guide.setAttribute('aria-pressed',guide.active);
+  ui.overlay.classList.toggle('visible',run.mode!=='running');
+  if(run.mode==='ready'){ui['result-title'].textContent='늑대의 미궁';ui['result-text'].textContent='14개의 회랑에서 '+run.wolves.length+'마리의 늑대를 피하며 출구까지 내려가세요. 철창 스위치와 층 진입에 반응해 새로운 늑대가 깨어납니다. Space로 시작할 수 있습니다.';ui['result-action'].textContent='시작';}
+  if(run.mode==='dead'){ui['result-title'].textContent='실패';ui['result-text'].textContent=run.reason;ui['result-action'].textContent='처음부터 다시';}
+  if(run.mode==='clear'){ui['result-title'].textContent='탈출 성공';ui['result-text'].textContent=run.time.toFixed(1)+'초 · 점프 '+run.jumps+'회 · 분기 계단 '+run.routes.filter(r=>r==='branch').length+'회 · 붕괴 낙하 '+run.routes.filter(r=>r==='collapse').length+'회';ui['result-action'].textContent='다시 플레이';}
+}
+
+function initUI() {
+  COLORS.forEach((color,index)=>{
+    const root=document.createElement('div');root.className='right';root.style.setProperty('--color',color);const icon=document.createElement('i'),count=document.createElement('span');root.append(icon,count);ui.rights.appendChild(root);rightControls.push({root,count});
+    const b=document.createElement('button');b.type='button';b.style.setProperty('--color',color);b.textContent=(index+1)+' '+COLOR_NAMES[index];b.addEventListener('click',()=>jump(index));ui.players.appendChild(b);playerControls.push(b);
+  });
+  floors.forEach(f=>{const opt=document.createElement('option');opt.value=String(f.index);opt.textContent=(f.index+1)+'층 '+f.name;ui['floor-select'].appendChild(opt);});
+}
+
+function pause(){if(run.mode==='running')run.paused=!run.paused;syncUI();}
+ui.guide.addEventListener('click',toggleGuide);ui.map.addEventListener('click',toggleMap);ui.pause.addEventListener('click',pause);ui.restart.addEventListener('click',()=>reset(false));
+ui.jump.addEventListener('click',()=>jump());ui['result-action'].addEventListener('click',()=>reset(true));ui.count.addEventListener('change',()=>reset(false));
+ui.zoom.addEventListener('change',setMapZoom);ui['floor-select'].addEventListener('change',()=>scrollToFloor(Number(ui['floor-select'].value)));ui['current-floor'].addEventListener('click',()=>scrollToFloor(run.player.floor));
+ui['show-routes'].addEventListener('change',redrawFullMap);ui['follow-map'].addEventListener('change',()=>{if(ui['follow-map'].checked)scrollToFloor(run.player.floor,false);});
+ui['show-guide-route'].addEventListener('change',redrawFullMap);ui.route.addEventListener('change',redrawFullMap);
+window.addEventListener('resize',()=>{if(fullMap&&ui.zoom.value==='fit')setMapZoom();});
+miniCanvas.addEventListener('click',event=>{const bounds=miniCanvas.getBoundingClientRect();const y=(event.clientY-bounds.top)/bounds.height*WORLD_H;const index=clamp(Math.round((y-FIRST_Y)/FLOOR_GAP),0,floors.length-1);if(!fullMap)toggleMap();scrollToFloor(index);});
+document.addEventListener('keydown',event=>{const key= /^(?:Digit|Numpad)([1-4])$/.exec(event.code);if(event.repeat||(!key&&!['Space','KeyR','KeyP'].includes(event.code)))return;if(event.target instanceof HTMLElement&&event.target.matches('select,input'))return;event.preventDefault();if(event.code==='KeyR')reset(false);else if(event.code==='KeyP')pause();else if(!guide.active)jump(key?Number(key[1])-1:-1);});
+
+let lastTime=null,accumulator=0;
+function frame(now){if(lastTime===null)lastTime=now;accumulator+=Math.min(.05,Math.max(0,(now-lastTime)/1000))*(guide.active?Number(ui.speed.value)||1:1);lastTime=now;
+  while(accumulator>=STEP){guideStep();step(STEP);accumulator-=STEP;}
+  if(fullMap){updateCamera();if(now-mapDrawAt>100){redrawFullMap();mapDrawAt=now;}}else{drawGame();drawMini();}syncUI();requestAnimationFrame(frame);
+}
+initUI();reset(false);requestAnimationFrame(frame);
+</script>
+</body>
+</html>
