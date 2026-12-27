@@ -34,6 +34,7 @@ namespace JumpJumpJumpJump.ChapterC
         internal struct Runner
         {
             public double X, Y, Vy;
+            internal ChapterCJumpHold Hold;
             public int Direction;
             public bool Grounded, AirJump;
         }
@@ -85,7 +86,8 @@ namespace JumpJumpJumpJump.ChapterC
         private void EnterRoom(int phase)
         {
             Phase = phase;
-            Player = new Runner { X = Map.Start.x, Y = Map.Start.y, Direction = 1, Grounded = true };
+            Player.Hold.Reset();
+            Player = new Runner { Hold = Player.Hold, X = Map.Start.x, Y = Map.Start.y, Direction = 1, Grounded = true };
             lastJump = -100;
             Array.Copy(capacity, Remaining, 4);
             ReadyAt = new double[Map.Pickups.Length];
@@ -101,11 +103,15 @@ namespace JumpJumpJumpJump.ChapterC
             nextPattern = Time + 2.4;
         }
 
+        internal void ReleaseJump(int slot) => Player.Hold.Release(slot, ref Player.Vy);
+        internal void CancelJumpHold() => Player.Hold.Reset();
+
         internal bool Jump(int slot)
         {
             if ((uint)slot >= 4 || Remaining[slot] == 0 || !CanJump) return false;
             Remaining[slot]--;
             Player.Vy = -JumpVelocity;
+            Player.Hold.Begin(slot);
             Player.Grounded = false;
             Player.AirJump = true;
             lastJump = Time;
@@ -182,6 +188,7 @@ namespace JumpJumpJumpJump.ChapterC
             }
             double oldY = p.Y;
             p.X = x;
+            p.Hold.Step(ref p.Vy, StepSeconds);
             p.Vy += Gravity * StepSeconds;
             p.Y += p.Vy * StepSeconds;
             p.Grounded = false;
@@ -205,6 +212,7 @@ namespace JumpJumpJumpJump.ChapterC
                     if (oldY <= top + .05 && p.Y >= top && top < landing) { landing = top; stomp = i; }
                 }
             }
+            if (double.IsFinite(landing)) p.Hold.Reset();
             if (stomp >= 0) { p.Y = landing; p.Vy = -320; p.AirJump = true; }
             else if (double.IsFinite(landing)) { p.Y = landing; p.Vy = 0; p.Grounded = true; p.AirJump = false; }
             return stomp;
@@ -254,6 +262,7 @@ namespace JumpJumpJumpJump.ChapterC
                 {
                     monster.Alive = false;
                     Stomps++;
+                    Player.Hold.Reset();
                     Player.Y = top; Player.Vy = -270; Player.Grounded = false; Player.AirJump = true;
                     continue;
                 }

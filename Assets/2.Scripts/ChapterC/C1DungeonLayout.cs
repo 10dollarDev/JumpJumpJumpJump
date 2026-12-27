@@ -6,7 +6,7 @@ namespace JumpJumpJumpJump.ChapterC
 {
     public enum C1Prop
     {
-        IntroWarn, IntroRest, IntroAttack, IntroOrb, Hawk,
+        IntroWarn, IntroRest, IntroSpike, IntroOrb, Hawk,
         HallSpike, HallArrow1, HallArrow2, HallTrap, HallCeiling,
         ColorEntry, ColorEntryTrigger, ColorExit, ColorCeiling, ColorAfterCeiling,
         ColorRed, ColorBlue, ColorYellow, ColorGreen,
@@ -27,7 +27,8 @@ namespace JumpJumpJumpJump.ChapterC
         Bridge4Start, Bridge4Spike, Bridge4Wait, Bridge4Low, Bridge4High,
         Bridge5Start, Bridge5Spike, Bridge5Wait, Bridge5Low, FinalRetryRefill,
         Bridge1SecondSpike, Bridge2SecondSpike, Bridge3SecondSpike, Bridge4SecondSpike, Bridge5SecondSpike, GasFork1Ceiling,
-        HallPersonalRefill, GasFork2Ceiling, Bridge3SecondRefill, Bridge4SecondRefill,
+        GasFork2Ceiling = 106, // 105 was the pickup between the entrance arrows.
+        Bridge3SecondRefill, Bridge4SecondRefill,
         Bridge1SecondRefill, Bridge2SecondRefill, Bridge5SecondRefill
     }
 
@@ -150,7 +151,7 @@ namespace JumpJumpJumpJump.ChapterC
             C1Prop.Bridge1Low, C1Prop.Bridge1High, C1Prop.Bridge2Low, C1Prop.Bridge2High,
             C1Prop.Bridge3Low, C1Prop.Bridge3High, C1Prop.Bridge4Low, C1Prop.Bridge4High,
             C1Prop.Bridge5Low, C1Prop.FinalRetryRefill, C1Prop.GasRefill1, C1Prop.GasRefill2, C1Prop.FinalRefill,
-            C1Prop.HallPersonalRefill, C1Prop.Bridge3SecondRefill, C1Prop.Bridge4SecondRefill,
+            C1Prop.Bridge3SecondRefill, C1Prop.Bridge4SecondRefill,
             C1Prop.Bridge1SecondRefill, C1Prop.Bridge2SecondRefill, C1Prop.Bridge5SecondRefill
         };
 
@@ -163,7 +164,7 @@ namespace JumpJumpJumpJump.ChapterC
         internal static JumpPlayerColor? PersonalRefillColor(C1Prop prop) => prop switch
         {
             C1Prop.Bridge2SecondRefill or C1Prop.Bridge5Low => JumpPlayerColor.Red,
-            C1Prop.HallPersonalRefill or C1Prop.Bridge2Low or C1Prop.Bridge3SecondRefill => JumpPlayerColor.Blue,
+            C1Prop.Bridge2Low or C1Prop.Bridge3SecondRefill => JumpPlayerColor.Blue,
             C1Prop.Bridge1Low or C1Prop.Bridge3Low or C1Prop.Bridge4SecondRefill => JumpPlayerColor.Yellow,
             C1Prop.Bridge1SecondRefill or C1Prop.Bridge4Low or C1Prop.Bridge5SecondRefill => JumpPlayerColor.Green,
             _ => null

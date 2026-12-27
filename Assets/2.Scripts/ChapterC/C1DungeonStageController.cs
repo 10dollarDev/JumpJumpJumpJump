@@ -262,7 +262,7 @@ namespace JumpJumpJumpJump.ChapterC
         }
 
         private static readonly C1Prop[] ArrowActors =
-            { C1Prop.IntroAttack, C1Prop.HallArrow1, C1Prop.HallArrow2, C1Prop.QuietArrow, C1Prop.GasArrow1, C1Prop.GasArrowFinal };
+            { C1Prop.HallArrow1, C1Prop.HallArrow2, C1Prop.QuietArrow, C1Prop.GasArrow1, C1Prop.GasArrowFinal };
 
         private void Present(C1DungeonFrame frame, bool showDialogue)
         {

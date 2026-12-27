@@ -131,7 +131,7 @@ namespace JumpJumpJumpJump.ChapterC
             Vector3 feet = riding ? cart.position + tilt * Vector3.up * (25 * Unit) : World(x, y);
             chick.transform.position = feet + tilt * Vector3.up * (15 * Unit) - chick.transform.TransformVector(chick.sprite.bounds.center);
             chick.transform.rotation = tilt;
-            chick.color = ready && f.Tick - f.Bump < 15 ? new Color(1, .47f, .28f) : Color.white;
+            chick.color = Color.white;
         }
 
         private void DrawWorld(Frame f, bool ready, int players)

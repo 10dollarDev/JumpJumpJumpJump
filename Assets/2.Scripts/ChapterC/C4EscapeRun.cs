@@ -132,6 +132,7 @@ namespace JumpJumpJumpJump.ChapterC
         internal bool Grounded = true, Riding, Pursued, AirJump, Blocked;
         internal int RailIndex = -1, Direction = 1, Tick, Collected, Launches, HeadHits, SideHits, Jumps;
         internal int LastJump = -100, LastBump = -100;
+        internal ChapterCJumpHold Hold;
         internal Outcome Result;
         internal double Time { get; private set; }
         internal Rail Ground => RailIndex < 0 ? null : Map.Rails[RailIndex];
@@ -155,6 +156,9 @@ namespace JumpJumpJumpJump.ChapterC
             Array.Fill(due, double.PositiveInfinity);
         }
 
+        internal void ReleaseJump(int slot) => Hold.Release(slot, ref Vy);
+        internal void CancelJumpHold() => Hold.Reset();
+
         internal bool Jump(int slot)
         {
             if (!CanJump || (uint)slot >= 4 || Remaining[slot] <= 0) return false;
@@ -162,6 +166,7 @@ namespace JumpJumpJumpJump.ChapterC
             LastJump = Tick;
             Jumps++;
             Vy = Riding ? -625 : -690;
+            Hold.Begin(slot);
             Grounded = false;
             AirJump = true;
             RailIndex = -1;
@@ -195,6 +200,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void Board()
         {
+            Hold.Reset();
             Riding = true;
             Direction = 1;
             RailIndex = 0;
@@ -215,6 +221,7 @@ namespace JumpJumpJumpJump.ChapterC
                 if (Grounded && Y == Map.Shelves[^1].Y) { Board(); return; }
                 x = Map.East - Half; Direction = -1;
             }
+            Hold.Step(ref Vy, StepSeconds);
             Vy += 1650 * StepSeconds;
             double travel = Vy * StepSeconds;
             void Test(Shelf[] surfaces)
@@ -251,8 +258,8 @@ namespace JumpJumpJumpJump.ChapterC
                 }
             }
             Check(Map.Shelves); Check(Map.Crates);
-            if (rising && Y < surface) { Y = surface; Vy = 230; Bump(); }
-            if (!rising && double.IsFinite(surface)) { Y = surface; Vy = 0; Grounded = true; AirJump = false; }
+            if (rising && Y < surface) { Hold.Reset(); Y = surface; Vy = 230; Bump(); }
+            if (!rising && double.IsFinite(surface)) { Hold.Reset(); Y = surface; Vy = 0; Grounded = true; AirJump = false; }
             ShaftLava -= Clamp(48 + Max(0, ShaftLava - Y - 170) * .23, 48, 112) * StepSeconds;
             if (Y >= ShaftLava) Result = Outcome.Lava;
             else Collect(Half, Body);
@@ -276,6 +283,7 @@ namespace JumpJumpJumpJump.ChapterC
                 {
                     if (r.Launch && next > r.Right)
                     {
+                        Hold.Reset();
                         X = r.Right; Y = r.Height(X); Vy = -970; Speed = Max(620, Speed);
                         Launches++;
                         Grounded = false; AirJump = true; RailIndex = -1;
@@ -294,6 +302,7 @@ namespace JumpJumpJumpJump.ChapterC
             }
 
             X += (Speed + catchup) * StepSeconds;
+            Hold.Step(ref Vy, StepSeconds);
             Vy += 1650 * StepSeconds;
             Y += Vy * StepSeconds;
             if (Vy >= 0)
@@ -311,6 +320,7 @@ namespace JumpJumpJumpJump.ChapterC
                     double grade = Ground.Slope(X);
                     double tangent = (Speed + Vy * grade) / (1 + grade * grade);
                     Speed = Clamp(Mix(Speed, tangent, .65), Map.MinSpeed, Map.MaxSpeed);
+                    Hold.Reset();
                     Y = landing; Vy = 0; Grounded = true; AirJump = false;
                     if (!Pursued && RailIndex == 1)
                     {
@@ -347,6 +357,7 @@ namespace JumpJumpJumpJump.ChapterC
             Blocked = side;
             if (Y - CartHeight < roof)
             {
+                Hold.Reset();
                 Y = roof + CartHeight; Vy = Max(Vy, 175); Grounded = false; AirJump = true; RailIndex = -1;
                 Bump();
             }

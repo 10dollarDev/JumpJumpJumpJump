@@ -124,18 +124,18 @@ namespace JumpJumpJumpJump.ChapterC
         private float Half => movement.HalfWidth;
         private float BodyHeight => movement.Height;
         private float Speed => movement.Speed * 1.2f;
-        private enum IntroPhase { Approach, Attack, TravelTalk, Talk, Drop, Tutorial, Hawk, HawkPass, HawkSteal, HawkCapture, Walk }
+        private enum IntroPhase { Spikes, TravelTalk, Talk, Drop, Tutorial, Hawk, HawkPass, HawkSteal, HawkCapture, Walk }
         private enum HallPhase { Spike, FirstArrow, SecondArrow, Trap }
-        private enum ArrowTag { None, Intro, Hall1, Hall2, Gas1, GasFinal }
+        private enum ArrowTag { None, Hall1, Hall2, Gas1, GasFinal }
 
         private readonly C1DungeonCourse course;
         internal readonly C1DungeonPuzzle Puzzle;
         private readonly int seed, players;
         private readonly float introNpcX, viewHalfWidth, viewLookAhead;
         private readonly int[] remaining = new int[4], capacity = new int[4];
-        private readonly List<C1DialogueCue> dialogueOrder;
+        private static readonly List<C1DialogueCue> dialogueOrder = BuildDialogueOrder();
         private readonly int[] gasLane = { -1, -1 };
-        private bool airJump, introGrantRequested, hallWarned, hallPassed, hallButton;
+        private bool airJump, introGrantRequested, hallWarned, hallPassed;
         private bool hawkOrbCollected, hawkLaunched;
         private bool colorLocked, colorComplete, colorExited, quietAwake, quietArrowStarted, quietBlocked;
         private bool gasButtonDone, gasArrowDone, gasFinalWarned, gasFinalDone;
@@ -186,7 +186,6 @@ namespace JumpJumpJumpJump.ChapterC
             this.viewLookAhead = viewLookAhead;
             X = startX;
             Puzzle = new C1DungeonPuzzle(seed);
-            dialogueOrder = BuildDialogueOrder();
             for (int i = 0; i < 4; i++) remaining[i] = capacity[i] = JumpPermissionManager.GetStartingCapacity(players, i);
             golemX = course.X(C1Prop.Golem);
         }
@@ -201,11 +200,11 @@ namespace JumpJumpJumpJump.ChapterC
         }
         private void Die(C1Failure failure) { if (Failure == C1Failure.None && !Cleared) Failure = failure; }
 
-        private List<C1DialogueCue> BuildDialogueOrder()
+        private static List<C1DialogueCue> BuildDialogueOrder()
         {
-            var lines = new List<C1DialogueCue>
+            return new List<C1DialogueCue>
             {
-                C1DialogueCue.Warning, C1DialogueCue.IntroMeet, C1DialogueCue.IntroRemember, C1DialogueCue.IntroLook,
+                C1DialogueCue.IntroMeet, C1DialogueCue.IntroRemember, C1DialogueCue.IntroLook,
                 C1DialogueCue.IntroGrant, C1DialogueCue.RefillExplain, C1DialogueCue.HawkWarning,
                 C1DialogueCue.HawkApproach, C1DialogueCue.HawkDouble, C1DialogueCue.IntroEnter,
                 C1DialogueCue.HallArrow, C1DialogueCue.HallAgain, C1DialogueCue.HallButton, C1DialogueCue.HallTrap,
@@ -213,44 +212,62 @@ namespace JumpJumpJumpJump.ChapterC
                 C1DialogueCue.ColorFirst, C1DialogueCue.ColorCorrection, C1DialogueCue.ColorThird, C1DialogueCue.ColorFourth,
                 C1DialogueCue.BridgeColor2, C1DialogueCue.BridgeColor3,
                 C1DialogueCue.QuietExit, C1DialogueCue.BridgeQuiet1, C1DialogueCue.BridgeQuiet2, C1DialogueCue.BridgeQuiet3,
-                C1DialogueCue.GasButton
-            };
-            if (Puzzle.ButtonUpper) lines.Add(C1DialogueCue.GasFiller);
-            lines.Add(C1DialogueCue.GasArrow);
-            if (!Puzzle.ArrowUpper) lines.Add(C1DialogueCue.GasFiller);
-            lines.Add(C1DialogueCue.GasFork1);
-            if (Puzzle.ForkUpper[0]) lines.Add(C1DialogueCue.GasFiller);
-            lines.Add(C1DialogueCue.GasFork2);
-            if (Puzzle.ForkUpper[1]) lines.Add(C1DialogueCue.GasFiller);
-            lines.AddRange(new[]
-            {
+                C1DialogueCue.GasButton, C1DialogueCue.GasArrow, C1DialogueCue.GasFork1, C1DialogueCue.GasFork2,
                 C1DialogueCue.GasFinal,
                 C1DialogueCue.BridgeGas2, C1DialogueCue.BridgeGas3,
                 C1DialogueCue.SlopeHint, C1DialogueCue.SlopeEvade, C1DialogueCue.BridgeSlope2, C1DialogueCue.BridgeSlope3
-            });
-            return lines;
+            };
+        }
+
+        private void StartSection(C1DialogueCue cue)
+        {
+            int index = dialogueOrder.IndexOf(cue);
+            if (index < 0) throw new ArgumentOutOfRangeException(nameof(cue));
+            if (index <= dialogueIndex) return;
+            dialogueIndex = index;
+            Say(cue);
+        }
+
+        private bool CanAdvance(C1DialogueCue cue)
+        {
+            bool OnBridge(int stage) => Stage == stage && X >= At(C1DungeonCourse.BridgeProp(stage, 0));
+            return cue switch
+            {
+                C1DialogueCue.IntroEnter or C1DialogueCue.HallArrow or C1DialogueCue.ColorOrder
+                    or C1DialogueCue.QuietExit or C1DialogueCue.GasButton or C1DialogueCue.GasArrow
+                    or C1DialogueCue.GasFork1 or C1DialogueCue.GasFork2 or C1DialogueCue.GasFinal
+                    or C1DialogueCue.SlopeHint => false,
+                C1DialogueCue.RefillExplain => intro == IntroPhase.Tutorial,
+                C1DialogueCue.HallAgain => X >= Box(C1Prop.HallSpike).xMin - 100,
+                C1DialogueCue.HallButton => hall == HallPhase.SecondArrow && arrowLaunched,
+                C1DialogueCue.HallTrap => hall == HallPhase.Trap,
+                C1DialogueCue.BridgeHall2 => OnBridge(1),
+                C1DialogueCue.ColorFirst => Stage == 2 && colorLocked,
+                C1DialogueCue.ColorCorrection => colorCount >= 1,
+                C1DialogueCue.ColorThird => colorCount >= 2,
+                C1DialogueCue.ColorFourth => colorCount >= 3,
+                C1DialogueCue.BridgeColor2 or C1DialogueCue.BridgeColor3 => OnBridge(2),
+                C1DialogueCue.BridgeQuiet1 or C1DialogueCue.BridgeQuiet2 or C1DialogueCue.BridgeQuiet3 => OnBridge(3),
+                C1DialogueCue.BridgeGas2 or C1DialogueCue.BridgeGas3 => gasFinalDone && OnBridge(4),
+                C1DialogueCue.SlopeEvade => X >= Box(C1Prop.SlopeFront).xMin - 100,
+                C1DialogueCue.BridgeSlope2 or C1DialogueCue.BridgeSlope3 => OnBridge(5),
+                _ => true
+            };
         }
 
         private void AdvanceDialogue()
         {
             if (dialogueIndex + 1 >= dialogueOrder.Count) return;
             C1DialogueCue cue = dialogueOrder[dialogueIndex + 1];
-            // The entrance and safety announcements are released by the corresponding event.
-            if (cue is C1DialogueCue.QuietExit or C1DialogueCue.IntroEnter ||
-                (cue == C1DialogueCue.BridgeGas2 && !gasFinalDone) ||
-                (cue == C1DialogueCue.ColorFirst && Stage < 2) ||
-                (cue == C1DialogueCue.HallArrow && Stage == 0)) return;
+            // Section heads are announced by the course. Only accepted jumps advance within a section.
+            if (!CanAdvance(cue)) return;
             dialogueIndex++;
             switch (cue)
             {
-                case C1DialogueCue.Warning:
-                    if (intro == IntroPhase.Approach) StartIntroAttack();
-                    break;
                 case C1DialogueCue.IntroGrant: introGrantRequested = true; break;
                 case C1DialogueCue.HallAgain:
                     if (Stock == 0) cue = C1DialogueCue.HallNoJump;
                     break;
-                case C1DialogueCue.HallButton: hallButton = true; break;
                 case C1DialogueCue.HallTrap: hallWarned = true; break;
             }
             Say(cue);
@@ -281,8 +298,6 @@ namespace JumpJumpJumpJump.ChapterC
                 return false;
             }
             if (slot < 0 || slot >= players || !CanJump || remaining[slot] == 0) return false;
-            // The entrance warning is the automatic first line, even if a player jumps before its normal trigger.
-            if (Stage == 0 && intro == IntroPhase.Approach) AdvanceDialogue();
             remaining[slot]--;
             Grounded = false; airJump = true; velocity = movement.JumpSpeed;
             jumpHoldOwner = slot; jumpHoldTime = 0;
@@ -309,12 +324,6 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
             velocity += movement.HoldAcceleration * StepSeconds;
-        }
-
-        private void StartIntroAttack()
-        {
-            intro = IntroPhase.Attack;
-            Schedule(ArrowTag.Intro, false, .15f);
         }
 
         private void BeginHawk()
@@ -408,11 +417,10 @@ namespace JumpJumpJumpJump.ChapterC
         }
 
         private float HawkApproachDistance() => Mathf.Max(560, OutsideRight(C1Prop.Hawk) - X);
-        private static float ArrowApproachTime(ArrowTag tag) => tag == ArrowTag.Intro ? .66f : .86f;
 
         private C1Prop ArrowProp(ArrowTag tag) => tag switch
         {
-            ArrowTag.Intro => C1Prop.IntroAttack, ArrowTag.Hall1 => C1Prop.HallArrow1,
+            ArrowTag.Hall1 => C1Prop.HallArrow1,
             ArrowTag.Hall2 => C1Prop.HallArrow2, ArrowTag.Gas1 => C1Prop.GasArrow1, _ => C1Prop.GasArrowFinal
         };
 
@@ -447,11 +455,15 @@ namespace JumpJumpJumpJump.ChapterC
                 if (Stage == 4 && !gasFinalDone) { Die(C1Failure.MissedClue); return; }
                 if (Stage == 1) AnnounceColorOrder();
                 Stage++;
+                if (Stage == 1) StartSection(C1DialogueCue.HallArrow);
+                if (Stage == 3) Say(C1DialogueCue.QuietWarning);
+                if (Stage == 4) StartSection(C1DialogueCue.GasButton);
+                if (Stage == 5) StartSection(C1DialogueCue.SlopeHint);
                 X = 10; Direction = 1; Y = Terrain(Stage, X); velocity = 0; Grounded = true; airJump = false; StopJumpHold(false);
             }
         }
 
-        private bool WalkEnabled => Stage != 0 || intro is IntroPhase.Approach or IntroPhase.Attack or IntroPhase.TravelTalk
+        private bool WalkEnabled => Stage != 0 || intro is IntroPhase.Spikes or IntroPhase.TravelTalk
             or IntroPhase.Walk or IntroPhase.HawkPass or IntroPhase.HawkSteal;
 
         private float GateLeft => Box(C1Prop.ColorEntry).xMin + CrushShift;
@@ -622,6 +634,8 @@ namespace JumpJumpJumpJump.ChapterC
             { Die(C1Failure.Hit); return; }
             if (Stage == 3 && gasPuffAt < 0 && X >= At(C1Prop.GasCloud) - 100)
                 gasPuffAt = Time;
+            if (Stage == 3 && X >= At(C1Prop.GasCloud) && Line != C1DialogueCue.GasButton)
+                StartSection(C1DialogueCue.GasButton);
         }
 
         private void UpdateArrow()
@@ -633,7 +647,7 @@ namespace JumpJumpJumpJump.ChapterC
                 C1Prop prop = ArrowProp(arrowTag);
                 arrowX = Mathf.Max(At(prop), OutsideRight(prop));
                 // Preserve the original dodge timing, even though the launch starts farther away.
-                arrowSpeed = Mathf.Max(ArrowSpeed, (arrowX - X) / ArrowApproachTime(arrowTag) - Speed);
+                arrowSpeed = Mathf.Max(ArrowSpeed, (arrowX - X) / .86f - Speed);
                 arrowLaunched = true; Sound(JumpJumpJumpJump.Audio.SoundIds.Launch);
             }
             arrowX -= arrowSpeed * StepSeconds;
@@ -645,11 +659,11 @@ namespace JumpJumpJumpJump.ChapterC
             arrowTag = ArrowTag.None; arrowLaunched = false;
             switch (passed)
             {
-                case ArrowTag.Intro:
-                    intro = IntroPhase.TravelTalk;
-                    break;
                 case ArrowTag.Hall1: hall = HallPhase.SecondArrow; Schedule(ArrowTag.Hall2, false, 1.85f); break;
-                case ArrowTag.Hall2: hall = HallPhase.Trap; break;
+                case ArrowTag.Hall2:
+                    hall = HallPhase.Trap;
+                    StartSection(C1DialogueCue.HallButton);
+                    break;
                 case ArrowTag.Gas1: gasArrowDone = true; break;
                 case ArrowTag.GasFinal:
                     gasFinalDone = true;
@@ -661,11 +675,12 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void UpdateIntro()
         {
-            if (intro == IntroPhase.Approach && X >= At(C1Prop.IntroWarn))
+            if (intro == IntroPhase.Spikes)
             {
-                AdvanceDialogue();
+                Rect spike = Box(C1Prop.IntroSpike);
+                if (Hit(spike)) { Die(C1Failure.Hit); return; }
+                if (X - Half > spike.xMax) intro = IntroPhase.TravelTalk;
             }
-            if (intro == IntroPhase.Attack) UpdateArrow();
             if (intro == IntroPhase.TravelTalk && X >= At(C1Prop.IntroRest) - .1f) intro = IntroPhase.Talk;
             if (intro == IntroPhase.Talk && introGrantRequested)
             {
@@ -704,7 +719,6 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void UpdateHall()
         {
-            Pickup(C1Prop.HallPersonalRefill);
             if (hall == HallPhase.Spike && X >= Box(C1Prop.HallSpike).xMin - 65)
             {
                 hall = HallPhase.FirstArrow;
@@ -816,6 +830,14 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void UpdateGas()
         {
+            // Keep the current instruction visible until its button, arrow or fork is behind us.
+            if (gasButtonDone && Line == C1DialogueCue.GasButton && X >= Box(C1Prop.GasSpike2).xMin - 100)
+                StartSection(C1DialogueCue.GasArrow);
+            if (gasArrowDone && Line == C1DialogueCue.GasArrow && X >= Box(C1Prop.GasSpike3).xMin - 100)
+                StartSection(C1DialogueCue.GasFork1);
+            if (gasLane[0] >= 0 && Line == C1DialogueCue.GasFork1 && X > Box(C1Prop.GasFork1).xMax)
+                StartSection(C1DialogueCue.GasFork2);
+
             Pickup(C1Prop.GasRefill1); Pickup(C1Prop.GasRefill2);
             foreach (C1Prop prop in C1DungeonCourse.GasSpikes)
                 if (Hit(Box(prop))) { Die(C1Failure.Hit); return; }
@@ -834,6 +856,7 @@ namespace JumpJumpJumpJump.ChapterC
                 Schedule(ArrowTag.Gas1, Puzzle.ArrowUpper, 1.85f);
             if (gasArrowDone && !gasFinalWarned && X >= At(C1Prop.GasDialogueGate))
             {
+                StartSection(C1DialogueCue.GasFinal);
                 gasFinalWarned = true;
                 Schedule(ArrowTag.GasFinal, false, 1.65f);
             }
@@ -933,7 +956,7 @@ namespace JumpJumpJumpJump.ChapterC
                 nx = intro is IntroPhase.Walk or IntroPhase.HawkPass or IntroPhase.HawkSteal
                     ? Mathf.Max(introNpcX, X + 70) : introNpcX;
                 ny = 0;
-                if (intro is IntroPhase.Approach or IntroPhase.Attack) alpha = 0;
+                if (intro is IntroPhase.Spikes) alpha = 0;
                 else if (intro == IntroPhase.TravelTalk)
                     alpha = Mathf.InverseLerp(At(C1Prop.IntroRest) - 235, At(C1Prop.IntroRest) - 60, X);
             }
@@ -951,6 +974,7 @@ namespace JumpJumpJumpJump.ChapterC
                 ny = Mathf.Lerp(0, step.yMax, fraction) + Mathf.Sin(fraction * Mathf.PI) * 94;
             }
             float hop = 0;
+            if (Stage == 0) hop = NpcHop(nx, C1Prop.IntroSpike);
             if (Stage == 1) hop = NpcHop(nx, C1Prop.HallSpike);
             if (Stage == 4)
             {
@@ -983,7 +1007,7 @@ namespace JumpJumpJumpJump.ChapterC
             bool hawk = intro == IntroPhase.Hawk && hawkLaunched || intro is IntroPhase.HawkPass or IntroPhase.HawkSteal or IntroPhase.HawkCapture;
             Flag(Stage == 0 && orb, C1VisualFlags.Orb); Flag(Stage == 0 && hawk, C1VisualFlags.Hawk);
             Flag(arrowLaunched || Stage == 3 && quietArrowStarted && !quietBlocked, C1VisualFlags.Arrow);
-            Flag(hallButton || hall == HallPhase.Trap, C1VisualFlags.HallTrap);
+            Flag(hall == HallPhase.Trap, C1VisualFlags.HallTrap);
             Flag(colorLocked, C1VisualFlags.ColorLocked); Flag(colorComplete, C1VisualFlags.ColorComplete);
             Flag(colorExited, C1VisualFlags.ColorExited); Flag(crushAt >= 0, C1VisualFlags.ColorCrushing);
             Flag(quietAwake, C1VisualFlags.GolemAwake); Flag(quietBlocked, C1VisualFlags.QuietBlocked);

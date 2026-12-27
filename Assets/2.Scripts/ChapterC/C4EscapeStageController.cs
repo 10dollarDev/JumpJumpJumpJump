@@ -85,16 +85,18 @@ namespace JumpJumpJumpJump.ChapterC
         private C4EscapeView view;
         private double accumulator, walk;
         private readonly NetworkVariable<Frame> state = new();
-        private readonly Queue<int> jumps = new();
+        private readonly Queue<(int slot, bool pressed)> jumps = new();
+        private PlayerJump jumpSettings;
 
         bool IStageJumpInput.CanAcceptJump => run?.CanJump == true;
         void IStageJumpInput.QueueJumpInput(int slot, bool pressed)
         {
-            if (pressed && IsSpawned && IsServer && character.IsStageGameplayRunning) jumps.Enqueue(slot);
+            if (IsSpawned && IsServer && character.IsStageGameplayRunning) jumps.Enqueue((slot, pressed));
         }
 
         private void Awake()
         {
+            jumpSettings = GetComponent<PlayerJump>();
             character = GetComponent<SharedCharacterNetworkController>();
             permissions = GetComponent<JumpPermissionManager>();
             course = layout.Read();
@@ -120,7 +122,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void StageChanged()
         {
-            if (character.Phase != SharedGamePhase.Playing) { jumps.Clear(); accumulator = 0; }
+            if (character.Phase != SharedGamePhase.Playing) { jumps.Clear(); run?.CancelJumpHold(); accumulator = 0; }
             if (!IsServer || character.Phase != SharedGamePhase.Loading) return;
             run = null;
             state.Value = default;
@@ -133,6 +135,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
                 run = new C4EscapeRun(course, permissions.PlayerCount, walk);
+                run.Hold = new ChapterCJumpHold(jumpSettings);
             }
             if (run.Result != Outcome.Running) return;
             // Round accumulated time to the nearest 60 Hz step, including when Unity runs at 50 Hz.
@@ -143,7 +146,8 @@ namespace JumpJumpJumpJump.ChapterC
                 // Catch up the older substep before applying newly queued input.
                 while (accumulator < StepSeconds * .5 && jumps.Count > 0)
                 {
-                    int slot = jumps.Dequeue();
+                    var (slot, pressed) = jumps.Dequeue();
+                    if (!pressed) { run.ReleaseJump(slot); continue; }
                     if (!run.Jump(slot)) continue;
                     int[] n = run.Remaining;
                     permissions.PublishStageBalances(n[0], n[1], n[2], n[3]);
@@ -202,7 +206,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void LateUpdate()
         {
             if (!IsSpawned) return;
-            if (IsServer && !character.IsStageGameplayRunning) { jumps.Clear(); accumulator = 0; }
+            if (IsServer && !character.IsStageGameplayRunning) { jumps.Clear(); run?.CancelJumpHold(); accumulator = 0; }
             Frame frame = state.Value;
             bool active = character.IsStageGameplayRunning;
             AudioManager.SetStageLoop(SoundIds.CartTravel, active && frame.Riding && frame.Grounded && frame.Result == Outcome.Running);

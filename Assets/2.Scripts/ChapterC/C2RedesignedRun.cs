@@ -138,6 +138,7 @@ namespace JumpJumpJumpJump.ChapterC
         private readonly Stair[] route;
         private readonly Position[] wolfBefore, wolfMoved;
         internal readonly Runner Player;
+        internal ChapterCJumpHold Hold;
         internal readonly Runner[] Wolves;
         internal int Tick { get; private set; }
         internal Outcome Result { get; private set; }
@@ -170,11 +171,15 @@ namespace JumpJumpJumpJump.ChapterC
                 remaining[i] = capacity[i] = JumpPermissionManager.GetStartingCapacity(players, i);
         }
 
+        internal void ReleaseJump(int slot) => Hold.Release(slot, ref Player.Velocity);
+        internal void CancelJumpHold() => Hold.Reset();
+
         internal bool Jump(int slot)
         {
             if (!CanJump || (uint)slot >= players || remaining[slot] == 0) return false;
             remaining[slot]--;
             Leap(Player);
+            Hold.Begin(slot);
             return true;
         }
 
@@ -295,6 +300,7 @@ namespace JumpJumpJumpJump.ChapterC
             if (a.Grounded && !Supported(f, a, half)) { a.Grounded = false; a.Velocity = 0; }
             if (a.Grounded) return;
             double oldY = a.Y;
+            if (player) Hold.Step(ref a.Velocity, StepSeconds);
             a.Velocity += Gravity * StepSeconds;
             a.Y += a.Velocity * StepSeconds;
             if (a.Velocity < 0)
@@ -485,6 +491,7 @@ namespace JumpJumpJumpJump.ChapterC
             { next = Math.Clamp(next, f.Left + half, f.Right - half); a.Direction = -direction; a.Passing = false; }
             a.X = next;
             Vertical(f, a, height, half, player);
+            if (player && (a.Grounded || a.Velocity >= 0)) Hold.Reset();
             if (player && (f.Spikes.Overlaps(a.X, half) && a.Y > f.Y - 21 ||
                 f.Bridge.Overlaps(a.X, half) && !Has(Bridges, f.Index) && a.Y > f.Y + 1))
                 Result = Outcome.Spikes;

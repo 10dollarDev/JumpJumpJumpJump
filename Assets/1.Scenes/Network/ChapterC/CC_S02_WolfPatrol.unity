@@ -10979,7 +10979,7 @@ MonoBehaviour:
     firstFloor: 0
     lastFloor: 3
     travel: 1
-    speed: 285
+    speed: 271
     pursuer: 1
   - spawn: {fileID: 103436930}
     art: {fileID: 1737763736}
@@ -10989,7 +10989,7 @@ MonoBehaviour:
     firstFloor: 0
     lastFloor: 1
     travel: 1
-    speed: 285
+    speed: 271
     pursuer: 0
   - spawn: {fileID: 1948909591}
     art: {fileID: 1173966153}
@@ -10999,7 +10999,7 @@ MonoBehaviour:
     firstFloor: 1
     lastFloor: 1
     travel: 0
-    speed: 265
+    speed: 252
     pursuer: 0
   - spawn: {fileID: 730421967}
     art: {fileID: 2095970333}
@@ -11009,7 +11009,7 @@ MonoBehaviour:
     firstFloor: 2
     lastFloor: 5
     travel: 1
-    speed: 302
+    speed: 287
     pursuer: 1
   - spawn: {fileID: 1373378503}
     art: {fileID: 12436588}
@@ -11019,7 +11019,7 @@ MonoBehaviour:
     firstFloor: 3
     lastFloor: 4
     travel: 1
-    speed: 307
+    speed: 292
     pursuer: 0
   - spawn: {fileID: 2063959746}
     art: {fileID: 676379033}
@@ -11029,7 +11029,7 @@ MonoBehaviour:
     firstFloor: 3
     lastFloor: 3
     travel: 0
-    speed: 292
+    speed: 277
     pursuer: 0
   - spawn: {fileID: 6957914}
     art: {fileID: 1991355973}
@@ -11039,7 +11039,7 @@ MonoBehaviour:
     firstFloor: 5
     lastFloor: 8
     travel: 1
-    speed: 310
+    speed: 295
     pursuer: 1
   - spawn: {fileID: 2032485488}
     art: {fileID: 789635149}
@@ -11049,7 +11049,7 @@ MonoBehaviour:
     firstFloor: 6
     lastFloor: 6
     travel: 0
-    speed: 268
+    speed: 255
     pursuer: 0
   - spawn: {fileID: 81682046}
     art: {fileID: 1823241970}
@@ -11059,7 +11059,7 @@ MonoBehaviour:
     firstFloor: 7
     lastFloor: 9
     travel: 1
-    speed: 302
+    speed: 287
     pursuer: 1
   - spawn: {fileID: 1756875412}
     art: {fileID: 1509839730}
@@ -11069,7 +11069,7 @@ MonoBehaviour:
     firstFloor: 7
     lastFloor: 8
     travel: -1
-    speed: 303
+    speed: 288
     pursuer: 0
   - spawn: {fileID: 1348935607}
     art: {fileID: 1802370651}
@@ -11079,7 +11079,7 @@ MonoBehaviour:
     firstFloor: 10
     lastFloor: 10
     travel: 0
-    speed: 261
+    speed: 248
     pursuer: 0
   - spawn: {fileID: 2078888504}
     art: {fileID: 677654158}
@@ -11089,7 +11089,7 @@ MonoBehaviour:
     firstFloor: 2
     lastFloor: 2
     travel: 0
-    speed: 303
+    speed: 288
     pursuer: 0
   - spawn: {fileID: 1717284173}
     art: {fileID: 1550421928}
@@ -11099,7 +11099,7 @@ MonoBehaviour:
     firstFloor: 5
     lastFloor: 6
     travel: 1
-    speed: 300
+    speed: 285
     pursuer: 0
   - spawn: {fileID: 1117929346}
     art: {fileID: 2013712101}
@@ -11109,7 +11109,7 @@ MonoBehaviour:
     firstFloor: 6
     lastFloor: 8
     travel: 1
-    speed: 310
+    speed: 295
     pursuer: 1
   - spawn: {fileID: 776112472}
     art: {fileID: 1996293392}
@@ -11119,7 +11119,7 @@ MonoBehaviour:
     firstFloor: 8
     lastFloor: 8
     travel: 0
-    speed: 282
+    speed: 268
     pursuer: 0
   - spawn: {fileID: 1817888902}
     art: {fileID: 994862451}
@@ -11129,7 +11129,7 @@ MonoBehaviour:
     firstFloor: 4
     lastFloor: 4
     travel: 0
-    speed: 265
+    speed: 252
     pursuer: 0
 --- !u!4 &181542398
 Transform:
@@ -98306,10 +98306,6 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: fallGravityMultiplier
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 701142578070744672, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
-      propertyPath: jumpReleaseVelocityMultiplier
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}

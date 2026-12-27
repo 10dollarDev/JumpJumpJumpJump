@@ -69,7 +69,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         [SerializeField] private C3GuardianView view;
         private readonly NetworkVariable<Frame> state = new();
-        private readonly Queue<int> jumps = new();
+        private readonly Queue<(int slot, bool pressed)> jumps = new();
+        private PlayerJump jumpSettings;
         private SharedCharacterNetworkController character;
         private JumpPermissionManager permissions;
         private C3GuardianRun run;
@@ -79,12 +80,13 @@ namespace JumpJumpJumpJump.ChapterC
         bool IStageJumpInput.CanAcceptJump => run?.CanJump == true;
         void IStageJumpInput.QueueJumpInput(int slot, bool pressed)
         {
-            if (pressed && IsSpawned && IsServer && character.IsStageGameplayRunning && run?.Result == Outcome.Playing)
-                jumps.Enqueue(slot);
+            if (IsSpawned && IsServer && character.IsStageGameplayRunning && run?.Result == Outcome.Playing)
+                jumps.Enqueue((slot, pressed));
         }
 
         private void Awake()
         {
+            jumpSettings = GetComponent<PlayerJump>();
             character = GetComponent<SharedCharacterNetworkController>();
             permissions = GetComponent<JumpPermissionManager>();
             C3GuardianLayout layout = view.GetComponent<C3GuardianLayout>();
@@ -114,7 +116,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void StageChanged()
         {
-            if (character.Phase != SharedGamePhase.Playing) { jumps.Clear(); accumulator = 0; }
+            if (character.Phase != SharedGamePhase.Playing) { jumps.Clear(); run?.CancelJumpHold(); accumulator = 0; }
             if (!IsServer || character.Phase != SharedGamePhase.Loading) return;
             ResetCombat();
             state.Value = default;
@@ -127,6 +129,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if (permissions.PlayerCount is < 2 or > 4) return;
                 run = new C3GuardianRun(rooms, permissions.PlayerCount, speed, (uint)Environment.TickCount);
+                run.Player.Hold = new ChapterCJumpHold(jumpSettings);
             }
             accumulator += Time.fixedDeltaTime + 1e-9;
             while (accumulator >= StepSeconds && run.Result is Outcome.Playing or Outcome.Transition)
@@ -135,7 +138,8 @@ namespace JumpJumpJumpJump.ChapterC
                 int[] n = run.Remaining;
                 while (jumps.Count > 0)
                 {
-                    int slot = jumps.Dequeue();
+                    var (slot, pressed) = jumps.Dequeue();
+                    if (!pressed) { run.ReleaseJump(slot); continue; }
                     if (!run.Jump(slot)) continue;
                     permissions.PublishStageBalances(n[0], n[1], n[2], n[3]);
                     permissions.PlayApprovedActionSound(slot);
@@ -187,7 +191,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void LateUpdate()
         {
             if (!IsSpawned) return;
-            if (IsServer && !character.IsStageGameplayRunning) { jumps.Clear(); accumulator = 0; }
+            if (IsServer && !character.IsStageGameplayRunning) { jumps.Clear(); run?.CancelJumpHold(); accumulator = 0; }
             view.Present(state.Value);
         }
     }

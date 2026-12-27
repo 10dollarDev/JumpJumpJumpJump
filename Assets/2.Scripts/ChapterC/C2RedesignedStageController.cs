@@ -64,7 +64,8 @@ namespace JumpJumpJumpJump.ChapterC
         [SerializeField] private SpriteExtent[] spriteExtents = Array.Empty<SpriteExtent>();
 
         private readonly NetworkVariable<Frame> state = new();
-        private readonly Queue<int> jumps = new();
+        private readonly Queue<(int slot, bool pressed)> jumps = new();
+        private PlayerJump jumpSettings;
         private readonly Dictionary<Sprite, SpriteExtent> visibleExtents = new();
         private SharedCharacterNetworkController character;
         private JumpPermissionManager permissions;
@@ -90,11 +91,12 @@ namespace JumpJumpJumpJump.ChapterC
         bool IStageJumpInput.CanAcceptJump => run?.CanJump == true;
         void IStageJumpInput.QueueJumpInput(int slot, bool pressed)
         {
-            if (pressed && IsSpawned && IsServer && character.IsStageGameplayRunning) jumps.Enqueue(slot);
+            if (IsSpawned && IsServer && character.IsStageGameplayRunning) jumps.Enqueue((slot, pressed));
         }
 
         private void Awake()
         {
+            jumpSettings = GetComponent<PlayerJump>();
             character = GetComponent<SharedCharacterNetworkController>();
             permissions = GetComponent<JumpPermissionManager>();
             if (!layout || !stageCamera || !TryGetComponent(out PlayerMove movement))
@@ -140,7 +142,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void OnStageChanged()
         {
-            if (character.Phase != SharedGamePhase.Playing) { jumps.Clear(); accumulator = 0; }
+            if (character.Phase != SharedGamePhase.Playing) { jumps.Clear(); run?.CancelJumpHold(); accumulator = 0; }
             if (character.Phase != SharedGamePhase.Loading) return;
             snapCamera = true;
             wolfNearby = false;
@@ -151,7 +153,7 @@ namespace JumpJumpJumpJump.ChapterC
             }
         }
 
-        private C2RedesignedRun CreateRun(int players) => new(course, players, speed);
+        private C2RedesignedRun CreateRun(int players) => new(course, players, speed) { Hold = new ChapterCJumpHold(jumpSettings) };
 
         private void FixedUpdate()
         {
@@ -168,7 +170,8 @@ namespace JumpJumpJumpJump.ChapterC
                 bool spent = false;
                 while (jumps.Count > 0)
                 {
-                    int slot = jumps.Dequeue();
+                    var (slot, pressed) = jumps.Dequeue();
+                    if (!pressed) { run.ReleaseJump(slot); continue; }
                     if (!run.Jump(slot)) continue;
                     spent = true;
                     permissions.PlayApprovedActionSound(slot);
@@ -231,6 +234,7 @@ namespace JumpJumpJumpJump.ChapterC
             if (IsServer && !character.IsStageGameplayRunning)
             {
                 jumps.Clear();
+                run?.CancelJumpHold();
                 accumulator = 0;
             }
             Frame frame = state.Value;
