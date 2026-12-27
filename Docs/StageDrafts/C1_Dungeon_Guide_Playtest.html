@@ -1,0 +1,1562 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chapter C · 1스테이지 안내자의 던전</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; background: #121b21; color: #edf2ec; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    main { width: min(1320px, calc(100% - 32px)); margin: 24px auto; }
+    header { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 15px; }
+    h1 { margin: 0; font-size: clamp(22px, 3vw, 33px); font-weight: 750; letter-spacing: -.045em; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button { min-height: 39px; padding: 7px 14px; background: #293b42; border: 1px solid #4d6267; border-radius: 7px; color: inherit; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; touch-action: manipulation; }
+    button:hover { background: #354d53; } button:focus-visible { outline: 3px solid #ffe198; outline-offset: 2px; }
+    button:disabled { opacity: .45; cursor: default; } button.primary { background: #e3bd66; color: #24231a; border-color: #f5d68c; }
+    button[aria-pressed="true"] { border-color: #eccd82; background: #584f33; color: #fff0bf; }
+    select { min-height: 35px; border: 1px solid #53686b; border-radius: 6px; background: #293b42; color: #e8efeb; padding: 5px 8px; font: inherit; font-size: 13px; }
+    .speed-control { display: none; align-items: center; gap: 6px; color: #bac9c5; font-size: 13px; }
+    .speed-control.visible { display: flex; }
+    .board { overflow: hidden; border: 1px solid #526467; border-radius: 12px; background: #1b292e; }
+    .info { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 24px; min-height: 53px; padding: 10px 16px; border-bottom: 1px solid #45565a; }
+    .section { font-size: 14px; font-weight: 750; color: #e9c875; flex: 1; min-width: 145px; }
+    .pips { display: flex; align-items: center; gap: 6px; }
+    .pips b { font-size: 13px; color: #bfcfcb; margin-right: 5px; }
+    .pip { width: 19px; height: 19px; border-radius: 4px; background: #26383e; border: 1px solid #5b6e70; }
+    .pip.full { background: #f1cf77; border-color: #ffe7a8; }
+    .stock { min-width: 28px; color: #e9c875; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .progress { display: flex; gap: 4px; }
+    .progress i { display: block; width: 17px; height: 5px; border-radius: 3px; background: #425359; }
+    .progress i.past { background: #91bb9d; } .progress i.current { background: #f4d37f; }
+    .voice { display: flex; align-items: center; min-height: 88px; gap: 15px; padding: 13px 18px; background: #30352e; border-bottom: 1px solid #665e47; }
+    .portrait { width: 43px; height: 43px; background: #9ac6aa; color: #203b36; border: 2px solid #c5e7c2; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none; }
+    .voice-content { flex: 1; } .voice-content small { color: #b6d1b4; font-weight: 700; letter-spacing: .06em; }
+    #dialogue { margin-top: 5px; font-size: clamp(14px, 1.75vw, 19px); line-height: 1.5; word-break: keep-all; }
+    .viewport { position: relative; background: #263438; }
+    canvas { width: 100%; height: auto; display: block; aspect-ratio: 1200 / 520; }
+    .viewport[data-view="map"] > #game, .viewport[data-view="map"] > .overlay { display: none; }
+    .map-view { display: none; background: #17262b; }
+    .viewport[data-view="map"] .map-view { display: block; }
+    .map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 15px; padding: 10px 15px; border-bottom: 1px solid #45565a; }
+    .map-tools label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: #bdcfca; }
+    .map-tools input { accent-color: #f1cf77; }
+    .map-legend { flex: 1; min-width: 230px; color: #adbfbb; font-size: 12px; }
+    .course-map { position: relative; margin: 9px 15px 2px; border: 1px solid #4c6467; border-radius: 5px; overflow: hidden; cursor: pointer; }
+    .course-map canvas { width: 100%; height: 76px; aspect-ratio: auto; }
+    .course-map .map-dot, .course-map .map-camera { display: block; }
+    .map-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 8px 15px; background: #1d2d32; }
+    .map-nav button { min-height: 34px; min-width: 0; padding: 5px 3px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .map-scroll { display: grid; gap: 10px; max-height: clamp(280px, calc(100vh - 490px), 740px); padding: 12px 15px 16px; overflow-y: auto; }
+    .map-card { min-width: 0; border: 1px solid #465a5c; border-radius: 7px; overflow: hidden; background: #243438; }
+    .map-card.current { border-color: #dabe78; }
+    .map-title { display: flex; align-items: center; justify-content: space-between; padding: 7px 11px; color: #d4e2dc; font-size: 13px; font-weight: 700; }
+    .map-title span { color: #efd283; font-size: 12px; font-weight: 650; }
+    .map-pan { overflow-x: auto; background: #19272b; }
+    .map-layer { position: relative; width: max-content; margin-inline: auto; }
+    .map-layer canvas { aspect-ratio: auto; width: auto; height: auto; max-width: none; }
+    .map-camera { display: none; position: absolute; top: 0; bottom: 0; border: 1px solid #c9e2e8a0; background: #c9e2e810; pointer-events: none; }
+    .map-dot { display: none; position: absolute; width: 11px; height: 11px; border: 2px solid #fff5cc; border-radius: 50%; background: #efc452; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px #19272b; pointer-events: none; }
+    .map-card.current .map-camera, .map-card.current .map-dot { display: block; }
+    #action.auto-hit { background: #fff0b3; color: #272319; border-color: #fff5d5; opacity: 1; }
+    .player-inputs { display: none; align-items: center; gap: 7px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #45565a; }
+    .player-inputs.visible { display: flex; }
+    .player-inputs label { font-size: 13px; color: #c4d3ce; margin-right: 4px; }
+    .player-inputs button { border-bottom: 3px solid var(--player-color); min-width: 84px; }
+    .player-inputs button.used { opacity: .42; }
+    .player-inputs button.selected { box-shadow: inset 0 0 0 1px var(--player-color); }
+    #player-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+    .overlay { display: none; position: absolute; inset: 0; background: #101b21b8; align-items: center; justify-content: center; padding: 20px; }
+    .overlay.visible { display: flex; } .result { text-align: center; max-width: 430px; width: 100%; padding: 25px; background: #1b2c32; border: 1px solid #80908c; border-radius: 10px; }
+    .result h2 { margin: 0 0 8px; font-size: 25px; } .result p { margin: 0 0 18px; line-height: 1.5; color: #c4d0ce; word-break: keep-all; font-size: 14px; }
+    .bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 11px 16px; border-top: 1px solid #45565a; }
+    .bottom p { margin: 0; color: #bac9c5; font-size: 13px; flex: 1; min-width: 200px; } #action { padding-inline: 20px; }
+    kbd { font-family: inherit; padding: 2px 7px; border: 1px solid #637576; border-radius: 4px; background: #293b42; color: #e8efeb; }
+    @media (max-width: 650px) { main { width: calc(100% - 16px); margin: 12px auto; } .voice { min-height: 90px; padding: 10px; gap: 8px; } .portrait { width: 35px; height: 35px; } .progress { display: none; } .bottom { padding: 8px; } .map-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Chapter C · 안내자의 던전</h1>
+    <div class="controls">
+      <button id="guide" type="button" aria-pressed="false">공략 재생</button>
+      <label class="speed-control" id="speed-control">속도 <select id="guide-speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+      <button id="overview" type="button" aria-pressed="false">전체 맵</button>
+      <button id="pause" type="button">일시정지</button><button id="restart" type="button">처음부터 (R)</button>
+    </div>
+  </header>
+  <section class="board" aria-label="1스테이지 플레이테스트">
+    <div class="info">
+      <div class="section" id="section"></div>
+      <div class="pips" aria-label="팀 점프권"><b>팀 점프권</b><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="stock" id="stock">0/4</span></div>
+      <div class="progress" id="progress" aria-label="스테이지 진행도"></div>
+    </div>
+    <div class="voice"><div class="portrait">NPC</div><div class="voice-content"><small>안내자</small><div id="dialogue" aria-live="polite"></div></div></div>
+    <div class="player-inputs" id="player-inputs"><label>4인 입력　Space 담당 <select id="space-player"></select></label><span id="player-buttons"></span></div>
+    <div class="viewport" id="viewport" data-view="play">
+      <canvas id="game" width="1200" height="520" aria-label="자동 이동하는 플레이어와 던전 지형"></canvas>
+      <div class="overlay" id="overlay"><div class="result"><h2 id="result-title"></h2><p id="result-text"></p><button class="primary" id="result-action" type="button">시작</button></div></div>
+      <section class="map-view" aria-label="전체 스테이지 맵">
+        <div class="map-tools">
+          <label>확대 <select id="map-zoom"><option value="fit">전체 맞춤</option><option value=".5">50%</option><option value=".75">75%</option><option value="1">100%</option></select></label>
+          <button id="map-current" type="button">현재 구간 보기</button>
+          <label><input id="map-follow" type="checkbox"> 현재 구간 따라가기</label>
+          <div class="map-legend">◆ 점프권 · 점선 대사 대기 · 흰 테두리 화면 범위 · 노란 점 플레이어</div>
+        </div>
+        <div class="course-map" id="course-wrap" title="전체 코스에서 원하는 위치를 클릭해 해당 구간을 볼 수 있습니다.">
+          <canvas id="course-map" aria-label="입구부터 출구까지 연결된 전체 코스"></canvas>
+          <div class="map-camera" id="course-camera"></div><div class="map-dot" id="course-dot"></div>
+        </div>
+        <nav class="map-nav" id="map-nav" aria-label="구간별 맵"></nav>
+        <div class="map-scroll" id="map-scroll"></div>
+      </section>
+    </div>
+    <div class="bottom"><p id="status"></p><button class="primary" id="action" type="button">Space · 대화 / 점프</button></div>
+  </section>
+  <p style="color:#a4b7b6;font-size:13px;line-height:1.6;margin:11px 2px"><kbd>Space</kbd> 대화 및 점프　 <kbd>1~4</kbd> 각 플레이어의 Space　 <kbd>R</kbd> 처음부터　 <kbd>P</kbd> 일시정지 · 재개　 |　캐릭터는 자동으로 이동합니다.</p>
+</main>
+<script>
+'use strict';
+
+const W = 1200, H = 520, BASE = 391;
+const SPEED = 126, GRAVITY = 920, JUMP = 450, HALF = 12, BODY_H = 29, CAPACITY = 4;
+const PALETTE = { red: '#ec6961', blue: '#61a7e8', yellow: '#f2d16a', green: '#69c78b' };
+const COLOR_NAME = { red: '빨강', blue: '파랑', yellow: '노랑', green: '초록' };
+const PLAYER_COLORS = Object.keys(PALETTE);
+const SYMBOLS = [{ name: '별', glyph: '★' }, { name: '달', glyph: '☾' }, { name: '해', glyph: '☀' }];
+const COLOR_ENTRY_DOOR = 90, COLOR_ENTRY_TRIGGER = 132, COLOR_WALL_WIDTH = 18;
+const COLOR_BUTTON_SPACING = 160, COLOR_CRUSH_SPEED = 225;
+const COLOR_BUTTONS = PLAYER_COLORS.map((_, i) => COLOR_ENTRY_DOOR + COLOR_WALL_WIDTH + COLOR_BUTTON_SPACING * (i + 1));
+const COLOR_DOOR = COLOR_ENTRY_DOOR + COLOR_WALL_WIDTH + COLOR_BUTTON_SPACING * (PLAYER_COLORS.length + 1);
+const SECTIONS = [
+  { title: '숲의 던전 입구', length: 950, bg: '#263f39' },
+  { title: '가시와 화살', length: 2840, bg: '#30383e' },
+  { title: '플레이어 점프 순서', length: COLOR_DOOR + 1220, bg: '#293e49' },
+  { title: '잠든 골렘', length: 2490, bg: '#353b35' },
+  { title: '거짓말 가스', length: 4690, bg: '#36384b' },
+  { title: '굴러오는 바위', length: 2590, bg: '#4a3e35' },
+  { title: '세 개의 문', length: 1350, bg: '#303d40' }
+];
+let totalLength = 0;
+for (const section of SECTIONS) { section.offset = totalLength; totalLength += section.length; }
+
+const HALL_SPIKE = { x: 220, w: 38, h: 23 };
+const HALL_TRAP = 1570;
+const ARROW_ORIGINS = { hall1: 760, hall2: 1115, gas1: 1190, gasFinal: 3400 };
+const QUIET_START = 145, QUIET_END = 955, QUIET_WALL = { x: 1110, w: 46, h: 60 };
+const GAS_SPIKES = [190, 650, 1220, 1920, 2670].map(x => ({ x, w: 35, h: 21 }));
+const GAS_BUTTON = 420;
+const GAS_FORKS = [{ entry: 1460, exit: 1760, wall: 1650 }, { entry: 2180, exit: 2500, wall: 2360 }];
+const GAS_DIALOGUE_GATE = 2820;
+const SLOPE_FRONT = 285, SLOPE_REAR = 560, SLOPE_DOOR = 1460;
+const FINAL_UP = 400, FINAL_MID = 635, FINAL_DOOR = 1255;
+const BRIDGES = {
+  1: { start: 1825, pickup: 1855, spike: 2010, wait: 2200 },
+  2: { start: COLOR_DOOR + 170, pickup: COLOR_DOOR + 200, spike: COLOR_DOOR + 370, wait: COLOR_DOOR + 580 },
+  3: { start: 1450, pickup: 1480, spike: 1635, wait: 1850 },
+  4: { start: 3620, pickup: 3650, spike: 3820, wait: 4050 },
+  5: { start: 1560, pickup: 1590, spike: 1760, wait: 1950 }
+};
+
+const canvas = document.getElementById('game');
+let ctx = canvas.getContext('2d');
+const ui = Object.fromEntries(['section','stock','progress','dialogue','status','action','player-inputs','space-player','player-buttons','pause','restart','guide','guide-speed','speed-control','overview','viewport','map-zoom','map-current','map-follow','map-nav','map-scroll','course-wrap','course-map','course-camera','course-dot','overlay','result-title','result-text','result-action'].map(id => [id, document.getElementById(id)]));
+const pips = [...document.querySelectorAll('.pip')];
+SECTIONS.forEach(() => ui.progress.appendChild(document.createElement('i')));
+const playback = { active: false, speed: 1, lastPress: -Infinity, lastInput: -Infinity, actions: new Set() };
+const overview = { active: false, cards: [], layout: null, lastStage: -1, lastDraw: -Infinity };
+let mapLabelScale = null;
+const playerButtons = [];
+
+function shuffle(items) {
+  const copy = items.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+const randomSide = () => Math.random() < .5 ? 'upper' : 'lower';
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const near = (a, b, radius) => Math.abs(a - b) <= radius;
+
+function puzzleFromGame(state) {
+  return {
+    sequence: state.color.sequence.slice(),
+    remembered: state.remembered, doors: state.doors.slice(),
+    gasButton: state.gas.button, gasArrow: state.gas.arrowSide, gasRoutes: state.gas.routes.slice()
+  };
+}
+
+function createGame(mode = 'ready', puzzle = null) {
+  const sequence = puzzle ? puzzle.sequence.slice() : shuffle(PLAYER_COLORS);
+  const announced = [sequence[0], sequence[1], sequence[3], sequence[2]];
+  const bridges = {};
+  for (const [index, layout] of Object.entries(BRIDGES)) {
+    bridges[index] = {
+      ...layout, active: false, spoken: 0,
+      obstacle: { x: layout.spike, w: 35, h: 20 },
+      pickups: [{ x: layout.pickup, y: 17 }, { x: layout.wait + 5, y: 69 }]
+    };
+  }
+  return {
+    mode, paused: false, time: 0, stage: 0, stock: CAPACITY, camera: 0, trust: true,
+    sceneryShift: SECTIONS.map(() => 0), bridges,
+    remembered: puzzle ? puzzle.remembered : SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
+    doors: puzzle ? puzzle.doors.slice() : shuffle(SYMBOLS),
+    player: { x: 155, y: 0, vy: 0, dir: 1, grounded: true, airJump: false, jumpSlot: 0 }, inputSlot: 0,
+    line: '', lineHold: 0, fillerIndex: 0, reason: '', attempt: 0,
+    intro: { phase: 'talk', page: 0, tutorialJumps: 0, hawkJumps: 0, phaseAt: 0, orbY: 270, taken: false },
+    hall: { phase: 'spike', arrow: null, warned: false, tauntDue: 0, trapPassed: false, nextArrowSpoken: false, buttonSpoken: false },
+    color: { sequence, announced, buttons: COLOR_BUTTONS.map((x, i) => ({ x, color: PLAYER_COLORS[i], pressed: false, correct: false, player: null })), used: PLAYER_COLORS.map(() => false), pressed: [], locked: false, closedAt: null, crushAt: null, corrected: false, wrong: false, complete: false, exited: false },
+    quiet: { spikes: [385, 560].map(x => ({ x, w: 37, h: 28, removed: false })), arrow: null, arrowStarted: false, blocked: false, awake: false, golemX: 245, hopAt: -1, pickups: [] },
+    gas: { button: puzzle ? puzzle.gasButton : randomSide(), arrowSide: puzzle ? puzzle.gasArrow : randomSide(), routes: puzzle ? puzzle.gasRoutes.slice() : [randomSide(), randomSide()], clues: [false, false, false, false, false], buttonDone: false, arrowDone: false, lanes: [null, null], forkDone: [false, false], fakeAt: 0, finalWarned: false, finalDone: false, arrow: null, pickups: [1070, 2550].map(x => ({ x, y: 17 })) },
+    slope: { front: false, rear: false, hint: false, rock: null, doorOpen: false, pickups: [] },
+    final: { leftAt: 0, npcGone: false, lane: null, wrongDoor: null, turnCount: 0, pickups: [{ x: 210, y: 17 }] }
+  };
+}
+let game = createGame();
+
+function say(text, hold = .9) {
+  game.line = text;
+  game.lineHold = game.time + hold;
+}
+
+function filler(lines) {
+  if (game.time < game.lineHold) return;
+  say(lines[game.fillerIndex++ % lines.length], .65);
+}
+
+function introLines() {
+  return [
+    '어이, 여행자들. 저 앞이 오래된 던전의 입구야. 내가 같이 가줄게.',
+    `잠깐, 이것부터 꼭 기억해. 마지막에 쓰일지도 몰라. 『${game.remembered.glyph} ${game.remembered.name}』 문양을 잊으면 안 돼!`,
+    '던전에서는 내 말을 잘 듣고, 발밑과 천장을 번갈아 살펴야 할 거야.',
+    '준비됐지? 너희에게 점프권을 내려줄게. 머리 위를 잘 봐.'
+  ];
+}
+
+function reset(start = true, puzzle = null) {
+  playback.active = false; playback.lastPress = -Infinity; playback.lastInput = -Infinity; playback.actions.clear();
+  game = createGame(start ? 'running' : 'ready', puzzle);
+  ui['space-player'].value = '0';
+  say(introLines()[0], .4);
+  prepareOverview();
+  syncUI();
+}
+
+function refill() { game.stock = CAPACITY; }
+
+function die(reason) {
+  if (game.mode !== 'running') return;
+  game.mode = 'dead'; game.reason = reason; playback.active = false;
+}
+
+function clear() {
+  game.mode = 'clear'; game.reason = '처음에 들었던 문양을 기억해 안내자의 던전을 빠져나왔습니다.'; playback.active = false;
+}
+
+function inPlayerSequence() { return game.stage === 2 && game.player.x < COLOR_DOOR; }
+
+function tryJump() {
+  const p = game.player;
+  if (game.stock <= 0 || (!p.grounded && !p.airJump)) return false;
+  if (inPlayerSequence()) {
+    if (game.color.used[game.inputSlot]) return false;
+    game.color.used[game.inputSlot] = true;
+  }
+  p.jumpSlot = game.inputSlot;
+  game.stock--; p.vy = JUMP; p.grounded = false; p.airJump = true;
+  return true;
+}
+
+function bridgeLines(index) {
+  switch (index) {
+    case 1: return [
+      '다음 방으로 가 보자. 천장에 붙은 장치들도 눈여겨봐야 해.',
+      game.trust ? '양쪽 문에도 뭔가 장치가 달려 있는 것 같아.' : '내 말을 듣지 않으면 난 너에게 정보를 주지 않을 거야.',
+      game.trust ? '안에 들어가서 무슨 장치인지 확인해 보자.' : '아까 내 말을 듣지 않았지? 다음 방에서는 직접 생각해 봐.'
+    ];
+    case 2: return [
+      '문을 통과했구나. 이 통로를 지나면 조금 분위기가 달라질 거야.',
+      '저 앞에는 잠든 골렘이 있어. 그 방 안에서는 큰 소리를 내면 절대 안 돼. 착지 소리도 마찬가지야.',
+      '내가 앞서 가면서 함정을 치워 줄게. 이제부터는 나를 믿고 조용히 걸어서 따라와.'
+    ];
+    case 3: return [
+      '휴, 골렘을 지나왔어. 이제 잠시 뛰어도 괜찮아. 저 앞에 이상한 냄새가 나는데...',
+      '저 작은 가시까지 넘어가자. 그런데 천장에서 뭔가 새고 있어. 잠깐, 저게 뭐지?',
+      '윽! 가스를 맞았어. 잠깐, 방향을 반대로 말하게 되는 함정인가 봐! 다음부터는 내 지시와 반대로 행동해.'
+    ];
+    case 4: return [
+      '이제 정말 제정신으로 돌아왔어. 저 앞에 내리막이 보이네.',
+      '이제야 가스 효과가 진짜 끝났어. 저 앞 내리막 바닥에 버튼이 두 개 있을 거야.',
+      '뒤쪽 버튼을 밟으면 뒤에서 큰 바위가 굴러올 거야. 피하는 게 좋겠지?'
+    ];
+    case 5: return [
+      '바위 덕분에 문을 통과했어. 이제 출구가 얼마 남지 않았구나.',
+      '조금만 더 가면 길이 세 갈래로 나뉘어. 표지판도 잘 살펴보고.',
+      '나는 다른 볼일이 있어서 곧 헤어져야 해. 처음 만났을 때 알려 준 문양의 문을 기억하고 있지?'
+    ];
+    default: return [];
+  }
+}
+
+function pressBridge(bridge) {
+  if (!tryJump() || bridge.spoken >= 2) return;
+  const x = game.player.x;
+  const nearObstacle = x >= bridge.obstacle.x - 135 && x < bridge.obstacle.x + 35;
+  const nearDialogue = x >= bridge.wait - 95;
+  if ((bridge.spoken === 0 && !nearObstacle && !nearDialogue) || (bridge.spoken === 1 && !nearDialogue)) {
+    filler([bridgeLines(game.stage)[0], '앞을 잘 보고 가자.']); return;
+  }
+  bridge.spoken++;
+  say(bridgeLines(game.stage)[bridge.spoken], bridge.spoken === 2 ? 3 : 1.5);
+  if (game.stage === 3 && bridge.spoken === 2) {
+    bridge.gasAt = game.time;
+    bridge.gasX = game.player.x + 66;
+  }
+}
+
+function press(slot = game.inputSlot) {
+  if (game.mode === 'ready') { reset(true, puzzleFromGame(game)); game.inputSlot = slot; pressIntro(); return; }
+  if (game.mode === 'dead' || game.mode === 'clear') { reset(); return; }
+  if (game.paused) return;
+  game.inputSlot = slot;
+  ui['space-player'].value = String(slot);
+  const p = game.player;
+  const bridge = game.bridges[game.stage];
+  if (bridge?.active) { pressBridge(bridge); return; }
+  switch (game.stage) {
+    case 0: pressIntro(); break;
+    case 1: pressHall(tryJump()); break;
+    case 2: tryJump(); break;
+    case 3: pressQuiet(); break;
+    case 4: pressGas(tryJump()); break;
+    case 5: {
+      const jumped = tryJump();
+      if (jumped && !game.slope.hint && p.x >= SLOPE_FRONT - 135 && p.x < SLOPE_REAR - 35) {
+        game.slope.hint = true;
+        say('그런데 저 앞의 문은 큰 충격을 받아야만 열린대. 뭔가 굴러오면 부술 수 있겠지?', 1.8);
+      } else if (jumped && game.slope.rear && !game.slope.doorOpen) say('바위가 지나가면 저 문에 부딪힐 거야!', 1.4);
+      else if (jumped && !game.slope.rear) filler(['버튼이 두 개 있네. 잘 살펴봐.', '문을 열 방법을 생각해 봐.']);
+      break;
+    }
+    case 6: tryJump(); break;
+  }
+}
+
+function pressIntro() {
+  const state = game.intro;
+  const jumped = tryJump();
+  if (state.phase === 'talk' && jumped) {
+    state.page++;
+    if (state.page < 4) say(introLines()[state.page], .3);
+    else { state.phase = 'drop'; state.phaseAt = game.time; }
+  } else if (state.phase === 'tutorial' && jumped) {
+    state.tutorialJumps++;
+    if (state.tutorialJumps === 1) say('방금 하늘에서 떨어진 빛을 봤지? 저게 점프권이야.', .3);
+    else {
+      say('곧 하늘에서 또 점프권이 떨어질 거야. 어, 저기 매가 날아오네? 점프권을 노리는 것 같아!', 1.1);
+      state.phase = 'tutorialLanding';
+    }
+  } else if ((state.phase === 'tutorialLanding' || state.phase === 'hawkCue') && jumped) {
+    state.phase = 'hawk'; state.phaseAt = game.time; state.orbY = 220; state.hawkJumps = 1;
+    say('매가 점프권 쪽으로 오고 있어!', .8);
+  } else if (state.phase === 'hawk' && state.hawkJumps < 2 && jumped) {
+    state.hawkJumps++;
+    if (state.hawkJumps === 1) say('저 매, 점점 가까워지고 있네!', .4);
+    else say('매보다 먼저 점프권을 챙겨야겠어!', .9);
+  } else if (state.phase === 'walk' && jumped) {
+    filler(['입구가 바로 저기야.', '안에 들어가면 더 조심해야 해.']);
+  }
+}
+
+function pressHall(jumped) {
+  const s = game.hall, p = game.player;
+  if (s.phase === 'spike' && jumped && p.x >= HALL_SPIKE.x - 135 && p.x < HALL_SPIKE.x + HALL_SPIKE.w) {
+    s.phase = 'firstArrow';
+    scheduleArrow(s, 'low', '좋아. 가시를 넘고 나면 앞에서 낮은 화살이 날아올 거야. 잠시 후에 와!', 1.85, 'hall1');
+  } else if (s.phase === 'firstArrow' && jumped && s.arrow) {
+    if (!s.nextArrowSpoken) { s.nextArrowSpoken = true; say('한 번 더 화살이 올 거야!', 1.3); }
+  } else if (s.phase === 'secondArrow' && jumped && s.arrow) {
+    if (!s.buttonSpoken) { s.buttonSpoken = true; say('이제 앞에 버튼이 하나 보일 거야.', 1.3); }
+  } else if (s.phase === 'secondArrow' && game.stock === 0 && s.tauntDue) {
+    s.tauntDue = 0; say('그런데 이제 점프 못 하지 않아?', .9);
+  } else if (s.phase === 'trap' && jumped && !s.warned && p.x >= HALL_TRAP - 275 && p.x < HALL_TRAP + 28) {
+    s.warned = true; say('저 버튼은 함정이야. 누르면 안 돼!', 1.4);
+  } else if (jumped) filler(['앞을 잘 살펴봐.', '기회를 잘 써야 해.']);
+}
+
+function pressQuiet() {
+  if (!tryJump()) return;
+  if (game.player.x >= QUIET_START && game.player.x < QUIET_END) say('쉿! 여기서는 소리를 내면 안 돼!', .8);
+  else if (game.player.x >= QUIET_END) say('이제는 뛰어도 괜찮아. 저 벽을 넘으면 돼.', 1.5);
+}
+
+function pressGas(jumped) {
+  const s = game.gas, p = game.player;
+  const ready = [true, s.buttonDone, s.arrowDone, s.forkDone[0], s.forkDone[1]];
+  if (jumped) {
+    for (let i = 0; i < GAS_SPIKES.length; i++) {
+      const spike = GAS_SPIKES[i];
+      if (!s.clues[i] && ready[i] && p.x >= spike.x - 135 && p.x < spike.x + spike.w) {
+        giveGasClue(i); return;
+      }
+    }
+  }
+  if (jumped && s.clues[4] && !s.finalWarned && game.time - s.fakeAt > .8 && p.x >= 2720) finalGasWarning();
+  else if (jumped && s.finalWarned && s.arrow?.tag === 'gasFinal' && s.arrow.x !== null && s.arrow.x - p.x < 205) say('휴, 이제야 정말 정신이 돌아오는 것 같아!', 1.4);
+  else if (jumped && !s.clues[4]) {
+    filler(['아주 엉망이군. ...잘했다는 뜻이야.', '하나도 긴장되지 않아. 아니, 반대라니까!', '가스 때문에 말을 할수록 더 헷갈리네.']);
+  }
+}
+
+function giveGasClue(index) {
+  const s = game.gas;
+  s.clues[index] = true;
+  if (index === 0) say(`저기 ${s.button === 'upper' ? '아래' : '위'} 버튼을 눌러! 다른 버튼은 폭발할 테니 조심해.`, 2);
+  else if (index === 1) {
+    const told = s.arrowSide === 'upper' ? '아래' : '위';
+    scheduleArrow(s, s.arrowSide === 'upper' ? 'high' : 'low', `${told}에서 화살이 날아올 거야. 지금은 아직 아니야!`, 1.85, 'gas1');
+  } else if (index === 2 || index === 3) {
+    const actual = s.routes[index - 2];
+    say(`${index === 2 ? '첫 번째' : '두 번째'} 갈래길에서는 ${actual === 'upper' ? '아랫길' : '윗길'}로 가! 그 길이 안전해.`, 2);
+  } else {
+    s.fakeAt = game.time;
+    say('휴, 머리가 맑아졌어. 가스 효과가 끝난 것 같아. 이제 제대로 말할 수 있겠지?', 1.5);
+  }
+}
+
+function finalGasWarning() {
+  const s = game.gas;
+  if (s.finalWarned) return;
+  s.finalWarned = true;
+  scheduleArrow(s, 'low', '잠깐! 위에서 화살이 날아올 거야.', 1.65, 'gasFinal');
+}
+
+function scheduleArrow(state, level, text, delay, tag) {
+  state.arrow = { level, tag, due: game.time + delay, x: null };
+  if (text) say(text, delay);
+}
+
+function terrain(index, x, player = game.player) {
+  if (index === 3 && x >= QUIET_WALL.x && x <= QUIET_WALL.x + QUIET_WALL.w) return QUIET_WALL.h;
+  if (index === 4) {
+    for (let i = 0; i < GAS_FORKS.length; i++) {
+      const fork = GAS_FORKS[i];
+      if (game.gas.lanes[i] === 'upper' && x >= fork.entry && x <= fork.exit) return 62;
+    }
+  }
+  if (index === 5) return slopeY(x);
+  if (index === 6) return finalY(x, game.final.lane);
+  return 0;
+}
+
+function slopeY(x) { return -95 * clamp(x / 1385, 0, 1); }
+
+function finalY(x, lane) {
+  if (x < 170) return -95 * (1 - x / 170);
+  if (lane === 'upper') return 142 * clamp((x - FINAL_UP) / 420, 0, 1);
+  if (lane === 'middle') return 22 * clamp((x - FINAL_MID) / 220, 0, 1);
+  if (lane === 'lower') return -102 * clamp((x - FINAL_MID) / 260, 0, 1);
+  return 0;
+}
+
+function walkEnabled() {
+  if (game.stage === 0) return game.intro.phase === 'walk';
+  return true;
+}
+
+function dialogueGate() {
+  const bridge = game.bridges[game.stage];
+  if (bridge?.active && bridge.spoken < 2) return bridge.wait;
+  if (game.stage === 4 && game.gas.clues[4] && !game.gas.finalWarned) return GAS_DIALOGUE_GATE;
+  return null;
+}
+
+function walkingInPlace() {
+  if (!walkEnabled()) return false;
+  const gate = dialogueGate();
+  return gate !== null && game.player.x >= gate - .1;
+}
+
+function colorRoomBounds(state) {
+  const halfGap = (COLOR_DOOR - COLOR_ENTRY_DOOR - COLOR_WALL_WIDTH) / 2;
+  const shift = state.crushAt === null ? 0 : Math.min(halfGap, Math.max(0, game.time - state.crushAt) * COLOR_CRUSH_SPEED);
+  return { left: COLOR_ENTRY_DOOR + shift, right: COLOR_DOOR - shift };
+}
+
+function movementLimit(oldX, nextX) {
+  const p = game.player;
+  function bounce(at) { p.dir *= -1; return at; }
+  const gate = dialogueGate();
+  if (gate !== null && p.dir > 0 && nextX >= gate) return gate;
+  if (game.stage === 2 && game.color.locked && !game.color.exited) {
+    const walls = colorRoomBounds(game.color);
+    const leftLimit = walls.left + COLOR_WALL_WIDTH + HALF, rightLimit = walls.right - HALF;
+    if (leftLimit >= rightLimit) return (leftLimit + rightLimit) / 2;
+    if (nextX <= leftLimit) { p.dir = 1; return leftLimit; }
+    if (!game.color.complete && nextX >= rightLimit) { p.dir = -1; return rightLimit; }
+  } else if (game.stage === 3) {
+    if (p.dir > 0 && oldX <= QUIET_WALL.x - HALF && nextX >= QUIET_WALL.x - HALF && p.y < QUIET_WALL.h - 4) return bounce(QUIET_WALL.x - HALF);
+    if (p.dir < 0 && nextX < QUIET_END + 15) return bounce(QUIET_END + 15);
+  } else if (game.stage === 6) {
+    if (p.dir > 0 && oldX <= 246 && nextX >= 246 && p.y < 44) { game.final.turnCount++; refill(); return bounce(246); }
+    if (p.dir < 0 && oldX >= 270 && nextX <= 270 && p.y < 44) {
+      game.final.turnCount++; refill(); return bounce(270);
+    }
+    if (p.dir < 0 && nextX <= 25) { game.final.turnCount++; refill(); return bounce(25); }
+  }
+  return nextX;
+}
+
+function updatePhysics(dt) {
+  const p = game.player, oldX = p.x, oldY = p.y;
+  const oldFloor = terrain(game.stage, oldX);
+  if (walkEnabled()) p.x = movementLimit(oldX, oldX + p.dir * SPEED * dt);
+  p.x = Math.max(10, p.x);
+  if (walkingInPlace()) game.sceneryShift[game.stage] += SPEED * dt;
+  const floor = terrain(game.stage, p.x);
+  const wasGrounded = p.grounded;
+  if (p.grounded && Math.abs(floor - oldFloor) <= 4) { p.y = floor; p.vy = 0; }
+  else {
+    if (p.grounded) { p.grounded = false; p.airJump = false; }
+    p.vy -= GRAVITY * dt; p.y += p.vy * dt;
+    if (oldY >= floor - 3 && p.y <= floor && p.vy <= 0) {
+      p.y = floor; p.vy = 0; p.grounded = true; p.airJump = false;
+    } else if (p.y < floor - 3) {
+      p.y = floor; p.vy = 0; p.grounded = true; p.airJump = false;
+    }
+  }
+  const ceiling = ceilingHeight(game.stage, p.x);
+  if (p.y + BODY_H > ceiling) { p.y = ceiling - BODY_H; p.vy = Math.min(0, p.vy); }
+  if (!wasGrounded && p.grounded) onLand();
+  return oldX;
+}
+
+function ceilingHeight(index, x) {
+  switch (index) {
+    case 1: return 168;
+    case 2: return x < COLOR_DOOR + 28 ? 116 : 210;
+    case 3: return x < QUIET_START ? 112 : x < QUIET_END ? 245 : 210;
+    case 4: return x < 570 ? 150 : 215;
+    case 5: return slopeY(x) + 164;
+    case 6: return 282;
+    default: return Infinity;
+  }
+}
+
+function onLand() {
+  const p = game.player;
+  if (game.stage === 3 && p.x >= QUIET_START && p.x < QUIET_END && !game.quiet.awake) game.quiet.awake = true;
+}
+
+function hitSpike(spike, base = 0) {
+  const p = game.player;
+  return p.x + HALF - 4 > spike.x && p.x - HALF + 4 < spike.x + spike.w && p.y < base + spike.h - 3 && p.y + BODY_H > base;
+}
+
+function pickups(items, base = () => 0) {
+  const p = game.player;
+  for (const item of items) {
+    const y = base(item.x) + item.y;
+    if (!item.taken && near(p.x, item.x, 23) && p.y <= y + 14 && p.y + BODY_H >= y - 14) {
+      item.taken = true; refill();
+    }
+  }
+}
+
+function updateBridge() {
+  const bridge = game.bridges[game.stage], p = game.player;
+  if (!bridge || p.x < bridge.start) return;
+  bridge.active = true;
+  const floorAt = x => terrain(game.stage, x);
+  pickups(bridge.pickups, floorAt);
+  if (hitSpike(bridge.obstacle, floorAt(bridge.obstacle.x))) {
+    die('통로의 작은 가시에 닿았습니다. 대사를 들으며 다음 구간으로 이동하세요.'); return;
+  }
+  if (walkingInPlace() && p.grounded && game.stock === 0 && bridge.spoken < 2) die('점프권을 너무 일찍 모두 사용해 다음 대사를 진행할 수 없습니다.');
+}
+
+function updateArrow(state, dt, onPassed) {
+  const arrow = state.arrow, p = game.player;
+  if (!arrow) return;
+  if (arrow.x === null) {
+    if (game.time < arrow.due) return;
+    arrow.x = ARROW_ORIGINS[arrow.tag];
+  }
+  arrow.x -= 305 * dt;
+  const y = arrow.level === 'low' ? 17 : 82;
+  if (near(arrow.x, p.x, 37) && p.y < y + 7 && p.y + BODY_H > y - 7) {
+    die('화살에 맞았습니다. 방향과 타이밍을 기억하세요.'); return;
+  }
+  if (arrow.x < p.x - 55) {
+    state.arrow = null;
+    onPassed(arrow.tag);
+  }
+}
+
+function updateIntro() {
+  const s = game.intro, p = game.player;
+  const elapsed = game.time - s.phaseAt;
+  if (s.phase === 'drop') {
+    s.orbY = Math.max(17, 275 - elapsed * 270);
+    if (p.y + BODY_H >= s.orbY - 12 && p.y <= s.orbY + 12) { refill(); s.phase = 'tutorial'; }
+  } else if (s.phase === 'tutorialLanding' && p.grounded) {
+    s.phase = 'hawkCue'; s.phaseAt = game.time;
+  } else if (s.phase === 'hawkCue' && elapsed >= 1.3) {
+    s.phase = 'hawk'; s.phaseAt = game.time; s.orbY = 220;
+  } else if (s.phase === 'hawk') {
+    s.orbY = Math.max(158, 220 - elapsed * 145);
+    if (s.hawkJumps === 2 && p.y + BODY_H >= s.orbY - 13 && p.y <= s.orbY + 13) {
+      s.birdX = p.x + 560 - 560 * clamp(elapsed / 3, 0, 1);
+      s.taken = true; refill(); s.phase = 'hawkPass'; s.phaseAt = game.time;
+    } else if (elapsed >= 3.0) {
+      if (s.hawkJumps === 0) {
+        s.phase = 'hawkSteal'; s.phaseAt = game.time;
+      } else die(s.hawkJumps === 1 ? '매가 공중에 떠오른 플레이어를 낚아챘습니다.' : '매가 먼저 점프권에 도착했습니다.');
+    }
+  } else if (s.phase === 'hawkPass' && p.grounded && elapsed >= 1.3) s.phase = 'walk';
+  else if (s.phase === 'hawkSteal' && elapsed >= .95) s.phase = 'walk';
+}
+
+function updateHall(dt) {
+  const s = game.hall, p = game.player;
+  if (hitSpike(HALL_SPIKE)) { die('입구의 가시에 닿았습니다.'); return; }
+  if (s.phase === 'spike' && p.x > HALL_SPIKE.x + HALL_SPIKE.w + HALF) {
+    die('가시 구간의 대사 타이밍을 놓쳤습니다.'); return;
+  }
+  updateArrow(s, dt, tag => {
+    if (tag === 'hall1') {
+      s.phase = 'secondArrow';
+      scheduleArrow(s, 'low', null, 1.85, 'hall2');
+      if (game.stock === 0) s.tauntDue = 1;
+    } else {
+      s.phase = 'trap';
+    }
+  });
+  if (s.phase === 'trap') {
+    if (near(p.x, HALL_TRAP, 29) && p.y + BODY_H >= 105) { die('천장의 함정 버튼을 눌렀습니다.'); return; }
+    if (!s.trapPassed && p.x > HALL_TRAP + 43) {
+      s.trapPassed = true;
+      if (!s.warned) game.trust = false;
+    }
+  }
+}
+
+function beginColorCrush(message) {
+  const s = game.color;
+  if (s.crushAt !== null || s.complete) return;
+  s.wrong = true;
+  s.crushAt = game.time;
+  say(message, 2.6);
+}
+
+function updateColor() {
+  const s = game.color, p = game.player;
+  if (!s.locked && p.x >= COLOR_ENTRY_TRIGGER) {
+    s.locked = true; s.closedAt = game.time;
+    const order = s.announced.map(color => COLOR_NAME[color]).join(' → ');
+    say(game.trust
+      ? `이런, 갇혔어! 『${order}』 순서로 천장 버튼을 눌러야 해!`
+      : '이런, 갇혔어! 천장 버튼을 순서대로 눌러야 해. 아까 내 말을 듣지 않았으니 순서는 알려주지 않겠어.', 3.2);
+  }
+  if (s.crushAt !== null) {
+    const walls = colorRoomBounds(s);
+    if (walls.right - (walls.left + COLOR_WALL_WIDTH) <= 2 * HALF) die('양쪽 벽이 좁아지면서 플레이어가 끼였습니다.');
+    return;
+  }
+  if (!s.locked) return;
+  if (s.complete) {
+    if (p.x >= COLOR_DOOR + COLOR_WALL_WIDTH + HALF) s.exited = true;
+    return;
+  }
+  for (const button of s.buttons) {
+    if (button.pressed || !near(p.x, button.x, 31) || p.y + BODY_H < 97) continue;
+    button.pressed = true;
+    button.player = PLAYER_COLORS[p.jumpSlot];
+    button.correct = button.player === button.color && button.color === s.sequence[s.pressed.length];
+    s.pressed.push(button.player);
+    if (!button.correct) { beginColorCrush('이런, 순서가 틀렸어! 양쪽 벽이 다가오고 있어!'); return; }
+    if (s.pressed.length === 2 && !s.corrected) {
+      s.corrected = true;
+      if (game.trust) say(`앗, 세 번째와 네 번째를 반대로 말했어! ${COLOR_NAME[s.sequence[2]]}, ${COLOR_NAME[s.sequence[3]]} 순서야!`, 3.2);
+    }
+  }
+  if (s.pressed.length === 4) {
+    s.complete = true;
+    say('좋아, 버튼을 모두 눌렀어! 오른쪽 출구가 열렸어. 계속 가자.', 1.8);
+    return;
+  }
+  if (p.grounded) {
+    const missedJump = s.used.some((used, i) => used && !s.buttons.find(button => button.color === PLAYER_COLORS[i]).correct);
+    if (missedJump || game.stock === 0) beginColorCrush('버튼을 누를 점프권이 부족해! 양쪽 벽이 다가오고 있어!');
+  }
+}
+
+function updateQuiet(dt) {
+  const s = game.quiet, p = game.player;
+  pickups(s.pickups);
+  for (const spike of s.spikes) {
+    if (!spike.removed && p.x >= spike.x - 77 && p.x < spike.x + spike.w) {
+      spike.removed = true;
+    }
+    if (!spike.removed && hitSpike(spike)) die('가시에 닿았습니다.');
+  }
+  if (!s.arrowStarted && p.x >= 665) {
+    s.arrowStarted = true; s.arrow = { x: 1105 };
+  }
+  if (s.arrow) {
+    s.arrow.x -= 295 * dt;
+    if (s.arrow.x <= p.x + 62) {
+      s.arrow = null; s.blocked = true;
+    }
+  }
+  if (s.awake) {
+    s.golemX += Math.sign(p.x - s.golemX) * 270 * dt;
+    if (near(s.golemX, p.x, 42)) die('착지 소리에 깨어난 골렘에게 잡혔습니다.');
+    if (p.x > QUIET_WALL.x + 75) die('골렘에게 쫓기다가 탈출하지 못했습니다.');
+    return;
+  }
+  if (p.x >= QUIET_END && s.hopAt < 0) {
+    s.hopAt = game.time;
+  }
+  if (p.x >= QUIET_END && p.x < QUIET_WALL.x && p.grounded && game.stock === 0) die('점프권을 모두 사용해 골렘 방의 출구 벽을 넘을 수 없습니다.');
+}
+
+function updateGas(dt) {
+  const s = game.gas, p = game.player;
+  pickups(s.pickups);
+  for (const spike of GAS_SPIKES) if (hitSpike(spike)) { die('대사를 넘기는 구간의 바닥 가시에 닿았습니다.'); return; }
+  if (!s.buttonDone && near(p.x, GAS_BUTTON, 29)) {
+    const selected = p.y <= 13 ? 'lower' : p.y + BODY_H >= 114 ? 'upper' : null;
+    if (selected) {
+      if (selected !== s.button) { die('반대로 행동하지 않아 버튼이 폭발했습니다.'); return; }
+      s.buttonDone = true;
+    }
+  }
+  if (!s.buttonDone && p.x > GAS_BUTTON + 45) { die('버튼을 하나도 누르지 못했습니다.'); return; }
+  updateArrow(s, dt, tag => {
+    if (tag === 'gas1') s.arrowDone = true;
+    else s.finalDone = true;
+  });
+  for (let i = 0; i < GAS_FORKS.length; i++) {
+    const fork = GAS_FORKS[i];
+    if (!s.lanes[i] && p.x >= fork.entry) {
+      s.lanes[i] = p.y >= 47 ? 'upper' : 'lower';
+      if (s.lanes[i] === 'upper' && p.y < 62) { p.y = 62; p.vy = 0; p.grounded = true; }
+    }
+    if (s.lanes[i] && s.lanes[i] !== s.routes[i] && p.x >= fork.wall - HALF && p.x < fork.exit) {
+      die('반대 지시를 그대로 믿었습니다. 틀린 갈래길의 가시벽에 닿았습니다.'); return;
+    }
+    if (s.lanes[i] && !s.forkDone[i] && p.x >= fork.exit + 8) {
+      s.forkDone[i] = true;
+    }
+  }
+  if (s.clues[4] && !s.finalWarned && p.x >= GAS_DIALOGUE_GATE - .1 && p.grounded && game.stock === 0) die('필요한 대사를 듣기 전에 점프권을 모두 사용했습니다.');
+}
+
+function updateSlope(dt) {
+  const s = game.slope, p = game.player;
+  pickups(s.pickups, slopeY);
+  if (!s.front && near(p.x, SLOPE_FRONT, 23) && p.y <= slopeY(p.x) + 12) {
+    s.front = true;
+  }
+  if (!s.rear && near(p.x, SLOPE_REAR, 25) && p.y <= slopeY(p.x) + 12) {
+    s.rear = true; s.rock = { x: 72, y: slopeY(72) + 210, vy: 0, rolling: false };
+  }
+  if (s.rock && !s.doorOpen) {
+    const rock = s.rock;
+    if (!rock.rolling) {
+      rock.vy -= 660 * dt; rock.y += rock.vy * dt;
+      if (rock.y <= slopeY(rock.x) + 35) { rock.y = slopeY(rock.x) + 35; rock.rolling = true; }
+    } else { rock.x += 320 * dt; rock.y = slopeY(rock.x) + 35; }
+    const closestX = clamp(rock.x, p.x - HALF + 3, p.x + HALF - 3);
+    const closestY = clamp(rock.y, p.y + 3, p.y + BODY_H - 3);
+    if (Math.hypot(rock.x - closestX, rock.y - closestY) < 33) { die('굴러온 바위에 부딪혔습니다.'); return; }
+    if (rock.x + 35 >= SLOPE_DOOR) {
+      s.doorOpen = true;
+    }
+  }
+  if (p.x >= SLOPE_DOOR - HALF && !s.doorOpen) die('문을 부술 충격이 없어서 가시문에 부딪혔습니다.');
+}
+
+function updateFinal(oldX) {
+  const s = game.final, p = game.player;
+  pickups(s.pickups, x => finalY(x, null));
+  if (!s.npcGone && p.x > 180) {
+    s.npcGone = true; s.leftAt = game.time;
+  }
+  if (p.dir > 0 && !s.lane) {
+    if (oldX < FINAL_UP && p.x >= FINAL_UP && p.y >= 35) s.lane = 'upper';
+    else if (oldX < FINAL_MID && p.x >= FINAL_MID) s.lane = p.y >= 35 ? 'middle' : 'lower';
+  }
+  if (s.lane && p.dir < 0 && p.x < (s.lane === 'upper' ? FINAL_UP : FINAL_MID) - 2) s.lane = null;
+  if (s.lane && p.dir > 0 && p.x >= FINAL_DOOR - HALF) {
+    const index = ['upper', 'middle', 'lower'].indexOf(s.lane);
+    if (game.doors[index].name === game.remembered.name) { clear(); return; }
+    s.wrongDoor = s.lane; p.dir = -1; p.x = FINAL_DOOR - HALF;
+  }
+}
+
+function enterStage(index) {
+  game.stage = index;
+  const p = game.player;
+  p.x = 10; p.dir = 1; p.y = terrain(index, p.x); p.vy = 0; p.grounded = true; p.airJump = false;
+}
+
+function step(dt) {
+  if (game.mode !== 'running' || game.paused) return;
+  game.time += dt;
+  const oldX = updatePhysics(dt);
+  switch (game.stage) {
+    case 0: updateIntro(); break;
+    case 1: updateHall(dt); break;
+    case 2: updateColor(); break;
+    case 3: updateQuiet(dt); break;
+    case 4: updateGas(dt); break;
+    case 5: updateSlope(dt); break;
+    case 6: updateFinal(oldX); break;
+  }
+  if (game.mode !== 'running') return;
+  updateBridge();
+  if (game.mode !== 'running') return;
+  if (game.stage < SECTIONS.length - 1 && game.player.x >= SECTIONS[game.stage].length) {
+    if (game.stage === 4 && !game.gas.finalDone) { die('마지막 화살 함정을 통과하지 못했습니다.'); return; }
+    enterStage(game.stage + 1);
+  }
+}
+
+// The guide uses the same Space input and collision rules as manual play.
+function guidePress(action = null, slot = game.inputSlot) {
+  if (game.time - playback.lastPress <= .135 || (action && playback.actions.has(action))) return false;
+  const before = game.stock;
+  press(slot);
+  if (game.stock >= before) return false;
+  playback.lastPress = game.time; playback.lastInput = game.time;
+  if (action) playback.actions.add(action);
+  return true;
+}
+
+function guideJumpAt(x, reach = 65) {
+  const p = game.player, distance = (x - p.x) * p.dir;
+  return p.grounded && distance < reach && distance > 20;
+}
+
+function guideEvadeArrow(arrow) {
+  const p = game.player;
+  if (!arrow || arrow.x === null || arrow.level !== 'low' || !p.grounded) return;
+  const distance = arrow.x - p.x;
+  if (distance < 130 && distance > 50) guidePress(arrow.tag);
+}
+
+function guideStep() {
+  if (!playback.active || game.mode !== 'running' || game.paused) return;
+  const p = game.player, index = game.stage;
+  const bridge = game.bridges[index];
+  if (bridge?.active) {
+    if (guideJumpAt(bridge.obstacle.x)) guidePress('bridge-spike-' + index);
+    if (p.x >= bridge.wait - .1 && bridge.spoken < 2 && p.grounded) guidePress('bridge-dialogue-' + index);
+    return;
+  }
+  switch (index) {
+    case 0: {
+      const s = game.intro, elapsed = game.time - playback.lastPress;
+      if (s.phase === 'talk' && p.grounded && elapsed > 1.6) guidePress();
+      else if (s.phase === 'tutorial' && p.grounded && elapsed > 1.25) guidePress();
+      else if (s.phase === 'hawk') {
+        if ((s.hawkJumps === 0 && game.time - s.phaseAt > .55) || (s.hawkJumps === 1 && p.y >= 75)) guidePress();
+      }
+      break;
+    }
+    case 1: {
+      const s = game.hall;
+      if (s.phase === 'spike' && guideJumpAt(HALL_SPIKE.x)) guidePress('hall-spike');
+      guideEvadeArrow(s.arrow);
+      if (s.phase === 'trap' && !s.warned && p.grounded && p.x >= HALL_TRAP - 210 && p.x < HALL_TRAP - 170) guidePress('hall-warning');
+      break;
+    }
+    case 2: {
+      const s = game.color;
+      if (s.locked && !s.complete && s.crushAt === null) {
+        const color = s.sequence[s.pressed.length];
+        const button = s.buttons.find(candidate => candidate.color === color);
+        if (button && guideJumpAt(button.x, 72)) guidePress('player-button-' + color, PLAYER_COLORS.indexOf(color));
+      }
+      break;
+    }
+    case 3:
+      if (p.dir > 0 && guideJumpAt(QUIET_WALL.x, 75)) guidePress('quiet-wall');
+      break;
+    case 4: {
+      const s = game.gas;
+      for (let i = 0; i < GAS_SPIKES.length; i++) {
+        if (guideJumpAt(GAS_SPIKES[i].x)) guidePress('gas-spike-' + i);
+      }
+      if (s.button === 'upper' && !s.buttonDone && guideJumpAt(GAS_BUTTON, 71)) guidePress('gas-button');
+      guideEvadeArrow(s.arrow);
+      for (let i = 0; i < GAS_FORKS.length; i++) {
+        if (s.routes[i] === 'upper' && !s.lanes[i] && guideJumpAt(GAS_FORKS[i].entry, 71)) guidePress('gas-fork-' + i);
+      }
+      if (s.clues[4] && !s.finalWarned && p.x >= GAS_DIALOGUE_GATE - .1 && p.grounded) guidePress('gas-final-dialogue');
+      break;
+    }
+    case 5: {
+      const s = game.slope;
+      if (!s.hint && guideJumpAt(SLOPE_FRONT, 70)) guidePress('slope-hint');
+      if (s.rock?.rolling && !s.doorOpen && p.grounded && p.x - s.rock.x < 100 && p.x - s.rock.x > 40) guidePress('slope-rock');
+      break;
+    }
+    case 6: {
+      const s = game.final, target = game.doors.findIndex(door => door.name === game.remembered.name);
+      if (!s.lane && p.dir > 0 && guideJumpAt(258)) guidePress('final-wall');
+      if (!s.lane && p.dir > 0 && target !== 2 && guideJumpAt(target === 0 ? FINAL_UP : FINAL_MID, 71)) guidePress('final-fork');
+      break;
+    }
+  }
+}
+
+function toggleGuide() {
+  if (playback.active) playback.active = false;
+  else {
+    const puzzle = puzzleFromGame(game);
+    reset(true, puzzle);
+    playback.active = true;
+    playback.lastPress = game.time;
+    playback.speed = Number(ui['guide-speed'].value) || 1;
+  }
+  syncUI();
+}
+
+// Rendering. World Y points upward, so ground, ceiling and collision heights use the same coordinates.
+function rect(x, y, w, h, fill, stroke = null) {
+  ctx.fillStyle = fill; ctx.fillRect(x, BASE - y - h, w, h);
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.strokeRect(x, BASE - y - h, w, h); }
+}
+function polygon(points, color, stroke = null) {
+  ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(x, BASE - y) : ctx.moveTo(x, BASE - y)); ctx.closePath();
+  ctx.fillStyle = color; ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+}
+function circle(x, y, radius, fill, stroke = null) {
+  ctx.beginPath(); ctx.arc(x, BASE - y, radius, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+}
+function label(x, y, text, color = '#e6eeea', size = 14, align = 'center') {
+  if (mapLabelScale?.hide) return;
+  if (mapLabelScale) {
+    ctx.save(); ctx.translate(x, BASE - y); ctx.scale(1 / mapLabelScale.x, 1 / mapLabelScale.y);
+    ctx.font = `600 ${Math.max(10, Math.round(size * mapLabelScale.y))}px "Malgun Gothic", sans-serif`;
+    ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = color; ctx.fillText(text, 0, 0); ctx.restore();
+    return;
+  }
+  ctx.font = `600 ${size}px "Malgun Gothic", sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.fillStyle = color; ctx.fillText(text, x, BASE - y);
+}
+function platform(x1, x2, y = 0, thickness = 34, color = '#63756f') {
+  rect(x1, y - thickness, x2 - x1, thickness, color, '#8b9d93'); rect(x1, y - 5, x2 - x1, 5, '#a0b2a0');
+}
+function spikes(spike, y = 0, down = false) {
+  const count = Math.max(1, Math.round(spike.w / 13)), unit = spike.w / count;
+  for (let i = 0; i < count; i++) polygon([[spike.x + i * unit, y], [spike.x + (i + .5) * unit, y + (down ? -spike.h : spike.h)], [spike.x + (i + 1) * unit, y]], '#dc7469', '#ffd0be');
+}
+function diamond(x, y, color = '#f4d479') {
+  polygon([[x, y + 14], [x + 14, y], [x, y - 14], [x - 14, y]], color, '#f9e7b3');
+  rect(x - 1, y - 7, 2, 14, '#fff5d3'); rect(x - 7, y - 1, 14, 2, '#fff5d3');
+}
+function drawPickups(items, base = () => 0) {
+  for (const item of items) if (!item.taken) diamond(item.x, base(item.x) + item.y);
+}
+function drawArrow(x, y, blocked = false) {
+  rect(x - 20, y - 2, 43, 4, blocked ? '#92ccac' : '#edce8f');
+  polygon([[x - 26, y], [x - 13, y + 7], [x - 13, y - 7]], blocked ? '#92ccac' : '#f4cc73');
+}
+function drawPendingArrow(state) {
+  if (state?.arrow?.x !== null && state?.arrow?.x !== undefined) drawArrow(state.arrow.x, state.arrow.level === 'low' ? 17 : 82);
+}
+function plate(x, y, color = '#d58f63', ceiling = false, pressed = false) {
+  rect(x - 24, ceiling ? y - 12 : y, 48, 12, pressed ? '#729182' : color, '#e4d8b6');
+  rect(x - 29, ceiling ? y : y - 3, 58, 3, '#b3a99a');
+}
+function thornDoor(x, y, h, opened) {
+  if (opened) { rect(x - 7, y + h, 14, 28, '#7ab596'); label(x, y + h + 42, '열린 문', '#bde9c9'); return; }
+  rect(x, y, 18, h, '#91615b', '#cb9587');
+  for (let i = 0; i < Math.floor(h / 15); i++) polygon([[x, y + i * 15], [x - 18, y + i * 15 + 7.5], [x, y + (i + 1) * 15]], '#e77d71', '#f4b1a2');
+  label(x + 8, y + h + 18, '가시문', '#f0a79d');
+}
+function npc(x, y, alpha = 1, airborne = false) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  const stride = walkEnabled() && !airborne ? Math.sin(game.time * 16) * 4 : 0;
+  rect(x - 12, y + 5, 24, 23, '#75a88a', '#b4d7af'); circle(x, y + 37, 12, '#b0d3ab', '#d3e9c4');
+  rect(x - 8 - stride, y, 7, 7, '#97bc99'); rect(x + 2 + stride, y, 7, 7, '#97bc99');
+  rect(x - 6, y + 39, 3, 3, '#254939'); rect(x + 3, y + 39, 3, 3, '#254939'); label(x, y + 61, 'NPC', '#c7e8cc', 12); ctx.restore();
+}
+function chick(x, y, dir) {
+  const stride = game.player.grounded && walkEnabled() ? Math.sin(game.time * 16) * 4 : 0;
+  rect(x - HALF, y + 2, 24, 25, '#edcd73', '#fff0b4'); circle(x + dir * 6, y + 18, 2.5, '#263037');
+  polygon([[x + dir * 12, y + 11], [x + dir * 18, y + 15], [x + dir * 12, y + 19]], '#e6a16c');
+  rect(x - 9 - stride, y - 2, 7, 4, '#f3b56f'); rect(x + 3 + stride, y - 2, 7, 4, '#f3b56f');
+  label(x, y + 45, '플레이어', '#ffedb3', 12);
+}
+function bird(x, y) {
+  polygon([[x - 34, y + 12], [x - 10, y + 4], [x, y + 22], [x + 10, y + 4], [x + 34, y + 12], [x + 8, y - 14], [x - 8, y - 14]], '#a07857', '#e7b88b');
+  circle(x, y + 6, 10, '#d5b181'); label(x, y + 36, '매', '#f2d4b0');
+}
+function drawBackdrop(index, section, showBoundary = true, showTitle = true) {
+  rect(0, -140, section.length, 600, section.bg);
+  // Faint rectangular masonry or tree silhouettes keep hazards and characters readable.
+  ctx.globalAlpha = .17;
+  for (let x = 28 - (game.sceneryShift[index] % 180); x < section.length; x += 180) {
+    if (x < 0) continue;
+    if (index === 0) { rect(x, 0, 22, 210, '#77967b'); rect(x - 40, 150, 100, 77, '#77967b'); }
+    else { rect(x, 123, 155, 46, '#788c91'); rect(x + 70, 184, 155, 46, '#788c91'); }
+  }
+  ctx.globalAlpha = 1;
+  if (showTitle) label(26, 335, `C-1 · ${section.title}`, '#c0d1cb', 16, 'left');
+  if (showBoundary) rect(section.length - 2, -110, 2, 460, '#8f9f9560');
+}
+
+function drawGroundMotion(index, section) {
+  // Floor joints and background scenery keep passing by even during a dialogue wait.
+  if (index === 6) return;
+  const shift = game.sceneryShift[index] % 82;
+  for (let x = 82 - shift; x < section.length - 12; x += 82) {
+    if (x <= 0) continue;
+    const floor = index === 5 ? slopeY(x) : 0;
+    rect(x, floor - 18, 2, 12, '#39454a65');
+  }
+}
+
+function drawBridge(index) {
+  const bridge = game.bridges[index];
+  if (!bridge) return;
+  const floorAt = x => terrain(index, x);
+  drawPickups(bridge.pickups, floorAt);
+  spikes(bridge.obstacle, floorAt(bridge.obstacle.x));
+  if (bridge.gasAt !== undefined && game.time - bridge.gasAt < 1.7) {
+    const elapsed = game.time - bridge.gasAt;
+    ctx.save(); ctx.globalAlpha = (1 - elapsed / 1.7) * .72;
+    for (let i = 0; i < 5; i++) circle(bridge.gasX + (i - 2) * 11 + elapsed * 10, 37 + (i % 2) * 16 + elapsed * 8, 17 + elapsed * 8, '#a6b87c');
+    ctx.restore();
+  }
+}
+
+function renderIntro() {
+  const s = game.intro;
+  platform(0, SECTIONS[0].length);
+  rect(735, 0, 210, 250, '#75806b', '#9ba68f'); rect(775, 0, 110, 162, '#192c2f', '#99a88f'); label(840, 200, '던전 입구', '#f0efd7', 22);
+  label(140, 270, '숲', '#a8c7a9', 18);
+  if (s.phase === 'drop') { diamond(game.player.x, s.orbY); label(game.player.x, s.orbY + 29, '점프권 ↓', '#ffe4a0'); }
+  if (s.phase === 'hawk' || s.phase === 'hawkCue') {
+    const t = s.phase === 'hawk' ? game.time - s.phaseAt : 0;
+    diamond(game.player.x, s.phase === 'hawk' ? s.orbY : 225);
+    bird(game.player.x + 560 - 560 * clamp(t / 3, 0, 1), 160);
+  } else if (s.phase === 'hawkPass') bird(s.birdX - (game.time - s.phaseAt) * 390, 160 + (game.time - s.phaseAt) * 25);
+  else if (s.phase === 'hawkSteal') {
+    const t = game.time - s.phaseAt, x = game.player.x + t * 420, y = 160 + t * 65;
+    bird(x, y); diamond(x, y - 24);
+  }
+}
+
+function renderHall() {
+  const s = game.hall;
+  platform(0, SECTIONS[1].length); rect(0, 168, SECTIONS[1].length, 32, '#58646a', '#8a9a9d');
+  spikes(HALL_SPIKE); label(HALL_SPIKE.x + 19, 42, '가시', '#f0a79d');
+  if (s.buttonSpoken || s.phase === 'trap' || mapLabelScale) {
+    rect(HALL_TRAP - 10, 117, 20, 51, '#85918b'); plate(HALL_TRAP, 117, '#d6a36d', true);
+    label(HALL_TRAP, 145, '버튼', '#efcead');
+  }
+  drawPendingArrow(s);
+}
+
+function renderColor() {
+  const s = game.color;
+  platform(0, SECTIONS[2].length); rect(0, 116, COLOR_DOOR + 28, 32, '#5b7380', '#9ab1b8');
+  rect(COLOR_DOOR + 28, 210, SECTIONS[2].length - COLOR_DOOR - 28, 32, '#5b7380', '#9ab1b8');
+  rect(COLOR_DOOR + 16, 148, 12, 62, '#5b7380', '#9ab1b8');
+  s.buttons.forEach(button => {
+    const color = PALETTE[button.color];
+    plate(button.x, 116, color, true);
+    label(button.x, 159, `${COLOR_NAME[button.color]} 버튼`, color, 14);
+    if (button.pressed) {
+      rect(button.x - 20, 106, 40, 2, '#f5f0df');
+      label(button.x, 83, button.correct ? '완료' : button.player === button.color ? '순서 오류' : `${COLOR_NAME[button.player]} 오답`, button.correct ? '#c6e9c5' : '#efada1', 13);
+    }
+  });
+  const preview = !!mapLabelScale && game.stage !== 2;
+  const gateActive = s.locked || preview;
+  const progress = preview ? 1 : s.closedAt === null ? 0 : clamp((game.time - s.closedAt) / .28, 0, 1);
+  const walls = colorRoomBounds(s), crushing = s.crushAt !== null;
+  for (const [x, name, direction, closed] of [[walls.left, '입구', '→', gateActive && !s.exited], [walls.right, '출구', '←', gateActive && !s.complete]]) {
+    if (closed) {
+      const height = 115 * progress, bottom = 115 - height;
+      rect(x, bottom, COLOR_WALL_WIDTH, height, crushing ? '#b26e64' : '#79868e', crushing ? '#f0aa97' : '#bdc9c8');
+      for (let y = bottom + 15; y < 115; y += 17) rect(x, y, COLOR_WALL_WIDTH, 3, crushing ? '#79483f' : '#4f6269');
+      label(x + COLOR_WALL_WIDTH / 2, 133, crushing ? `${direction} 압축 중` : `${name} 봉쇄`, crushing ? '#ffb0a2' : '#f0b9a0');
+    } else {
+      rect(x, 115, COLOR_WALL_WIDTH, 28, '#7ab596', '#bde9c9');
+      label(x + COLOR_WALL_WIDTH / 2, 157, `열린 ${name}`, '#bde9c9');
+    }
+  }
+}
+
+function renderQuiet() {
+  const s = game.quiet;
+  platform(0, SECTIONS[3].length);
+  rect(QUIET_START, 0, QUIET_END - QUIET_START, 245, '#3e4739');
+  rect(0, 245, QUIET_END, 32, '#626c57', '#97a18b');
+  rect(0, 112, QUIET_START, 133, '#626c57', '#97a18b');
+  rect(QUIET_END, 210, SECTIONS[3].length - QUIET_END, 32, '#626c57', '#97a18b');
+  rect(QUIET_END - 12, 210, 12, 35, '#626c57', '#97a18b');
+  rect(QUIET_START, 0, QUIET_END - QUIET_START, 3, '#c4ad75');
+  label(QUIET_START - 62, 141, '입구', '#dce1ca', 13);
+  label((QUIET_START + QUIET_END) / 2, 266, '골렘의 방 · 정숙 구역', '#e2c984', 16);
+  label(QUIET_END + 48, 234, '출구', '#dce1ca', 13);
+  const gx = s.golemX;
+  rect(gx - 34, 0, 68, 69, s.awake ? '#a07863' : '#63685e', '#a0a291'); circle(gx, 90, 25, s.awake ? '#c39170' : '#787c6c', '#a9ab99');
+  rect(gx - 15, 92, 10, 3, s.awake ? '#ffb07e' : '#454e46'); rect(gx + 5, 92, 10, 3, s.awake ? '#ffb07e' : '#454e46'); label(gx, 127, s.awake ? '골렘 깨어남' : '잠든 골렘', s.awake ? '#ffad8b' : '#b4bdad');
+  for (const spike of s.spikes) {
+    if (!spike.removed) spikes(spike);
+    else { rect(spike.x, 1, spike.w, 4, '#6c997c'); label(spike.x + 18, 22, '제거됨', '#a8ccaf', 12); }
+  }
+  if (s.arrow) drawArrow(s.arrow.x, 17);
+  if (s.blocked) { polygon([[850, 0], [856, 7], [873, 0]], '#9da696'); label(861, 25, '막힌 화살', '#adcbb2', 12); }
+  rect(QUIET_WALL.x, 0, QUIET_WALL.w, QUIET_WALL.h, '#7b8b78', '#b0b9a6'); label(QUIET_WALL.x + 23, 83, '벽', '#d3e0cd');
+  drawPickups(s.pickups);
+}
+
+function renderGas() {
+  const s = game.gas;
+  platform(0, SECTIONS[4].length, 0, 34, '#77718d'); rect(0, 150, 570, 27, '#70697d', '#aaa2ba');
+  rect(570, 215, SECTIONS[4].length - 570, 27, '#70697d', '#aaa2ba'); rect(555, 177, 15, 38, '#70697d', '#aaa2ba');
+  ctx.globalAlpha = .6;
+  for (let i = 0; i < 5; i++) circle(35 + i * 12, 48 + (i % 2) * 13, 18, '#a6b87c');
+  ctx.globalAlpha = 1; label(65, 96, '가스 함정', '#c4d89c');
+  GAS_SPIKES.forEach(spike => spikes(spike));
+  rect(GAS_BUTTON - 9, 126, 18, 24, '#a49baa');
+  plate(GAS_BUTTON, 126, '#d9b58a', true, s.buttonDone && s.button === 'upper'); plate(GAS_BUTTON, 0, '#d9b58a', false, s.buttonDone && s.button === 'lower');
+  label(GAS_BUTTON, 194, '위 버튼', '#e5cfb1'); label(GAS_BUTTON, -19, '아래 버튼', '#e5cfb1');
+  for (let i = 0; i < GAS_FORKS.length; i++) {
+    const fork = GAS_FORKS[i];
+    platform(fork.entry, fork.exit, 62, 9, '#aaa0c2');
+    label(fork.entry + 80, 90, '윗길', '#d6c9e6'); label(fork.entry + 80, 22, '아랫길', '#d6c9e6');
+    if (s.lanes[i]) {
+      const wrongY = s.routes[i] === 'upper' ? 0 : 62;
+      rect(fork.wall, wrongY, 12, 37, '#a56569', '#ce8690');
+      for (let j = 0; j < 3; j++) polygon([[fork.wall, wrongY + j * 12], [fork.wall - 13, wrongY + j * 12 + 6], [fork.wall, wrongY + j * 12 + 12]], '#e4868a');
+    }
+  }
+  drawPickups(s.pickups); drawPendingArrow(s);
+  rect(2640, 130, 160, 5, '#afa8bc'); label(2720, 156, '가스 통로 출구', '#d9d1e6');
+}
+
+function renderSlope() {
+  const s = game.slope;
+  polygon([[0, 0], [1385, -95], [SECTIONS[5].length, -95], [SECTIONS[5].length, -132], [0, -132]], '#826c59', '#b8a18b');
+  polygon([[0, 164], [1385, 69], [SECTIONS[5].length, 69], [SECTIONS[5].length, 92], [1385, 92], [0, 187]], '#6e5d50', '#a38d7b');
+  plate(SLOPE_FRONT, slopeY(SLOPE_FRONT), '#d6a674', false, s.front); plate(SLOPE_REAR, slopeY(SLOPE_REAR), '#d6a674', false, s.rear);
+  label(SLOPE_FRONT, slopeY(SLOPE_FRONT) + 30, '앞 버튼', '#e5d0b2'); label(SLOPE_REAR, slopeY(SLOPE_REAR) + 30, '뒤 버튼', '#e5d0b2');
+  if (!s.rear) { circle(72, slopeY(72) + 210, 35, '#938779', '#d4c3ac'); label(72, slopeY(72) + 261, '바위', '#e9d1b6'); }
+  if (s.rock && !s.doorOpen) {
+    circle(s.rock.x, s.rock.y, 35, '#a08d77', '#e1c9ad');
+    const angle = s.rock.x / 35;
+    ctx.strokeStyle = '#dcc5a5'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(s.rock.x, BASE - s.rock.y); ctx.lineTo(s.rock.x + Math.cos(angle) * 28, BASE - s.rock.y + Math.sin(angle) * 28); ctx.stroke();
+  }
+  drawPickups(s.pickups, slopeY); thornDoor(SLOPE_DOOR, slopeY(SLOPE_DOOR), 152, s.doorOpen);
+}
+
+function slopePlatform(from, to, lane) {
+  const a = finalY(from, lane), b = finalY(to, lane);
+  polygon([[from, a], [to, b], [to, b - 15], [from, a - 15]], '#64817b', '#a0b7ac');
+}
+
+function renderFinal() {
+  const s = game.final;
+  rect(0, 282, SECTIONS[6].length, 28, '#5b7370', '#99afa5');
+  slopePlatform(0, 170, null); platform(170, FINAL_MID, 0, 24);
+  slopePlatform(FINAL_UP, FINAL_UP + 420, 'upper'); platform(FINAL_UP + 420, SECTIONS[6].length, 142, 19);
+  slopePlatform(FINAL_MID, FINAL_MID + 220, 'middle'); platform(FINAL_MID + 220, SECTIONS[6].length, 22, 19);
+  slopePlatform(FINAL_MID, FINAL_MID + 260, 'lower'); platform(FINAL_MID + 260, SECTIONS[6].length, -102, 19);
+  rect(258, 0, 12, 44, '#90a39a', '#c2d1c4'); label(264, 61, '낮은 벽', '#c4d7cf', 11);
+  rect(190, 15, 55, 105, '#485c54', '#92a69b');
+  if (s.npcGone && game.time - s.leftAt < .8) {
+    const fold = Math.abs(Math.cos((game.time - s.leftAt) * Math.PI / .8));
+    rect(190 + 27.5 * (1 - fold), 15, 55 * fold, 105, '#b3c7bc');
+  }
+  label(217, 136, '숨겨진 회전문', '#b4d2c0', 12);
+  const g = game.doors;
+  rect(263, 118, 262, 103, '#32494a', '#9bb5a7');
+  label(394, 198, `↑ ${g[0].glyph} ${g[0].name}　 첫 갈림길에서 점프`, '#d6e8d5', 12);
+  label(394, 172, `→ ${g[1].glyph} ${g[1].name}　 두 번째에서 점프`, '#d6e8d5', 12);
+  label(394, 146, `↓ ${g[2].glyph} ${g[2].name}　 걸어서 이동`, '#d6e8d5', 12);
+  label(FINAL_UP, 74, '첫 갈림길 ↑', '#e2dcae', 13); label(FINAL_MID, -28, '두 번째 갈림길', '#e2dcae', 13);
+  for (let i = 0; i < 3; i++) {
+    const lane = ['upper', 'middle', 'lower'][i], y = finalY(FINAL_DOOR, lane), symbol = g[i];
+    rect(FINAL_DOOR - 10, y, 43, 58, s.wrongDoor === lane ? '#795f5a' : '#836e54', '#e1d3a9');
+    circle(FINAL_DOOR + 11, y + 57, 21, '#a78d65', '#e1d3a9');
+    label(FINAL_DOOR + 11, y + 32, symbol.glyph, '#fff0b7', 26); label(FINAL_DOOR + 11, y + 90, s.wrongDoor === lane ? '닫힌 문' : symbol.name, '#e7dfc0', 14);
+  }
+  drawPickups(s.pickups, x => finalY(x, null));
+}
+
+const renderers = [renderIntro, renderHall, renderColor, renderQuiet, renderGas, renderSlope, renderFinal];
+
+function npcObstacleHop(x, obstacle) {
+  const start = obstacle.x - 64, end = obstacle.x + obstacle.w + 62;
+  if (x < start || x > end) return 0;
+  const t = (x - start) / (end - start);
+  return Math.sin(t * Math.PI) * 92;
+}
+
+function npcArrowHop(x, arrow) {
+  if (!arrow || arrow.x === null || arrow.level !== 'low') return 0;
+  const distance = arrow.x - x;
+  if (distance < -85 || distance > 146) return 0;
+  return Math.sin((146 - distance) / 231 * Math.PI) * 95;
+}
+
+function npcHazardHop(index, x) {
+  let height = 0;
+  if (index === 1) height = Math.max(npcObstacleHop(x, HALL_SPIKE), npcArrowHop(x, game.hall.arrow));
+  if (index === 4) {
+    for (const spike of GAS_SPIKES) height = Math.max(height, npcObstacleHop(x, spike));
+    height = Math.max(height, npcArrowHop(x, game.gas.arrow));
+  }
+  const bridge = game.bridges[index];
+  if (bridge) height = Math.max(height, npcObstacleHop(x, bridge.obstacle));
+  if (index === 5 && game.slope.rock?.rolling && !game.slope.doorOpen) {
+    const distance = x - game.slope.rock.x;
+    if (distance < 130 && distance > -85) height = Math.max(height, Math.sin((130 - distance) / 215 * Math.PI) * 110);
+  }
+  return height;
+}
+
+function drawActors() {
+  const i = game.stage, p = game.player;
+  let nx = p.x + 66 * p.dir, ny = terrain(i, clamp(nx, 0, SECTIONS[i].length));
+  if (i === 0 && game.intro.phase !== 'walk') { nx = p.x + 70; ny = 0; }
+  if (i === 2 && game.color.locked && !game.color.exited) {
+    const walls = colorRoomBounds(game.color);
+    const left = walls.left + COLOR_WALL_WIDTH + 12, right = game.color.complete ? Infinity : walls.right - 12;
+    nx = left < right ? clamp(nx, left, right) : (left + right) / 2;
+  }
+  if (i === 3 && game.quiet.hopAt >= 0) {
+    const t = game.time - game.quiet.hopAt;
+    const takeoff = QUIET_WALL.x - 90, landing = QUIET_WALL.x + 105;
+    if (t < .28) { nx = takeoff; ny = 0; }
+    else if (t < 1.35) { const f = clamp((t - .28) / 1.07, 0, 1); nx = takeoff + f * (landing - takeoff); ny = Math.sin(f * Math.PI) * 117; }
+    else { nx = Math.max(landing, p.x + 55); ny = 0; }
+  }
+  ny += npcHazardHop(i, nx);
+  if (i === 6) {
+    if (!game.final.npcGone) { nx = Math.min(p.x + 50, 217); ny = finalY(nx, null); npc(nx, ny); }
+    else if (game.time - game.final.leftAt < .8) npc(217, 0, 1 - (game.time - game.final.leftAt) / .8);
+  } else npc(nx, ny, 1, ny > terrain(i, clamp(nx, 0, SECTIONS[i].length)) + 4);
+  chick(p.x, p.y, p.dir);
+}
+
+function playerCamera() {
+  const p = game.player, section = SECTIONS[game.stage];
+  const follow = section.offset + p.x - 275;
+  if (game.stage !== 2) return clamp(follow, 0, totalLength - W);
+  const room = section.offset + (COLOR_ENTRY_DOOR + COLOR_DOOR + COLOR_WALL_WIDTH) / 2 - W / 2;
+  const blend = !game.color.locked ? 1 - clamp(p.x / COLOR_ENTRY_TRIGGER, 0, 1)
+    : game.color.complete ? clamp((p.x - (COLOR_DOOR - 100)) / 250, 0, 1) : 0;
+  return clamp(room + (follow - room) * blend, 0, totalLength - W);
+}
+
+function draw() {
+  const section = SECTIONS[game.stage];
+  game.camera = playerCamera();
+  ctx.clearRect(0, 0, W, H); ctx.save(); ctx.translate(-game.camera, 0);
+  for (let index = 0; index < SECTIONS.length; index++) {
+    const s = SECTIONS[index];
+    if (s.offset + s.length < game.camera || s.offset > game.camera + W) continue;
+    ctx.save(); ctx.translate(s.offset, 0);
+    const previousBridge = game.bridges[index - 1];
+    if (index === game.stage + 1 && previousBridge && previousBridge.spoken < 2) {
+      // The next chamber stays hidden until its last introduction line is spoken.
+      const previousIndex = index - 1;
+      const floor = index === 6 ? -95 : 0;
+      drawBackdrop(previousIndex, { ...s, bg: SECTIONS[previousIndex].bg }, false, false);
+      platform(0, s.length, floor);
+      const previousCeiling = ceilingHeight(previousIndex, SECTIONS[previousIndex].length - 1);
+      rect(0, previousCeiling, s.length, 30, previousIndex === 5 ? '#6e5d50' : '#64777a', '#8b9a9a');
+      for (let x = 82 - (game.sceneryShift[previousIndex] % 82); x < s.length; x += 82) rect(x, floor - 18, 2, 12, '#39454a65');
+    } else {
+      const hideBoundary = index === game.stage && game.bridges[index] && game.bridges[index].spoken < 2;
+      drawBackdrop(index, s, !hideBoundary); renderers[index](); drawGroundMotion(index, s); drawBridge(index);
+    }
+    ctx.restore();
+  }
+  ctx.save(); ctx.translate(section.offset, 0); drawActors(); ctx.restore(); ctx.restore();
+}
+
+// Overview rows share the playfield's terrain, hazards and randomized object layout.
+const MAP_TOP = 65, MAP_HEIGHT = H - MAP_TOP;
+const MAP_SHORT_NAMES = ['입구', '가시·화살', '점프 순서', '골렘', '가스', '바위', '세 문'];
+
+function initOverview() {
+  for (let index = 0; index < SECTIONS.length; index++) {
+    const section = SECTIONS[index];
+    const nav = document.createElement('button'); nav.type = 'button'; nav.textContent = `${index + 1} ${MAP_SHORT_NAMES[index]}`;
+    nav.addEventListener('click', () => scrollOverviewTo(index)); ui['map-nav'].appendChild(nav);
+    const row = document.createElement('article'); row.className = 'map-card';
+    const title = document.createElement('div'); title.className = 'map-title';
+    const heading = document.createElement('b'); heading.textContent = `${index + 1}. ${section.title}`;
+    const current = document.createElement('span'); title.append(heading, current);
+    const pan = document.createElement('div'); pan.className = 'map-pan';
+    const layer = document.createElement('div'); layer.className = 'map-layer';
+    const chart = document.createElement('canvas'); chart.setAttribute('aria-label', section.title + ' 전체 배치');
+    const cameraBox = document.createElement('div'); cameraBox.className = 'map-camera';
+    const dot = document.createElement('div'); dot.className = 'map-dot'; dot.title = '현재 플레이어 위치';
+    layer.append(chart, cameraBox, dot); pan.appendChild(layer); row.append(title, pan); ui['map-scroll'].appendChild(row);
+    overview.cards.push({ row, nav, current, pan, chart, cameraBox, dot, scale: { x: 1, y: 1 } });
+  }
+}
+
+function prepareOverview() {
+  overview.layout = createGame('ready', puzzleFromGame(game));
+  overview.layout.hall.phase = 'trap';
+  // The full layout also exposes the two planned spike walls in the gas forks.
+  overview.layout.gas.lanes = overview.layout.gas.routes.slice();
+  overview.lastStage = -1; overview.lastDraw = -Infinity;
+  if (overview.active) redrawOverview();
+}
+
+function mapDialogueMarker(x, floor, text) {
+  ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = '#eacb7a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x, BASE - floor - 12); ctx.lineTo(x, BASE - 243); ctx.stroke(); ctx.restore();
+  label(x, 260, text, '#f1d79d', 14);
+}
+
+function drawGasMapWall(fork, side) {
+  const y = side === 'upper' ? 0 : 62;
+  rect(fork.wall, y, 12, 37, '#a56569', '#ce8690');
+  for (let i = 0; i < 3; i++) polygon([[fork.wall, y + i * 12], [fork.wall - 13, y + i * 12 + 6], [fork.wall, y + i * 12 + 12]], '#e4868a');
+}
+
+function drawMapDetails(index) {
+  const bridge = game.bridges[index];
+  if (bridge) mapDialogueMarker(bridge.wait, terrain(index, bridge.wait), '대사 대기');
+  if (index === 0 && !['hawk','hawkCue','hawkPass','hawkSteal'].includes(game.intro.phase)) {
+    diamond(155, 158); bird(570, 160); label(155, 196, '공중 점프권', '#f3d28f', 13);
+  } else if (index === 1 && !game.hall.arrow) { drawArrow(ARROW_ORIGINS.hall1, 17); drawArrow(ARROW_ORIGINS.hall2, 17); }
+  else if (index === 3 && !game.quiet.arrow && !game.quiet.blocked) drawArrow(1105, 17);
+  else if (index === 4) {
+    mapDialogueMarker(GAS_DIALOGUE_GATE, 0, '마지막 경고');
+    GAS_FORKS.forEach((fork, i) => { if (!game.gas.lanes[i]) drawGasMapWall(fork, game.gas.routes[i]); });
+  }
+}
+
+function renderOverviewRow(index, live = false) {
+  const card = overview.cards[index], section = SECTIONS[index];
+  const savedGame = game, savedContext = ctx, savedScale = mapLabelScale;
+  try {
+    if (!live) game = overview.layout;
+    ctx = card.chart.getContext('2d'); mapLabelScale = card.scale;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, card.chart.width, card.chart.height);
+    ctx.setTransform(card.scale.x, 0, 0, card.scale.y, 0, -MAP_TOP * card.scale.y);
+    drawBackdrop(index, section, false, false); renderers[index](); drawGroundMotion(index, section); drawBridge(index); drawMapDetails(index);
+    if (live) drawActors();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  } finally {
+    game = savedGame; ctx = savedContext; mapLabelScale = savedScale;
+  }
+}
+
+function renderCourseMap() {
+  const chart = ui['course-map'];
+  chart.width = Math.max(280, ui['course-wrap'].clientWidth); chart.height = 76;
+  const savedGame = game, savedContext = ctx, savedScale = mapLabelScale;
+  try {
+    game = overview.layout; ctx = chart.getContext('2d'); mapLabelScale = { hide: true };
+    ctx.setTransform(chart.width / totalLength, 0, 0, chart.height / MAP_HEIGHT, 0, -MAP_TOP * chart.height / MAP_HEIGHT);
+    SECTIONS.forEach((section, index) => {
+      ctx.save(); ctx.translate(section.offset, 0);
+      drawBackdrop(index, section, true, false); renderers[index](); drawBridge(index); drawMapDetails(index);
+      ctx.restore();
+    });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  } finally {
+    game = savedGame; ctx = savedContext; mapLabelScale = savedScale;
+  }
+}
+
+function redrawOverview() {
+  if (!overview.active) return;
+  const zoom = ui['map-zoom'].value || 'fit';
+  overview.cards.forEach((card, index) => {
+    const width = Math.max(280, card.pan.clientWidth);
+    const x = zoom === 'fit' ? Math.min(1, width / SECTIONS[index].length) : Number(zoom);
+    const y = zoom === 'fit' ? .46 : x;
+    card.scale = { x, y };
+    card.chart.width = Math.ceil(SECTIONS[index].length * x);
+    card.chart.height = Math.ceil(MAP_HEIGHT * y);
+    renderOverviewRow(index, index === game.stage);
+  });
+  renderCourseMap();
+  overview.lastStage = game.stage; overview.lastDraw = -Infinity;
+  updateOverviewPosition();
+}
+
+function scrollOverviewTo(index) {
+  const card = overview.cards[index];
+  if (!card) return;
+  const first = overview.cards[0].row.offsetTop;
+  ui['map-scroll'].scrollTo({ top: card.row.offsetTop - first, behavior: 'smooth' });
+  if (index === game.stage) {
+    const dotX = game.player.x * card.scale.x;
+    card.pan.scrollTo({ left: Math.max(0, dotX - card.pan.clientWidth / 3), behavior: 'smooth' });
+  }
+}
+
+function updateOverviewPosition() {
+  const section = SECTIONS[game.stage], p = game.player;
+  game.camera = playerCamera();
+  ui['course-camera'].style.left = `${game.camera / totalLength * 100}%`;
+  ui['course-camera'].style.width = `${W / totalLength * 100}%`;
+  ui['course-dot'].style.left = `${(section.offset + p.x) / totalLength * 100}%`;
+  ui['course-dot'].style.top = `${clamp((BASE - p.y - BODY_H / 2 - MAP_TOP) / MAP_HEIGHT, 0, 1) * 100}%`;
+  overview.cards.forEach((card, index) => {
+    const current = index === game.stage;
+    card.row.classList.toggle('current', current); card.nav.setAttribute('aria-pressed', current);
+    card.current.textContent = current ? '현재 구간' : '';
+    if (!current) return;
+    const cameraStart = clamp(game.camera - section.offset, 0, section.length);
+    const cameraEnd = clamp(game.camera + W - section.offset, 0, section.length);
+    card.cameraBox.style.left = `${cameraStart / section.length * 100}%`;
+    card.cameraBox.style.width = `${(cameraEnd - cameraStart) / section.length * 100}%`;
+    card.dot.style.left = `${p.x / section.length * 100}%`;
+    card.dot.style.top = `${clamp((BASE - p.y - BODY_H / 2 - MAP_TOP) / MAP_HEIGHT, 0, 1) * 100}%`;
+    if (ui['map-follow'].checked && card.chart.width > card.pan.clientWidth) {
+      const target = p.x * card.scale.x - card.pan.clientWidth / 3;
+      card.pan.scrollLeft = clamp(target, 0, Math.max(0, card.chart.width - card.pan.clientWidth));
+    }
+  });
+}
+
+function updateOverview(now) {
+  if (!overview.active) return;
+  if (overview.lastStage !== game.stage) {
+    if (overview.lastStage >= 0) renderOverviewRow(overview.lastStage);
+    overview.lastStage = game.stage;
+    if (ui['map-follow'].checked) scrollOverviewTo(game.stage);
+    overview.lastDraw = -Infinity;
+  }
+  if (now - overview.lastDraw >= 100) {
+    renderOverviewRow(game.stage, true); updateOverviewPosition(); overview.lastDraw = now;
+  }
+}
+
+function toggleOverview() {
+  overview.active = !overview.active;
+  ui.viewport.dataset.view = overview.active ? 'map' : 'play';
+  ui.overview.setAttribute('aria-pressed', overview.active);
+  ui.overview.textContent = overview.active ? '플레이 화면' : '전체 맵';
+  if (overview.active) { redrawOverview(); if (ui['map-follow'].checked) scrollOverviewTo(game.stage); }
+  else draw();
+}
+
+function initPlayerInputs() {
+  PLAYER_COLORS.forEach((color, slot) => {
+    const option = document.createElement('option'); option.value = String(slot); option.textContent = COLOR_NAME[color];
+    ui['space-player'].appendChild(option);
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = `${slot + 1} ${COLOR_NAME[color]}`;
+    button.style.setProperty('--player-color', PALETTE[color]);
+    button.addEventListener('click', () => { if (!playback.active) press(slot); syncUI(); });
+    ui['player-buttons'].appendChild(button); playerButtons.push(button);
+  });
+}
+
+function syncUI() {
+  ui.section.textContent = `${game.stage + 1}/${SECTIONS.length}　${SECTIONS[game.stage].title}`;
+  ui.stock.textContent = `${game.stock}/${CAPACITY}`;
+  const orderRoom = inPlayerSequence();
+  pips.forEach((pip, i) => {
+    const available = orderRoom ? !game.color.used[i] && game.stock > 0 : i < game.stock;
+    pip.classList.toggle('full', available);
+    pip.style.background = orderRoom && available ? PALETTE[PLAYER_COLORS[i]] : '';
+  });
+  ui['player-inputs'].classList.toggle('visible', orderRoom);
+  ui['space-player'].value = String(game.inputSlot);
+  ui['space-player'].disabled = playback.active;
+  playerButtons.forEach((button, i) => {
+    const used = game.color.used[i];
+    button.classList.toggle('used', used); button.classList.toggle('selected', game.inputSlot === i);
+    button.disabled = game.paused || playback.active || used || game.stock === 0 || game.mode !== 'running';
+  });
+  [...ui.progress.children].forEach((bar, i) => { bar.classList.toggle('past', i < game.stage); bar.classList.toggle('current', i === game.stage); });
+  if (ui.dialogue.textContent !== game.line) ui.dialogue.textContent = game.line;
+  const p = game.player;
+  let status = p.grounded ? '지상 · 자동 이동' : '공중 · 연속 점프 가능';
+  if (walkingInPlace()) status = '걸어가는 중 · Space로 대화 이어가기';
+  if (game.stage === 0 && !walkEnabled()) status = '던전 밖 · Space로 대화';
+  if (game.stage === 0 && ['hawkCue','hawk'].includes(game.intro.phase)) status = '매가 점프권을 향해 날아옵니다';
+  if (orderRoom) status = (game.color.crushAt !== null ? '양쪽 벽이 좁아지는 중!' : game.color.complete ? '문 열림' : game.color.locked ? '양쪽 문 잠김' : '색상 버튼 방 진입') + ` · 버튼 ${game.color.pressed.length}/4 · 1~4 키로 각자 한 번씩 점프`;
+  if (game.stage === 6 && game.final.npcGone) status = '표지판을 확인하고 기억했던 문양의 문으로 이동';
+  if (game.stock === 0) status += ' · 점프권 없음';
+  if (game.mode === 'ready') status = 'Space 또는 공략 재생으로 시작';
+  if (game.mode === 'clear') status = '스테이지 클리어 · 처음부터 버튼으로 재시작';
+  if (game.mode === 'dead') status = `실패 · ${game.reason}`;
+  if (game.paused) status = '일시정지';
+  if (playback.active) status = `공략 재생 ${playback.speed}× · ${status}`;
+  ui.status.textContent = status;
+  ui.pause.textContent = game.paused ? '재개' : '일시정지';
+  ui.pause.disabled = game.mode !== 'running'; ui.action.disabled = game.paused || playback.active || (orderRoom && game.color.used[game.inputSlot]);
+  ui.guide.textContent = playback.active ? '공략 중지' : '공략 재생';
+  ui.guide.setAttribute('aria-pressed', playback.active);
+  ui['speed-control'].classList.toggle('visible', playback.active);
+  const autoHit = playback.active && game.time - playback.lastInput < .42 && !game.paused;
+  ui.action.classList.toggle('auto-hit', autoHit);
+  const actionName = orderRoom ? `Space · ${COLOR_NAME[PLAYER_COLORS[game.inputSlot]]}` : 'Space';
+  ui.action.textContent = playback.active ? (autoHit ? `${actionName} · 자동 입력!` : `${actionName} · 공략 조작 중`) : `${actionName} · 점프 / 대화`;
+  const overlay = game.mode !== 'running';
+  ui.overlay.classList.toggle('visible', overlay);
+  if (game.mode === 'ready') { ui['result-title'].textContent = '던전 입구'; ui['result-text'].textContent = 'Space로 안내자의 대사를 넘기고 점프하세요. NPC의 말과 지형을 모두 살펴야 합니다.'; ui['result-action'].textContent = '시작'; }
+  else if (game.mode === 'dead') { ui['result-title'].textContent = '실패'; ui['result-text'].textContent = game.reason; ui['result-action'].textContent = '처음부터 다시 시작'; }
+  else if (game.mode === 'clear') { ui['result-title'].textContent = '스테이지 클리어'; ui['result-text'].textContent = game.reason; ui['result-action'].textContent = '다시 플레이'; }
+}
+
+function togglePause() { if (game.mode === 'running') game.paused = !game.paused; syncUI(); }
+document.addEventListener('keydown', event => {
+  const playerKey = /^(?:Digit|Numpad)([1-4])$/.exec(event.code);
+  if ((!['Space', 'KeyR', 'KeyP'].includes(event.code) && !playerKey) || event.repeat) return;
+  if (event.target instanceof HTMLElement && (event.target.matches('input,select,textarea') || event.target.closest('.map-tools, .map-nav'))) return;
+  event.preventDefault();
+  if (playerKey) { if (!playback.active) press(Number(playerKey[1]) - 1); }
+  else if (event.code === 'Space') { if (!playback.active) press(); }
+  else if (event.code === 'KeyR') reset(); else togglePause();
+  syncUI();
+});
+ui.action.addEventListener('click', () => { press(); syncUI(); });
+ui['space-player'].addEventListener('change', () => { game.inputSlot = Number(ui['space-player'].value); syncUI(); });
+ui.restart.addEventListener('click', () => reset());
+ui.pause.addEventListener('click', togglePause);
+ui['result-action'].addEventListener('click', () => reset(true, game.mode === 'ready' ? puzzleFromGame(game) : null));
+ui.guide.addEventListener('click', toggleGuide);
+ui['guide-speed'].addEventListener('change', () => { playback.speed = Number(ui['guide-speed'].value) || 1; });
+ui.overview.addEventListener('click', toggleOverview);
+ui['map-zoom'].addEventListener('change', redrawOverview);
+ui['map-current'].addEventListener('click', () => scrollOverviewTo(game.stage));
+ui['map-follow'].addEventListener('change', () => { if (ui['map-follow'].checked) scrollOverviewTo(game.stage); });
+ui['course-wrap'].addEventListener('click', event => {
+  const bounds = ui['course-wrap'].getBoundingClientRect();
+  const x = clamp((event.clientX - bounds.left) / bounds.width, 0, 1) * totalLength;
+  const index = SECTIONS.findIndex(section => x < section.offset + section.length);
+  scrollOverviewTo(index < 0 ? SECTIONS.length - 1 : index);
+});
+window.addEventListener('resize', () => { if (overview.active) redrawOverview(); });
+let lastTime = null, accumulator = 0;
+function frame(now) {
+  if (lastTime === null) lastTime = now;
+  accumulator += Math.min(.05, Math.max(0, (now - lastTime) / 1000)) * (playback.active ? playback.speed : 1); lastTime = now;
+  while (accumulator >= 1 / 120) { guideStep(); step(1 / 120); accumulator -= 1 / 120; }
+  if (overview.active) updateOverview(now); else draw();
+  syncUI(); requestAnimationFrame(frame);
+}
+initOverview(); initPlayerInputs(); reset(false); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

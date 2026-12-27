@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter C · 2스테이지 늑대의 미궁 리디자인</title>
+<style>
+  :root { color-scheme: dark; font-family: "Malgun Gothic", system-ui, sans-serif; background: #131b22; color: #e4ebed; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 1420px; margin: 22px auto; padding: 0 16px; }
+  header, .toolbar, .hud, .controls, .map-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  header { justify-content: space-between; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: clamp(21px, 3vw, 32px); letter-spacing: -.05em; }
+  button, select { font: inherit; font-size: 13px; border: 1px solid #4a626d; border-radius: 6px; padding: 8px 12px; background: #293a43; color: #e6eef0; cursor: pointer; }
+  button:hover, select:hover { background: #3b5059; }
+  button:focus-visible, select:focus-visible { outline: 2px solid #f3cf83; outline-offset: 2px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #e9c779; color: #27271d; font-weight: 750; border-color: #f6d994; }
+  button[aria-pressed="true"] { border-color: #e9c779; color: #ffe4a2; }
+  .board { border: 1px solid #465d68; border-radius: 9px; overflow: hidden; background: #1c2932; }
+  .hud { padding: 10px 15px; border-bottom: 1px solid #40555f; font-size: 14px; }
+  #floor { color: #f0d18b; font-weight: bold; flex: 1; }
+  #time { font-variant-numeric: tabular-nums; color: #aebfc6; min-width: 66px; }
+  .rights { display: flex; gap: 5px; align-items: center; font-size: 12px; }
+  .right { display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 4px; border: 1px solid #4b5d65; background: #24343d; }
+  .right i { width: 10px; height: 10px; background: var(--color); border: 1px solid #e4e9df; transform: rotate(45deg); }
+  .right.empty i { background: transparent; border-color: #627781; }
+  .play { display: grid; grid-template-columns: minmax(0, 1fr) 185px; }
+  .screen { position: relative; background: #111b22; min-width: 0; }
+  canvas { display: block; }
+  #game { width: 100%; height: auto; background: #111b22; }
+  aside { display: flex; flex-direction: column; padding: 10px; border-left: 1px solid #435761; text-align: center; gap: 7px; color: #b9cbd1; font-size: 12px; }
+  aside button { width: 100%; }
+  #mini { width: 100%; flex: 1; min-height: 223px; height: 0; cursor: pointer; }
+  .controls { border-top: 1px solid #40555f; padding: 10px 14px; }
+  #status { flex: 1; min-width: 180px; font-size: 13px; color: #b8cbd1; }
+  #keys { display: flex; gap: 5px; }
+  #keys button { border-bottom: 3px solid var(--color); min-width: 54px; }
+  .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #111b22ad; padding: 16px; }
+  .overlay.open { display: flex; }
+  .result { width: min(390px, 100%); background: #22323c; border: 1px solid #6c858c; border-radius: 8px; padding: 24px; text-align: center; }
+  .result h2 { margin: 0 0 10px; }
+  .result p { line-height: 1.6; color: #bfced2; font-size: 14px; }
+  .map-view { display: none; }
+  .board[data-map="true"] .play { display: none; }
+  .board[data-map="true"] .map-view { display: block; }
+  .map-tools { padding: 10px 15px; border-bottom: 1px solid #40555f; font-size: 13px; color: #c4d1d4; }
+  .map-tools label { display: flex; gap: 5px; align-items: center; }
+  .map-scroll { height: min(72vh, 820px); min-height: 380px; overflow: auto; background: #131e26; }
+  #fullmap { margin: auto; }
+  .notes { color: #abbec6; font-size: 13px; line-height: 1.7; margin: 12px 2px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend b { color: var(--color); }
+  @media(max-width: 800px) { .play { grid-template-columns: minmax(0, 1fr) 120px; } aside { padding: 5px; } .toolbar { gap: 5px; } }
+  @media(max-width: 580px) { main { padding: 0 6px; margin: 9px 0; } .play { display: block; } aside { display: none; } .hud, .controls { padding: 8px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Chapter C · 늑대의 미궁</h1>
+    <div class="toolbar">
+      <select id="route" aria-label="공략 경로"><option value="A">오른쪽 진입 경로</option><option value="B">왼쪽 진입 경로</option></select>
+      <button id="guide" aria-pressed="false">공략 재생</button>
+      <select id="speed" aria-label="공략 속도"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+      <button id="map" aria-pressed="false">전체 맵</button>
+      <button id="pause">일시정지</button>
+      <button id="restart">처음부터 (R)</button>
+    </div>
+  </header>
+  <section class="board" id="board" data-map="false">
+    <div class="hud">
+      <div id="floor"></div><span id="time"></span>
+      <div class="rights" id="rights"><span>점프권</span></div>
+    </div>
+    <div class="play">
+      <div class="screen">
+        <canvas id="game" width="1200" height="650" aria-label="늑대 추격 플레이 화면"></canvas>
+        <div class="overlay" id="overlay"><div class="result"><h2 id="result-title"></h2><p id="result-text"></p><button id="start" class="primary">시작</button></div></div>
+      </div>
+      <aside><strong>전체 11층</strong><canvas id="mini" width="165" height="480" aria-label="전체 맵 미리보기"></canvas><button id="mini-button">맵 자세히 보기</button></aside>
+    </div>
+    <div class="map-view">
+      <div class="map-tools">
+        <label>확대 <select id="zoom"><option value="fit">전체 맞춤</option><option value=".45">45%</option><option value=".65">65%</option><option value="1">100%</option></select></label>
+        <label>층 <select id="floor-select"></select></label>
+        <label><input id="ranges" type="checkbox"> 늑대 활동 범위</label>
+        <label><input id="trails" type="checkbox"> 이동 기록</label>
+        <span>민트색 · 하강 계단　보라색 · 늑대 복귀 계단</span>
+      </div>
+      <div class="map-scroll" id="map-scroll"><canvas id="fullmap" aria-label="층별 지형과 계단"></canvas></div>
+    </div>
+    <div class="controls"><div id="status"></div><div id="keys"></div><button id="jump" class="primary">Space · 점프</button></div>
+  </section>
+  <div class="notes">
+    <div class="legend"><b style="--color:#eb756a">빨강 · 직진, 장애물에서 반전</b><b style="--color:#72aef0">파랑 · 장애물 및 늑대 도약</b><b style="--color:#75c993">초록 · 같은 층 순찰</b></div>
+    Space로 점프하거나 1~4로 각 색상의 점프권을 사용합니다. 계단 입구를 밟으면 이동하고, 점프하면 위층 통로를 계속 진행합니다. 늑대와의 접촉은 사망입니다. R 재시작, P 일시정지.<br>
+    늑대가 압력 스위치를 밟으면 다리가 펼쳐집니다. 붕괴 발판은 플레이어가 먼저 건넌 후 뒤따르는 늑대가 밟으면 무너집니다. 무너진 발판은 점프로 넘어야 합니다. 보라색 계단은 늑대 전용이며, 상단 통로는 옆에서 뛰어올라야 합니다.
+  </div>
+</main>
+<script id="simulation">
+'use strict';
+const DT = 1 / 60, GAP = 300, TOP = 224, CEILING = 190;
+const PLAYER_SPEED = 245, STAIR_SPEED = 520, GRAVITY = 1850, JUMP_SPEED = 670;
+const PLAYER_HALF = 12, PLAYER_H = 31, WOLF_HALF = 18, WOLF_H = 31;
+const CONTACT_MARGIN = 2.5, BEVEL_WIDTH = 20;
+const WOLF_SPACING = WOLF_HALF*2+3;
+const COLORS = ['#eb756a', '#72aef0', '#e9c779', '#75c993'];
+const NAMES = ['빨강', '파랑', '노랑', '초록'];
+const WOLF_COLORS = [COLORS[0], COLORS[1], COLORS[3]];
+const WOLF_NAMES = ['빨간 늑대', '파란 늑대', '초록 늑대'];
+
+// The floor plan is authored in world coordinates. Refill entries are [x, color, optional height].
+// All widths are independent, with the rooms staggered horizontally.
+const PLAN = [
+  {name:'입구 회랑', left:80,right:1580,crate:835, refills:[[875,0],[1080,1]]},
+  {name:'엇갈린 갈림길', left:140,right:1880,upper:[760,950,76],hanging:1200,bridge:[1530,1610],refills:[[850,2,94],[1130,1],[1470,3]]},
+  {name:'돌기둥 회랑', left:500,right:2180,crate:1120,upper:[1260,1430,76],hanging:1585,collapse:[1490,1590],refills:[[840,1],[1375,0,94],[1980,2]]},
+  {name:'갈래 계단', left:180,right:1870,spikes:[330,405],upper:[920,1110,76],upperWall:1110,refills:[[250,1],[520,3],[1000,2,94],[1590,1]]},
+  {name:'높은 우회로', left:60,right:1660,upper:[990,1220,76],upperWall:1220,hanging:815,collapse:[865,970],refills:[[415,0],[1100,2,94],[780,1],[1535,3]]},
+  {name:'교차 회랑', left:270,right:2020,crate:800,upper:[1140,1340,76],hanging:1650,refills:[[620,1],[940,2],[1480,0],[1690,3]]},
+  {name:'압력 다리 회랑', left:560,right:2240,bridge:[1490,1585],upper:[1320,1490,76],hanging:1740,refills:[[870,2],[1430,1],[1830,0]]},
+  {name:'무너지는 통로', left:360,right:2100,collapse:[1260,1360],upper:[1180,1410,76],hanging:1030,refills:[[560,3],[1270,2,94],[1635,1]]},
+  {name:'두 갈래 협공', left:90,right:1900,spikes:[1110,1180],upper:[1395,1575,76],refills:[[330,0],[735,1],[1090,3],[1380,2],[1820,1]]},
+  {name:'마지막 갈림길', left:390,right:2110,crate:1050,upper:[1330,1520,76],hanging:1890,refills:[[940,1],[1440,0,94]]},
+  {name:'탈출 통로', left:700,right:2180,refills:[[850,0]],exit:1910}
+];
+// Each row has a left descent, an optional return stair and a right descent.
+// These are horizontal coordinates at the upper and lower floor, with an optional bend.
+const LINKS = [
+  [[610,610,430],[900,1150],[1190,1400]],
+  [[960,670],null,[1690,1990]],
+  [[940,640],null,[1720,1700,1840]],
+  [[770,690,590],[1040,810],[1300,1550]],
+  [[650,650,480],null,[1360,1590]],
+  [[1040,740],[1350,1110],[1770,2070]],
+  [[1040,950,860],null,[1690,1990]],
+  [[850,550],[1160,920],[1460,1730]],
+  [[910,610],null,[1450,1750]],
+  [[1180,880],null,[1710,2010]]
+];
+const floors = PLAN.map((data,index) => ({
+  ...data,index,y:TOP+index*GAP,down:[],rise:null,arrivals:[],solids:[]
+}));
+const stairs = [], refills = [];
+function addStair(from,to,kind,points) {
+  const lengths = points.slice(1).map((p,i) => Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
+  const path = {id:stairs.length,from,to,kind,points,lengths,length:lengths.reduce((a,b)=>a+b,0),
+    x:points[0][0],dir:Math.sign(points[1][0]-points[0][0]),
+    exitDir:Math.sign(points.at(-1)[0]-points.at(-2)[0])};
+  stairs.push(path);
+  floors[to].arrivals.push(path);
+  if(kind==='rise')floors[from].rise=path;
+  else floors[from].down.push(path);
+}
+function stairXRange(path,top,bottom){
+  let left=Infinity,right=-Infinity;
+  for(let i=1;i<path.points.length;i++){
+    const [ax,ay]=path.points[i-1],[bx,by]=path.points[i];
+    const start=Math.max(top,Math.min(ay,by)),end=Math.min(bottom,Math.max(ay,by));
+    if(start>end)continue;
+    const x1=ax+(bx-ax)*(start-ay)/(by-ay),x2=ax+(bx-ax)*(end-ay)/(by-ay);
+    left=Math.min(left,x1,x2);
+    right=Math.max(right,x1,x2);
+  }
+  return left===Infinity?null:[left,right];
+}
+for(let i=0;i<LINKS.length;i++){
+  const top=floors[i], bottom=floors[i+1];
+  LINKS[i].forEach((link,j)=>{
+    if(!link)return;
+    const [a,b,bend]=link;
+    const points=[[a,top.y],[b,bottom.y]];
+    if(bend)points.splice(1,0,[bend,top.y+GAP/2]);
+    if(j===1)addStair(i+1,i,'rise',points.reverse());
+    else addStair(i,i+1,j===0?'left':'right',points);
+  });
+}
+for(const f of floors){
+  if(f.crate)f.solids.push({id:'crate',left:f.crate-20,right:f.crate+20,top:f.y-35,bottom:f.y});
+  if(f.upper){
+    const [left,right,height]=f.upper;
+    f.solids.push({id:'upper',left,right,top:f.y-height,bottom:f.y-height+12});
+  }
+  if(f.upperWall)f.solids.push({id:'hanger',left:f.upperWall-10,right:f.upperWall+10,top:f.y-CEILING,bottom:f.y-f.upper[2]});
+  if(f.hanging)f.solids.push({id:'hanger',left:f.hanging-12,right:f.hanging+12,top:f.y-CEILING,bottom:f.y-72});
+  for(const [x,color,height=18] of f.refills)refills.push({floor:f.index,x,y:f.y-height,color});
+  const adjacent=[...f.down,...f.arrivals,...(f.rise?[f.rise]:[])];
+  f.ceilingHoles=[];
+  f.stairCuts=[];
+  for(const path of adjacent){
+    const ceiling=stairXRange(path,f.y-CEILING,f.y-CEILING+11);
+    if(ceiling)f.ceilingHoles.push([Math.max(f.left,ceiling[0]-32),Math.min(f.right,ceiling[1]+32)]);
+    if(path.points.some(point=>point[1]>f.y)){
+      const slab=stairXRange(path,f.y,f.y+18);
+      if(slab)f.stairCuts.push([Math.max(f.left,slab[0]-24),Math.min(f.right,slab[1]+24),path.kind]);
+    }
+  }
+  const above=floors[f.index-1];
+  if(above?.collapse)f.ceilingHoles.push([Math.max(f.left,above.collapse[0]-20),Math.min(f.right,above.collapse[1]+20)]);
+}
+
+// [type, start floor, x, direction, speed, first floor, last floor, travel, pursuer?].
+// Looping wolves occupy pairs of floors. Pursuers patrol their current floor and
+// take matching stairs when they can follow into the next part of their range.
+const WOLF_PLAN = [
+  [0,0,135,1,285,0,3,1,true],
+  [1,0,1450,1,285,0,1,1],
+  [2,1,750,1,265,1,1,0],
+  [0,2,1510,-1,302,2,5,1,true],
+  [1,3,1510,1,307,3,4,1],
+  [0,3,1450,-1,292,3,3,0],
+  [1,5,1600,-1,310,5,8,1,true],
+  [2,6,1840,-1,268,6,6,0],
+  [0,7,1510,-1,302,7,9,1,true],
+  [1,8,1130,-1,303,7,8,-1],
+  [2,10,1390,1,261,10,10,0],
+  [1,2,815,1,303,2,2,0],
+  [0,5,625,1,300,5,6,1],
+  [1,6,950,-1,310,6,8,1,true],
+  [0,8,900,1,282,8,8,0],
+  [2,4,1390,-1,265,4,4,0]
+];
+const WORLD_W=2330, WORLD_H=floors.at(-1).y+105;
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+function crossed(a,b,x){return a!==b&&Math.min(a,b)<=x&&Math.max(a,b)>=x;}
+function actor(floor,x,dir,speed){
+  return {floor,x,y:floors[floor].y,dir,speed,vy:0,ground:true,stair:-1,progress:0,drop:false,slideDir:0};
+}
+function createGame(){
+  return {
+    player:actor(0,320,1,PLAYER_SPEED),
+    wolves:WOLF_PLAN.map(([type,floor,x,dir,speed,min,max,travel,pursuer=false],id)=>({
+      ...actor(floor,x,dir,speed),type,id,min,max,travel,pursuer,baseSpeed:speed,overWolf:false,passing:false,lap:0,yieldUntil:0,yieldSpeed:speed
+    })),
+    tick:0,mode:'ready',reason:'',rights:[1,1,1,1],used:refills.map(()=>false),
+    bridge:PLAN.map(()=>false),bridgeUntil:PLAN.map(()=>0),
+    collapse:PLAN.map(()=>({armed:false,visits:0,broken:false,entryDir:0})),
+    route:[],jumps:0,pickups:0,bumps:0
+  };
+}
+function jump(game,color=-1){
+  const p=game.player;
+  if(game.mode!=='running'||p.stair!==-1||p.drop)return false;
+  if(color<0)color=game.rights.findIndex(v=>v>0);
+  if(color<0||!game.rights[color])return false;
+  game.rights[color]=0;game.jumps++;
+  p.vy=-JUMP_SPEED;p.ground=false;
+  return true;
+}
+function fail(game,reason){if(game.mode==='running'){game.mode='dead';game.reason=reason;}}
+function beginStair(game,a,path,isPlayer){
+  a.stair=path.id;a.progress=0;a.x=path.x;a.y=path.points[0][1];a.dir=path.dir;a.ground=true;a.vy=0;a.slideDir=0;
+  if(isPlayer)game.route.push({floor:path.from,kind:path.kind,tick:game.tick});
+  else {a.overWolf=false;a.passing=false;}
+}
+function moveStair(a){
+  const path=stairs[a.stair];
+  a.progress+=STAIR_SPEED*DT;
+  if(a.progress>=path.length){
+    [a.x,a.y]=path.points.at(-1);a.floor=path.to;a.dir=path.exitDir;a.stair=-1;a.progress=0;
+    if(a.travel!==undefined){
+      if(a.floor===a.max&&a.travel===1){a.travel=-1;a.lap++;}
+      if(a.floor===a.min&&a.travel===-1){a.travel=1;a.lap++;}
+    }
+    return;
+  }
+  let distance=a.progress;
+  for(let i=0;i<path.lengths.length;i++){
+    const length=path.lengths[i];
+    if(distance>length){distance-=length;continue;}
+    const start=path.points[i],end=path.points[i+1],t=distance/length;
+    a.x=start[0]+(end[0]-start[0])*t;a.y=start[1]+(end[1]-start[1])*t;
+    a.dir=Math.sign(end[0]-start[0]);return;
+  }
+}
+function updateBridges(game){
+  for(const f of floors){
+    if(!f.bridge)continue;
+    const [left,right]=f.bridge;
+    const wolfOn=game.wolves.some(w=>w.floor===f.index&&w.stair===-1&&!w.drop&&w.ground&&w.x>=left-58&&w.x<=right+58);
+    if(wolfOn)game.bridgeUntil[f.index]=game.tick+45;
+    const p=game.player;
+    const playerOn=game.bridge[f.index]&&p.floor===f.index&&p.stair===-1&&p.ground&&p.x>=left&&p.x<=right;
+    game.bridge[f.index]=wolfOn||game.bridgeUntil[f.index]>game.tick||playerOn;
+  }
+}
+function groundExists(game,f,x){
+  if(f.bridge&&x>f.bridge[0]&&x<f.bridge[1]&&!game.bridge[f.index])return false;
+  if(f.collapse&&game.collapse[f.index].broken&&x>f.collapse[0]&&x<f.collapse[1])return false;
+  return true;
+}
+function surfaceContact(s,a,half){
+  if(s.id==='hanger')return false;
+  if(s.id==='crate')return a.x+half>s.left&&a.x-half<s.right;
+  return a.x>=s.left&&a.x<=s.right;
+}
+function support(game,f,a,half){
+  if(Math.abs(a.y-f.y)<.1&&groundExists(game,f,a.x))return true;
+  return f.solids.some(s=>Math.abs(a.y-s.top)<.1&&surfaceContact(s,a,half));
+}
+function underside(s,x,half){
+  if(s.id!=='upper')return s.bottom;
+  const overlap=Math.min(x+half-s.left,s.right-(x-half));
+  return s.top+(s.bottom-s.top)*clamp(overlap/BEVEL_WIDTH,0,1);
+}
+function slidePastUpper(a,f,next,half,h){
+  const upper=f.solids.find(s=>s.id==='upper');
+  if(!upper||a.slideDir!==0&&a.slideDir!==a.dir){
+    a.slideDir=0;return next;
+  }
+  const edge=a.dir>0?upper.left-half:upper.right+half;
+  if(a.slideDir===0&&a.y>upper.top&&a.y-h<upper.bottom&&crossed(a.x,next,edge)){
+    a.slideDir=a.dir;
+  }
+  if(a.slideDir===0)return next;
+  if(a.y-h>=upper.bottom||a.y<=upper.top){
+    a.slideDir=0;return next;
+  }
+  // The tip has no vertical wall. The actor moves down the sloping underside
+  // and resumes its original horizontal movement when its head clears the lip.
+  a.ground=false;
+  a.vy=Math.max(a.vy,280);
+  const depth=BEVEL_WIDTH*clamp((a.y-h-upper.top)/(upper.bottom-upper.top),0,1);
+  const limit=edge+a.dir*depth;
+  return a.dir>0?Math.max(a.x,Math.min(next,limit)):Math.min(a.x,Math.max(next,limit));
+}
+function vertical(game,a,f,h,half,isPlayer){
+  if(a.ground&&!support(game,f,a,half)){a.ground=false;a.vy=0;}
+  if(a.ground)return;
+  const oldY=a.y;
+  a.vy+=GRAVITY*DT;a.y+=a.vy*DT;
+  if(a.vy<0){
+    const head=f.y-CEILING+h;
+    if(a.y<head){a.y=head;a.vy=0;}
+    for(const s of f.solids){
+      if(a.x+half<=s.left||a.x-half>=s.right)continue;
+      const bottom=underside(s,a.x,half);
+      if(oldY-h>=bottom&&a.y-h<bottom){
+        a.y=bottom+h;a.vy=0;
+        if(s.id==='hanger')a.dir*=-1;
+        break;
+      }
+    }
+  }else{
+    const candidates=f.solids.filter(s=>surfaceContact(s,a,half)).map(s=>s.top);
+    if(groundExists(game,f,a.x))candidates.push(f.y);
+    const land=candidates.sort((x,y)=>x-y).find(y=>oldY<=y&&a.y>=y);
+    if(land!==undefined){
+      a.y=land;a.vy=0;a.ground=true;a.overWolf=false;
+      if(isPlayer&&f.solids.some(s=>s.id==='crate'&&surfaceContact(s,a,half)&&Math.abs(land-s.top)<.1))a.dir*=-1;
+      return;
+    }
+    if(a.y>f.y+3){
+      if(f.collapse&&game.collapse[f.index].broken&&a.x>f.collapse[0]&&a.x<f.collapse[1]){
+        if(isPlayer)fail(game,'무너진 발판 아래로 떨어졌습니다.');
+        else a.drop=true;
+      }else if(isPlayer)fail(game,'가시에 닿았습니다.');
+      else{
+        const gap=f.bridge||f.collapse;
+        a.x=a.dir>0?gap[0]-1:gap[1]+1;a.y=f.y;a.vy=0;a.ground=true;a.dir*=-1;
+      }
+    }
+  }
+}
+function moveDrop(a){
+  a.passing=false;
+  const next=floors[a.floor+1];
+  a.vy+=GRAVITY*DT;a.y+=a.vy*DT;
+  if(a.y>=next.y){
+    a.y=next.y;a.floor=next.index;a.ground=true;a.drop=false;a.vy=0;
+    if(a.travel!==undefined){
+      if(a.type===2){
+        a.min=a.max=next.index;a.travel=0;
+      }else if(next.index>a.max){
+        if(next.rise){a.max=next.index;a.travel=-1;}
+        else{a.min=a.max=next.index;a.travel=0;a.pursuer=false;}
+      }else if(a.floor===a.max){a.travel=-1;a.lap++;}
+    }
+  }
+}
+function eligiblePaths(game,a,f,isPlayer){
+  if(isPlayer)return f.down;
+  if(a.type===2||a.min===a.max)return [];
+  if(a.pursuer){
+    const p=game.player;
+    const playerFloor=p.stair!==-1?stairs[p.stair].to:p.drop?p.floor+1:p.floor;
+    if(f.index<a.max&&playerFloor>f.index){
+      const taken=game.route.find(r=>r.floor===f.index);
+      const following=f.down.find(path=>path.kind===taken?.kind&&path.dir===a.dir&&(path.x-a.x)*a.dir>=0&&(path.x-a.x)*a.dir<850);
+      return following?[following]:f.down;
+    }
+    if(f.rise&&f.index>a.min&&playerFloor<f.index)return [f.rise];
+    return [];
+  }
+  if(a.travel<0)return f.rise&&f.index>a.min?[f.rise]:[];
+  return f.index<a.max?f.down:[];
+}
+function wolfJump(game,w,f){
+  if(w.type!==1||!w.ground||Math.abs(w.y-f.y)>.1)return;
+  // A solid underside blocks an obstacle leap, so it must begin beside an upper passage.
+  const under=f.upper&&w.x>=f.upper[0]-WOLF_HALF&&w.x<=f.upper[1]+WOLF_HALF;
+  if(under)return;
+  const obstacle=f.crate&&(f.crate-w.x)*w.dir;
+  const hazard=f.spikes||(!game.bridge[f.index]&&f.bridge)||(game.collapse[f.index].broken&&f.collapse);
+  const edge=hazard?(w.dir>0?hazard[0]:hazard[1]):Infinity;
+  const distance=(edge-w.x)*w.dir;
+  const ahead=!w.passing&&game.wolves.filter(other=>other!==w&&other.stair===-1&&!other.drop&&other.floor===w.floor
+    &&Math.abs(other.y-w.y)<22&&(other.dir!==w.dir||w.speed>other.speed+3)
+    &&(other.x-w.x)*w.dir>WOLF_HALF*2+5&&(other.x-w.x)*w.dir<(w.dir===other.dir?90:125))
+    .sort((a,b)=>(a.x-b.x)*w.dir)[0];
+  if(ahead){
+    w.overWolf=true;w.speed=Math.max(w.baseSpeed,ahead.dir===w.dir?Math.min(ahead.speed+165,w.baseSpeed+180):w.baseSpeed);
+  }
+  if(ahead||obstacle>43&&obstacle<82||hazard&&distance>12&&distance<48){
+    w.vy=-JUMP_SPEED;w.ground=false;w.passing=false;
+  }
+}
+function updatePassing(game,w){
+  const p=game.player;
+  const gap=(p.x-w.x)*w.dir;
+  const sameLane=p.floor===w.floor&&p.stair===-1&&!p.drop&&p.dir===w.dir&&w.ground;
+  if(!sameLane||p.ground||gap<-WOLF_SPACING-PLAYER_HALF){
+    w.passing=false;
+    return;
+  }
+  // A well-timed jump leaves room for the faster wolf to pass below in one arc.
+  // Keep moving past the player's side before returning to its normal pace.
+  const clearance=w.y-WOLF_H-CONTACT_MARGIN-p.y;
+  if(gap>0&&gap<105&&clearance>3){
+    const airTime=(-p.vy+Math.sqrt(p.vy*p.vy+2*GRAVITY*clearance))/GRAVITY;
+    const passingDistance=gap+PLAYER_HALF+WOLF_HALF+CONTACT_MARGIN+7;
+    if(airTime*185>=passingDistance)w.passing=true;
+  }
+  if(w.passing)w.speed=Math.max(w.speed,PLAYER_SPEED+185);
+}
+function horizontalBlockers(game,a,f,isPlayer,h){
+  const blocks=f.solids.filter(s=>s.id!=='upper'&&a.y>s.top+.1&&a.y-h<s.bottom-.1);
+  if(!isPlayer&&a.ground&&Math.abs(a.y-f.y)<.1){
+    if(f.spikes)blocks.push({left:f.spikes[0],right:f.spikes[1]});
+    if(f.bridge&&!game.bridge[f.index])blocks.push({left:f.bridge[0],right:f.bridge[1]});
+    if(f.collapse&&game.collapse[f.index].broken&&(a.type===2||f.index===a.max))blocks.push({left:f.collapse[0],right:f.collapse[1]});
+  }
+  return blocks;
+}
+function moveActor(game,a,isPlayer){
+  if(a.stair!==-1){moveStair(a);return;}
+  if(a.drop){moveDrop(a);return;}
+  const f=floors[a.floor],half=isPlayer?PLAYER_HALF:WOLF_HALF,h=isPlayer?PLAYER_H:WOLF_H;
+  if(!isPlayer){
+    if(!a.overWolf){
+      const p=game.player,gap=(p.x-a.x)*a.dir;
+      const pursuit=a.pursuer&&f.index>0&&p.floor===a.floor&&p.stair===-1&&!p.drop&&p.dir===a.dir&&gap>0&&gap<650;
+      const following=a.pursuer&&f.index>1&&p.floor===f.index+1&&f.index<a.max;
+      a.speed=a.baseSpeed+(pursuit?28:following?20:0);
+      if(game.tick<a.yieldUntil)a.speed=Math.min(a.speed,a.yieldSpeed);
+    }
+    updatePassing(game,a);
+    wolfJump(game,a,f);
+  }
+  const prev=a.x,dir=a.dir;
+  let next=prev+dir*a.speed*DT;
+  next=slidePastUpper(a,f,next,half,h);
+  const collisions=horizontalBlockers(game,a,f,isPlayer,h);
+  let hit=null;
+  for(const s of collisions){
+    const edge=dir>0?s.left-half:s.right+half;
+    if(crossed(prev,next,edge)&&(hit===null||Math.abs(edge-prev)<Math.abs(hit-prev)))hit=edge;
+  }
+  if(hit!==null){next=hit;a.dir=-dir;a.passing=false;}
+  const path=a.dir===dir&&a.ground&&Math.abs(a.y-f.y)<.1
+    ?eligiblePaths(game,a,f,isPlayer).find(p=>dir===p.dir&&crossed(prev,next,p.x)):null;
+  if(path){
+    if(!isPlayer&&game.wolves.some(w=>w!==a&&w.stair===path.id&&w.progress<WOLF_HALF*2+12)){
+      a.dir=-dir;game.bumps++;return;
+    }
+    beginStair(game,a,path,isPlayer);return;
+  }
+  if(next<f.left+half||next>f.right-half){next=clamp(next,f.left+half,f.right-half);a.dir=-dir;a.passing=false;}
+  a.x=next;
+  vertical(game,a,f,h,half,isPlayer);
+  if(isPlayer&&f.spikes&&a.x+half>f.spikes[0]&&a.x-half<f.spikes[1]&&a.y>f.y-21)fail(game,'바닥 가시에 닿았습니다.');
+  if(isPlayer&&f.bridge&&!game.bridge[f.index]&&a.x+half>f.bridge[0]&&a.x-half<f.bridge[1]&&a.y>f.y+1)fail(game,'압력 다리 아래의 가시에 닿았습니다.');
+}
+function wolfLimits(game,w){
+  const f=floors[w.floor];
+  let left=f.left+WOLF_HALF,right=f.right-WOLF_HALF;
+  for(const s of horizontalBlockers(game,w,f,false,WOLF_H)){
+    if(w.x<=(s.left+s.right)/2)right=Math.min(right,s.left-WOLF_HALF);
+    else left=Math.max(left,s.right+WOLF_HALF);
+  }
+  return left<=right?[left,right]:[w.x,w.x];
+}
+function yieldBehind(game,trailing,leading){
+  trailing.dir=leading.dir;
+  trailing.yieldUntil=game.tick+24;
+  trailing.yieldSpeed=Math.max(PLAYER_SPEED+2,Math.min(trailing.baseSpeed,leading.baseSpeed-24));
+}
+function escapeLeap(w,f){
+  if(w.type!==1||!w.ground||Math.abs(w.y-f.y)>.1)return false;
+  if(f.upper&&w.x>=f.upper[0]-WOLF_HALF&&w.x<=f.upper[1]+WOLF_HALF)return false;
+  w.vy=-JUMP_SPEED;w.ground=false;w.overWolf=true;w.passing=false;w.speed=w.baseSpeed+115;
+  return true;
+}
+function separateWolves(game){
+  // Resolve adjacent contacts without shoving wolves into walls or spikes.
+  // Later passes remove overlap introduced by a third wolf in the same corridor.
+  for(let pass=0;pass<3;pass++){
+    let overlap=false;
+    for(let i=0;i<game.wolves.length;i++){
+      for(let j=i+1;j<game.wolves.length;j++){
+        const a=game.wolves[i],b=game.wolves[j];
+        if(Math.abs(a.x-b.x)>=WOLF_HALF*2||Math.abs(a.y-b.y)>=WOLF_H)continue;
+        if(a.stair!==-1&&b.stair!==-1)continue;
+        if(a.drop||b.drop)continue;
+        if(a.stair!==-1||b.stair!==-1){
+          const stairWolf=a.stair!==-1?a:b,walker=stairWolf===a?b:a,f=floors[walker.floor];
+          const path=stairs[stairWolf.stair];
+          if(walker.floor!==path.from&&walker.floor!==path.to)continue;
+          const side=walker.x>=stairWolf.x?1:-1;
+          const [min,max]=wolfLimits(game,walker);
+          walker.x=clamp(stairWolf.x+side*WOLF_SPACING,min,max);
+          walker.dir=side;
+          if(Math.abs(walker.x-stairWolf.x)<WOLF_HALF*2&&walker.ground)escapeLeap(walker,f);
+          if(pass===0)game.bumps++;
+          overlap=true;
+          continue;
+        }
+        if(a.floor!==b.floor)continue;
+        const f=floors[a.floor],left=a.x<=b.x?a:b,right=left===a?b:a;
+        const [leftMin]=wolfLimits(game,left),[,rightMax]=wolfLimits(game,right);
+        const gap=WOLF_SPACING-(right.x-left.x);
+        const leftRoom=Math.max(0,left.x-leftMin),rightRoom=Math.max(0,rightMax-right.x);
+        let shiftLeft=Math.min(gap/2,leftRoom);
+        const shiftRight=Math.min(gap-shiftLeft,rightRoom);
+        shiftLeft=Math.min(gap-shiftRight,leftRoom);
+        left.x-=shiftLeft;
+        right.x+=shiftRight;
+        left.dir=-1;
+        right.dir=1;
+        left.overWolf=false;
+        right.overWolf=false;
+        left.passing=false;
+        right.passing=false;
+        if(left.x-leftMin<2&&rightMax-right.x>WOLF_SPACING){
+          if(!escapeLeap(left,f))yieldBehind(game,left,right);
+          else left.dir=1;
+        }else if(rightMax-right.x<2&&left.x-leftMin>WOLF_SPACING){
+          if(!escapeLeap(right,f))yieldBehind(game,right,left);
+          else right.dir=-1;
+        }else if(right.x-left.x<WOLF_HALF*2){
+          if(!escapeLeap(left,f))escapeLeap(right,f);
+        }
+        if(pass===0)game.bumps++;
+        overlap=true;
+      }
+    }
+    if(!overlap)break;
+  }
+}
+function collapseContacts(game){
+  const p=game.player;
+  for(const f of floors){
+    if(!f.collapse)continue;
+    const plate=game.collapse[f.index];
+    if(plate.broken)continue;
+    const [left,right]=f.collapse;
+    const playerOnFloor=p.floor===f.index&&p.stair===-1&&!p.drop;
+    const playerOverlaps=playerOnFloor&&p.x+PLAYER_HALF>left&&p.x-PLAYER_HALF<right;
+    if(!plate.armed){
+      const standing=playerOnFloor&&p.ground&&Math.abs(p.y-f.y)<.1&&p.x>=left&&p.x<=right;
+      if(standing&&plate.entryDir===0)plate.entryDir=p.dir;
+      if(plate.entryDir!==0&&!playerOverlaps){
+        const crossed=playerOnFloor&&(plate.entryDir>0?p.x-PLAYER_HALF>=right:p.x+PLAYER_HALF<=left);
+        if(crossed){plate.armed=true;plate.visits=1;}
+        plate.entryDir=0;
+      }
+    }
+    if(!plate.armed||playerOverlaps)continue;
+    const wolvesOnPlate=game.wolves.filter(w=>w.floor===f.index&&w.stair===-1&&!w.drop&&w.ground
+      &&Math.abs(w.y-f.y)<.1&&w.x>=left&&w.x<=right);
+    if(wolvesOnPlate.length){
+      plate.broken=true;plate.visits=2;
+      for(const w of wolvesOnPlate){
+        w.drop=true;w.ground=false;w.vy=0;w.passing=false;w.overWolf=false;
+      }
+    }
+  }
+}
+function collect(game){
+  const p=game.player;
+  if(p.stair!==-1||p.drop)return;
+  for(let i=0;i<refills.length;i++){
+    const r=refills[i];
+    if(game.used[i]||game.rights[r.color]||r.floor!==p.floor||Math.abs(r.x-p.x)>23||Math.abs(r.y-(p.y-PLAYER_H/2))>24)continue;
+    game.used[i]=true;game.rights[r.color]=1;game.pickups++;
+  }
+}
+function contactInterval(start,end,min,max){
+  if(start===end)return start>=min&&start<=max?[0,1]:null;
+  const first=(min-start)/(end-start),last=(max-start)/(end-start);
+  const enter=Math.max(0,Math.min(first,last)),exit=Math.min(1,Math.max(first,last));
+  return enter<=exit?[enter,exit]:null;
+}
+function wolfContact(playerStart,playerEnd,wolfStart,wolfEnd){
+  const reach=PLAYER_HALF+WOLF_HALF+CONTACT_MARGIN;
+  const horizontal=contactInterval(wolfStart.x-playerStart.x,wolfEnd.x-playerEnd.x,-reach,reach);
+  if(!horizontal)return false;
+  const vertical=contactInterval(wolfStart.y-playerStart.y,wolfEnd.y-playerEnd.y,-PLAYER_H-CONTACT_MARGIN,WOLF_H+CONTACT_MARGIN);
+  return vertical!==null&&Math.max(horizontal[0],vertical[0])<=Math.min(horizontal[1],vertical[1]);
+}
+function step(game){
+  if(game.mode!=='running')return;
+  game.tick++;
+  const playerStart={x:game.player.x,y:game.player.y};
+  const wolfStarts=game.wolves.map(w=>({x:w.x,y:w.y}));
+  updateBridges(game);
+  for(const w of game.wolves)moveActor(game,w,false);
+  const wolfMoves=game.wolves.map(w=>({x:w.x,y:w.y}));
+  separateWolves(game);
+  moveActor(game,game.player,true);
+  if(game.mode!=='running')return;
+  collapseContacts(game);collect(game);
+  const p=game.player;
+  for(const w of game.wolves){
+    const moved=wolfMoves[w.id];
+    if(wolfContact(playerStart,p,wolfStarts[w.id],moved)
+      ||(moved.x!==w.x||moved.y!==w.y)&&wolfContact(playerStart,p,moved,w)){
+      fail(game,WOLF_NAMES[w.type]+'에게 잡혔습니다.');return;
+    }
+  }
+  if(p.floor===floors.length-1&&p.stair===-1&&Math.abs(p.x-floors.at(-1).exit)<20&&p.y>=floors.at(-1).y-60){
+    game.mode='clear';game.reason='미궁을 탈출했습니다.';
+  }
+}
+// Recorded Space inputs for two routes using the same simulation as direct play.
+const REPLAYS = {
+  A:[[95,0],[138,1],[276,3],[556,1],[664,0],[844,1],[888,3],[948,2],[1032,1],[1152,3],[1376,1],[1492,2],[1932,0],[2028,0],[2212,2],[2776,1],[3096,1],[3156,2]],
+  B:[[115,1],[241,2],[371,3],[626,2],[716,1],[926,3],[1031,0],[1136,1],[1226,2],[1481,0],[1551,2],[1856,1],[2276,1],[2441,3],[2516,0],[2561,1],[2681,3],[3051,0]]
+};
+</script>
+<script id="presentation">
+const $=id=>document.getElementById(id);
+const ui=Object.fromEntries(['game','mini','fullmap','board','floor','time','rights','status','keys','jump','map','pause','restart','guide','speed','route','start','overlay','result-title','result-text','zoom','floor-select','map-scroll','ranges','trails','mini-button'].map(id=>[id,$(id)]));
+let game=createGame(),paused=false,mapOpen=false,guide=false,guideIndex=0,camera={x:0,y:0};
+let paths=[],lastTime=0,accumulator=0,ctx=ui.game.getContext('2d');
+const rights=[],keys=[];
+function resetTrace(){paths=[[],...game.wolves.map(()=>[])];}
+function reset(start=false){
+  game=createGame();game.mode=start?'running':'ready';paused=false;guide=false;guideIndex=0;accumulator=0;
+  camera={x:game.player.x-460,y:game.player.y-350};resetTrace();sync();
+}
+function start(){
+  if(game.mode==='ready')game.mode='running';
+  else if(game.mode!=='running')reset(true);
+  sync();
+}
+function input(color=-1){
+  if(mapOpen||paused)return;
+  if(game.mode!=='running'){start();return;}
+  if(guide)return;
+  jump(game,color);sync();
+}
+function toggleGuide(){
+  if(guide){guide=false;sync();return;}
+  if(!REPLAYS[ui.route.value].length)return;
+  if(mapOpen)toggleMap();
+  reset(true);guide=true;sync();
+}
+function update(){
+  if(guide){
+    const recording=REPLAYS[ui.route.value];
+    while(guideIndex<recording.length&&recording[guideIndex][0]===game.tick){
+      jump(game,recording[guideIndex][1]);guideIndex++;
+    }
+  }
+  const before=game.tick;
+  step(game);
+  if(game.mode!=='running')guide=false;
+  if(game.tick!==before&&game.tick%8===0){
+    [game.player,...game.wolves].forEach((a,i)=>{
+      paths[i].push([a.x,a.y-15]);
+      if(paths[i].length>1800)paths[i].shift();
+    });
+  }
+}
+function rect(x,y,w,h,color,stroke){
+  ctx.fillStyle=color;ctx.fillRect(x,y,w,h);
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.strokeRect(x,y,w,h);}
+}
+function line(x1,y1,x2,y2,color,width=2){
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+}
+function polygon(points,color,stroke){
+  ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}
+}
+function label(value,x,y,color='#c1d2d8',size=13,align='center'){
+  ctx.fillStyle=color;ctx.textAlign=align;ctx.font='bold '+size+'px Malgun Gothic, sans-serif';ctx.fillText(value,x,y);
+}
+function circle(x,y,r,color,stroke){
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}
+}
+function stone(a,b,y,h=18){
+  rect(a,y,b-a,h,'#536873','#80949b');rect(a,y,b-a,3,'#a1b5b9');
+  for(let x=a+44;x<b-4;x+=44)line(x,y+4,x,y+h,'#3c505b',1);
+}
+function spikes(a,b,y){
+  const n=Math.max(3,Math.ceil((b-a)/14)),w=(b-a)/n;
+  for(let i=0;i<n;i++)polygon([[a+i*w,y],[a+(i+.5)*w,y-21],[a+(i+1)*w,y]],'#b96360','#f0a6a0');
+}
+function drawStair(path,mini){
+  const color=path.kind==='rise'?'#ac9bc8':'#82bbae';
+  // Treads are drawn at an even distance on the actual staircase.
+  for(let i=1;i<path.points.length;i++){
+    const [ax,ay]=path.points[i-1],[bx,by]=path.points[i],n=Math.max(1,Math.round(path.lengths[i-1]/20));
+    line(ax,ay,bx,by,color,mini?10:8);
+    if(!mini)for(let j=0;j<n;j++){
+      const x=ax+(bx-ax)*j/n,y=ay+(by-ay)*j/n;
+      line(x,y,x+(bx-ax)/n,y,'#d5e1d5',4);
+      line(x+(bx-ax)/n,y,x+(bx-ax)/n,y+(by-ay)/n,'#b0c2bf',2);
+    }
+  }
+  rect(path.x-27,path.points[0][1]-5,54,5,color);
+  if(!mini){
+    const y=path.points[0][1];
+    label(path.kind==='rise'?'늑대 복귀 ↗':path.dir<0?'← 계단':'계단 →',path.x,y-44,color,12);
+  }
+}
+function drawFloor(f,mini){
+  const {left,right,y}=f;
+  rect(left,y-CEILING,right-left,CEILING,'#273741');
+  let edge=left;
+  for(const [a,b] of [...f.ceilingHoles].sort((a,b)=>a[0]-b[0])){
+    if(a>edge)rect(edge,y-CEILING,a-edge,11,'#485e69');
+    edge=Math.max(edge,b);
+  }
+  if(edge<right)rect(edge,y-CEILING,right-edge,11,'#485e69');
+  rect(left-11,y-CEILING,11,CEILING+18,'#5e737c','#9aaab0');
+  rect(right,y-CEILING,11,CEILING+18,'#5e737c','#9aaab0');
+  const openings=[...f.stairCuts];
+  if(f.bridge)openings.push(f.bridge);
+  if(f.collapse)openings.push(f.collapse);
+  edge=left;
+  for(const [a,b] of openings.sort((a,b)=>a[0]-b[0])){
+    if(a>edge)stone(edge,a,y);
+    edge=Math.max(edge,b);
+  }
+  if(edge<right)stone(edge,right,y);
+  for(const [a,b,kind] of f.stairCuts)rect(a,y,b-a,4,kind==='rise'?'#ac9bc8':'#82bbae');
+  if(f.bridge){
+    const [a,b]=f.bridge;
+    rect(a,y,b-a,18,'#352e32');
+    if(game.bridge[f.index])stone(a,b,y,11);
+    else spikes(a,b,y+18);
+    rect(a-38,y-4,30,4,'#aa967a');
+    rect(b+8,y-4,30,4,'#aa967a');
+    if(!mini)label('압력 다리',(a+b)/2,y-51,'#dbc8a6',12);
+  }
+  if(f.collapse){
+    const [a,b]=f.collapse,plate=game.collapse[f.index];
+    if(!plate.broken){
+      rect(a,y,b-a,13,'#ae9b74','#dec8a2');
+      if(plate.visits)line(a+35,y,a+50,y+13,'#594b39',2);
+    }else{
+      polygon([[a-8,y],[a+7,y],[a+1,y+9],[a-8,y+15]],'#9a7856','#d5a078');
+      polygon([[b+8,y],[b-7,y],[b-1,y+9],[b+8,y+15]],'#9a7856','#d5a078');
+    }
+    if(!mini)label('붕괴 발판',(a+b)/2,y-45,'#dfc491',12);
+  }
+  if(f.spikes)spikes(f.spikes[0],f.spikes[1],y);
+  for(const s of f.solids){
+    const color=s.id==='crate'?'#a98f6e':s.id==='upper'?'#7a9cae':'#ac9271';
+    if(s.id==='upper'){
+      polygon([[s.left,s.top],[s.right,s.top],[s.right-BEVEL_WIDTH,s.bottom],[s.left+BEVEL_WIDTH,s.bottom]],color,'#c2cdd0');
+    }else rect(s.left,s.top,s.right-s.left,s.bottom-s.top,color,'#c2cdd0');
+    if(s.id==='crate'){
+      line(s.left,s.top,s.right,s.bottom,'#796449',3);line(s.right,s.top,s.left,s.bottom,'#796449',3);
+    }
+  }
+  if(f.exit){
+    rect(f.exit-23,y-65,46,65,'#527d70','#a3ccba');rect(f.exit-14,y-48,28,48,'#233c39');
+    if(!mini)label('탈출',f.exit,y-77,'#e9d797',15);
+  }
+  if(!mini)label((f.index+1)+'층 · '+f.name,left+18,y-CEILING+33,'#b9cbd0',15,'left');
+}
+function drawPickup(r,index,mini){
+  if(game.used[index])return;
+  const s=mini?9:10;
+  polygon([[r.x,r.y-s],[r.x+s,r.y],[r.x,r.y+s],[r.x-s,r.y]],COLORS[r.color],'#e7e8d8');
+  if(!mini){line(r.x-4,r.y,r.x+4,r.y,'#4b5050',1.5);line(r.x,r.y-4,r.x,r.y+4,'#4b5050',1.5);}
+}
+function drawActor(a,isPlayer,mini){
+  const h=isPlayer?PLAYER_H:WOLF_H,half=isPlayer?PLAYER_HALF:WOLF_HALF,color=isPlayer?'#f3d17b':WOLF_COLORS[a.type];
+  if(mini){circle(a.x,a.y-15,isPlayer?19:13,color,isPlayer?'#fff4ba':null);return;}
+  rect(a.x-half,a.y-h,half*2,h,color,'#e4e9e3');
+  const face=a.x+a.dir*(half-3);
+  polygon([[face,a.y-h+15],[face-a.dir*7,a.y-h+9],[face-a.dir*7,a.y-h+21]],'#253339');
+  if(!isPlayer)line(a.x-half+4,a.y-h+5,a.x-half+12,a.y-h+5,'#26333a',2);
+  if(isPlayer)label('플레이어',a.x,a.y-h-13,color,13);
+}
+function drawWorld(mini=false,all=false){
+  floors.forEach(f=>drawFloor(f,mini));stairs.forEach(p=>drawStair(p,mini));refills.forEach((r,i)=>drawPickup(r,i,mini));
+  if(all&&mini)floors.forEach(f=>label(String(f.index+1),f.left+35,f.y-CEILING+59,'#c4d5d8',50,'left'));
+  if(all&&ui.ranges.checked){
+    const mobile=game.wolves.filter(w=>w.type!==2);
+    mobile.forEach((w,i)=>{
+      const x=2250+i*6,a=floors[w.min].y-CEILING,b=floors[w.max].y;
+      line(x,a,x,b,WOLF_COLORS[w.type],3);line(x,a,x+4,a,WOLF_COLORS[w.type],2);line(x,b,x+4,b,WOLF_COLORS[w.type],2);
+    });
+  }
+  if(all&&ui.trails.checked){
+    paths.forEach((points,i)=>{
+      const color=i===0?'#f4d47f99':WOLF_COLORS[game.wolves[i-1].type]+'60';
+      for(let k=1;k<points.length;k++)line(...points[k-1],...points[k],color,3);
+    });
+  }
+  game.wolves.forEach(w=>drawActor(w,false,mini));drawActor(game.player,true,mini);
+}
+function renderGame(){
+  ctx=ui.game.getContext('2d');ctx.setTransform(1,0,0,1,0,0);
+  rect(0,0,ui.game.width,ui.game.height,'#111b22');
+  const scale=.82,p=game.player,viewW=ui.game.width/scale,viewH=ui.game.height/scale;
+  const targetX=clamp(p.x-viewW*(p.dir>0?.39:.61),-200,WORLD_W-viewW+190);
+  const targetY=clamp(p.y-viewH*.55,-95,WORLD_H-viewH+95);
+  camera.x+=(targetX-camera.x)*.085;camera.y+=(targetY-camera.y)*.125;
+  ctx.setTransform(scale,0,0,scale,-camera.x*scale,-camera.y*scale);drawWorld();
+}
+function renderMini(){
+  ctx=ui.mini.getContext('2d');ctx.setTransform(1,0,0,1,0,0);rect(0,0,ui.mini.width,ui.mini.height,'#13202a');
+  const s=Math.min((ui.mini.width-8)/WORLD_W,(ui.mini.height-8)/WORLD_H);
+  ctx.setTransform(s,0,0,s,(ui.mini.width-WORLD_W*s)/2,4);drawWorld(true);
+}
+function renderMap(){
+  const el=ui.fullmap,scroll=ui['map-scroll'];
+  const s=ui.zoom.value==='fit'?Math.min((scroll.clientHeight-10)/WORLD_H,(scroll.clientWidth-10)/WORLD_W):Number(ui.zoom.value);
+  if(!s||s<0)return;
+  const width=Math.ceil(WORLD_W*s),height=Math.ceil(WORLD_H*s);
+  if(el.width!==width||el.height!==height){el.width=width;el.height=height;}
+  ctx=el.getContext('2d');ctx.setTransform(1,0,0,1,0,0);rect(0,0,width,height,'#131e26');
+  ctx.setTransform(s,0,0,s,0,0);drawWorld(s<.3,true);
+}
+function toggleMap(){
+  mapOpen=!mapOpen;ui.board.dataset.map=String(mapOpen);ui.map.setAttribute('aria-pressed',String(mapOpen));
+  if(mapOpen){ui['floor-select'].value=String(game.player.floor);renderMap();}
+  sync();
+}
+function sync(){
+  const p=game.player;
+  ui.floor.textContent=(p.floor+1)+' / '+floors.length+'층 · '+floors[p.floor].name;
+  ui.time.textContent=(game.tick/60).toFixed(1)+'초';
+  rights.forEach((element,i)=>{element.classList.toggle('empty',!game.rights[i]);element.querySelector('span').textContent=game.rights[i]+'/1';});
+  const canJump=game.mode==='running'&&!paused&&!mapOpen&&!guide&&p.stair===-1&&!p.drop;
+  keys.forEach((button,i)=>button.disabled=!canJump||!game.rights[i]);
+  ui.jump.disabled=game.mode==='running'&&(!canJump||!game.rights.some(Boolean));
+  ui.guide.setAttribute('aria-pressed',String(guide));
+  ui.guide.textContent=guide?'공략 종료':'공략 재생';
+  ui.route.disabled=guide;
+  ui.pause.textContent=paused?'계속':'일시정지';
+  ui.pause.disabled=game.mode!=='running';
+  ui.overlay.classList.toggle('open',game.mode!=='running');
+  const count=game.rights.reduce((a,b)=>a+b,0);
+  ui['result-title'].textContent=game.mode==='ready'?'늑대의 미궁':game.mode==='clear'?'탈출 성공':'사망';
+  ui['result-text'].textContent=game.mode==='ready'?'계단을 선택해 늑대에게서 탈출하세요. 점프권은 색상별 한 개씩입니다.':game.reason+' · '+(game.tick/60).toFixed(1)+'초 · 점프 '+game.jumps+'회';
+  ui.start.textContent=game.mode==='ready'?'시작':'처음부터';
+  ui.status.textContent=game.mode==='running'?(guide?'공략 재생 중 · ':paused?'일시정지 · ':'')+(p.stair!==-1?'계단 이동 중':'남은 점프권 '+count+'개'):game.mode==='ready'?'Space로 시작':game.reason;
+}
+function togglePause(){if(game.mode==='running')paused=!paused;sync();}
+function init(){
+  COLORS.forEach((color,i)=>{
+    const right=document.createElement('div');right.className='right';right.style.setProperty('--color',color);
+    right.innerHTML='<i></i>'+NAMES[i]+' <span></span>';ui.rights.append(right);rights.push(right);
+    const button=document.createElement('button');button.style.setProperty('--color',color);button.textContent=(i+1)+' '+NAMES[i];button.addEventListener('click',()=>input(i));ui.keys.append(button);keys.push(button);
+  });
+  floors.forEach(f=>{const option=document.createElement('option');option.value=f.index;option.textContent=(f.index+1)+'층';ui['floor-select'].append(option);});
+  ui.start.addEventListener('click',start);ui.jump.addEventListener('click',()=>input());
+  ui.restart.addEventListener('click',()=>reset());ui.pause.addEventListener('click',togglePause);
+  ui.map.addEventListener('click',toggleMap);ui.mini.addEventListener('click',toggleMap);ui['mini-button'].addEventListener('click',toggleMap);
+  ui.guide.addEventListener('click',toggleGuide);
+  ui.zoom.addEventListener('change',renderMap);
+  ui.ranges.addEventListener('change',renderMap);ui.trails.addEventListener('change',renderMap);
+  ui['floor-select'].addEventListener('change',()=>{
+    if(ui.zoom.value==='fit')ui.zoom.value='.45';
+    renderMap();ui['map-scroll'].scrollTop=Math.max(0,(floors[Number(ui['floor-select'].value)].y-CEILING)*Number(ui.zoom.value)-20);
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.repeat||event.target.tagName==='SELECT')return;
+    if(event.code==='Space'){event.preventDefault();input();}
+    if(/^Digit[1-4]$/.test(event.code)){event.preventDefault();input(Number(event.code.slice(-1))-1);}
+    if(event.code==='KeyR')reset();if(event.code==='KeyP')togglePause();
+  });
+  reset();requestAnimationFrame(frame);
+}
+function frame(now){
+  const dt=lastTime?Math.min(.06,(now-lastTime)/1000):0;lastTime=now;
+  if(game.mode==='running'&&!paused&&!mapOpen){
+    accumulator+=dt*(guide?Number(ui.speed.value):1);
+    while(accumulator>=DT&&game.mode==='running'){update();accumulator-=DT;}
+  }else accumulator=0;
+  if(mapOpen)renderMap();else{renderGame();renderMini();}
+  sync();requestAnimationFrame(frame);
+}
+init();
+</script>
+</body>
+</html>

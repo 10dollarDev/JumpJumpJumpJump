@@ -29,6 +29,7 @@ public class PlayerMove : NetworkBehaviour
     private bool useTurnWalls;
 
     public bool IsMovingRight => moveDirection > 0f;
+    internal float MoveSpeed => moveSpeed;
 
     // 캐릭터의 물리 컴포넌트와 원래 시뮬레이션 설정을 확보합니다.
     private void Awake()
