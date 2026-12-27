@@ -93,6 +93,8 @@ public sealed class Stage01FarmPresentation : MonoBehaviour
     {
         foreach (RechargeBadge badge in personalBadges)
         {
+            if (!badge.colorSource || !badge.art) continue;
+
             // 기존 회복 컴포넌트가 인원수에 맞게 정한 색과 표시 상태를 사용합니다.
             Color tint = badge.colorSource.color;
             for (int slot = 0; slot < badgeSprites.Length; slot++)

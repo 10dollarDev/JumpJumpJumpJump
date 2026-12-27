@@ -67,6 +67,7 @@ namespace JumpJumpJumpJump.WindowCleaning
                 stage.AttemptStarted += BeginAttempt;
                 stage.Finished += Finish;
                 stage.StainCleaned += OnStainCleaned;
+                stage.StainPartiallyCleaned += OnStainPartiallyCleaned;
                 stage.PaneCompleted += OnPaneCompleted;
                 character.StageStateChanged += OnStagePhase;
                 OnStagePhase();
@@ -81,6 +82,7 @@ namespace JumpJumpJumpJump.WindowCleaning
             stage.AttemptStarted -= BeginAttempt;
             stage.Finished -= Finish;
             stage.StainCleaned -= OnStainCleaned;
+            stage.StainPartiallyCleaned -= OnStainPartiallyCleaned;
             stage.PaneCompleted -= OnPaneCompleted;
             stage.TryRestorePlayerJump = null;
         }
@@ -117,6 +119,7 @@ namespace JumpJumpJumpJump.WindowCleaning
         }
 
         private void OnStainCleaned() => permissions.PlayApprovedEffect(SoundIds.Clean);
+        private void OnStainPartiallyCleaned() => permissions.PlayApprovedEffect(SoundIds.CleanPartial);
         private void OnPaneCompleted() => permissions.PlayApprovedEffect(SoundIds.Success);
 
         private void OnCollisionEnter2D(Collision2D collision)

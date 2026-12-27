@@ -25,13 +25,14 @@ namespace JumpJumpJumpJump.Audio
         private void Awake() => Bind(GetComponent<Selectable>());
 
         // Controllers call this before their existing onClick listeners. It also works for inactive UI.
-        internal static void Attach(Selectable control, bool cancel = false)
+        internal static void Attach(Selectable control, bool cancel = false, bool suppressHover = false)
         {
             if (!control) return;
             var emitter = control.GetComponent<UISoundEmitter>();
             if (!emitter) emitter = control.gameObject.AddComponent<UISoundEmitter>();
             emitter.Bind(control);
             emitter.automaticCancel = false; // Actual Escape/back behavior belongs to the controller.
+            if (suppressHover) emitter.pointerSelect = false;
             if (cancel) emitter.clickId = emitter.cancelId;
         }
 
@@ -49,9 +50,9 @@ namespace JumpJumpJumpJump.Audio
 
         public void OnPointerEnter(PointerEventData eventData)
         {
-            if (!pointerSelect || !Interactable || hovered) return;
+            if (!Interactable || hovered) return;
             hovered = true;
-            if (!focused) PlaySelect();
+            if (pointerSelect && !focused) PlaySelect();
         }
 
         public void OnPointerExit(PointerEventData eventData) => hovered = false;

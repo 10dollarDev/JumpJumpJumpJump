@@ -265,7 +265,7 @@ namespace JumpJumpJumpJump.Parcel
             jumpsSinceLaunch = 0;
             highOpeningCompleted = false;
             risingDoubleJump = false;
-            permissions.PlayApprovedEffect(SoundIds.Launch);
+            permissions.PlayApprovedVisibleEffect(SoundIds.Launch, new Bounds(state.Position, Vector3.one * (2f * halfBox)));
         }
 
         private void OnDrawGizmosSelected()
