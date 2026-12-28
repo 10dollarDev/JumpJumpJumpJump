@@ -10585,6 +10585,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2231000068}
+  - component: {fileID: 2231099001}
   m_Layer: 0
   m_Name: Forest Tower - Distant Scenery
   m_TagString: Untagged
@@ -10592,6 +10593,23 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &2231099001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2231000067}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1a74c7e4b1d4b0a90b391d2ac3d88ba, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Stage01SceneryParallax
+  stageCamera: {fileID: 2084953618272554258}
+  grove: {fileID: 2231000070}
+  vertical: 1
+  cloudSpeed: 0.05
+  groveSpeed: 0.25
 --- !u!4 &2231000068
 Transform:
   m_ObjectHideFlags: 0
