@@ -99,6 +99,10 @@ MonoBehaviour:
       sceneName: CC_S04_BossChase
       displayName: "C-4 · 용암 수레 탈출"
       thumbnail: {fileID: 0}
+    - id: CC_S03_CostRaid
+      sceneName: CC_S03_CostRaid
+      displayName: "C-3B · 보스 토벌 (코스트)"
+      thumbnail: {fileID: 21300000, guid: c346ce0f9e384809926807587626d907, type: 3}
   - chapterName: Chapter D
     defaultBgm: {fileID: 0}
     stages: []
