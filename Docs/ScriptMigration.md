@@ -28,7 +28,7 @@
 | A4 | [ConveyorCourse.cs](../Assets/2.Scripts/ChapterA/Stage04/ConveyorCourse.cs) · [ConveyorStage.cs](../Assets/2.Scripts/ChapterA/Stage04/ConveyorStage.cs) | 컨베이어의 구간별 물리 계산과 점프 순서 안내 |
 | C1 | [C1DungeonRun.cs](../Assets/2.Scripts/ChapterC/Stage01/C1DungeonRun.cs) · [C1DungeonStageController.cs](../Assets/2.Scripts/ChapterC/Stage01/C1DungeonStageController.cs) | 대사와 함정 진행, 개인·전체 회복 아이템 획득 시점 |
 | C2 | [C2RedesignedRun.cs](../Assets/2.Scripts/ChapterC/Stage02/C2RedesignedRun.cs) · [C2RedesignedStageController.cs](../Assets/2.Scripts/ChapterC/Stage02/C2RedesignedStageController.cs) | 늑대와 계단 판정, 색상별 회복 아이템 획득 |
-| C3 | [C3GuardianRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianRun.cs) · [C3GuardianStageController.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianStageController.cs) | 보스 피격과 아이템에 따른 전체 회복 |
+| C3 | [C3RaidRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidRun.cs) · [C3RaidStageController.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidStageController.cs) | 회복 과일·속성 발판의 점프권 회복, 맵 전환 때 점프권 배분 |
 | C4 | [C4EscapeRun.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeRun.cs) · [C4EscapeStageController.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeStageController.cs) | 수레 이동과 자동 도약, 개인·전체 회복 아이템 획득 |
 
 점프권 수량 관련 버그는 [JumpPermissionManager.cs](../Assets/2.Scripts/Common/Player/JumpPermissionManager.cs) 의 `JumpBalances`에서 분배·차감·회복을 확인한다. 입력 전달은 [SharedCharacterNetworkController.cs](../Assets/2.Scripts/Common/Gameplay/SharedCharacterNetworkController.cs) 와 `SubmitJumpInputRpc`, 점프 유지와 해제는 [PlayerJump.cs](../Assets/2.Scripts/Common/Player/PlayerJump.cs) 의 `JumpHold`에서 확인한다. 챕터 C의 Run은 아이템 획득 시 JumpPermissionManager.RecoverMissing을 호출한다.
@@ -44,12 +44,12 @@
 | C1 안내 | DungeonNpcGuide.cs, NpcDialogueCue.cs | [C1DungeonDialogue.cs](../Assets/2.Scripts/ChapterC/Stage01/C1DungeonDialogue.cs) 와 대사 에셋에서 문구를 관리하고 [C1DungeonRun.cs](../Assets/2.Scripts/ChapterC/Stage01/C1DungeonRun.cs) 이 대사를 진행한다. |
 | C1 회복 | C1JumpRefillPickup.cs | [C1DungeonRun.cs](../Assets/2.Scripts/ChapterC/Stage01/C1DungeonRun.cs) 에서 개인·전체 회복을 판정한다. 구버전 재생성 타이머는 폐기했다. |
 | C2 | C2MazeRun.cs, C2WolfChaseDirector.cs, WolfPatrolController.cs | [C2RedesignedRun.cs](../Assets/2.Scripts/ChapterC/Stage02/C2RedesignedRun.cs) 이 추격·순찰을 계산하고 [C2RedesignedStageController.cs](../Assets/2.Scripts/ChapterC/Stage02/C2RedesignedStageController.cs) 가 화면과 네트워크 상태를 갱신한다. |
-| C3 보스 | C3SentinelBossController.cs | [C3GuardianAttacks.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianAttacks.cs) · [C3GuardianRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianRun.cs) · [C3GuardianView.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianView.cs) 가 공격·전투 판정·표시를 담당한다. |
-| C3 발판 | C3CrumblyPlatform.cs, C3MovingPlatform.cs | 예전 붕괴·이동 발판 동작은 폐기했다. 현재 보스방 배치는 [C3GuardianLayout.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianLayout.cs) 에서 읽는다. |
-| C3 회복 | C3JumpRefillReset.cs | [C3GuardianRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianRun.cs) 이 코어와 아이템 회복을 처리한다. |
+| C3 보스 | C3SentinelBossController.cs, C3Guardian*.cs 5개 | 석상 보스전은 폐기했다. 사본은 `Docs/Archive/C3_Guardian_Old.zip`에 있다. 현재 보스 토벌은 [C3RaidStageController.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidStageController.cs) · [C3RaidRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidRun.cs) · [C3RaidView.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidView.cs) 가 담당한다. |
+| C3 발판 | C3CrumblyPlatform.cs, C3MovingPlatform.cs | 예전 붕괴·이동 발판 동작은 폐기했다. 현재 맵 배치는 [C3RaidLayout.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidLayout.cs) 에서 읽는다. |
+| C3 회복 | C3JumpRefillReset.cs | [C3RaidRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidRun.cs) 이 회복 과일과 속성 발판의 회복을 처리한다. |
 | 용암 | RisingLavaController.cs | 구버전의 용암 상승 컴포넌트를 제거했다. 현재 탈출 구간의 용암 판정은 [C4EscapeRun.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeRun.cs) 에 있다. |
 | C4 | C4LavaSurgeVisual.cs, C4MinecartRun.cs, C4MinecartStageController.cs | [C4EscapeRun.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeRun.cs) · [C4EscapeHazards.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeHazards.cs) · [C4EscapeStageController.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeStageController.cs) 가 수레 이동·위험물·연출을 담당한다. |
-| C 공용 카메라 | ChapterCStageCamera.cs | C1·C2·C4는 각 StageController에서, C3는 [C3GuardianView.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianView.cs) 에서 카메라를 갱신한다. |
+| C 공용 카메라 | ChapterCStageCamera.cs | C1·C2·C4는 각 StageController에서, C3는 [C3RaidView.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidView.cs) 에서 카메라를 갱신한다. |
 
 ## 4. 테스트 및 빈 파일 5개
 
