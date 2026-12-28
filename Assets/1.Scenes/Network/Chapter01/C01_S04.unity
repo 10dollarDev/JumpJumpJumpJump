@@ -14281,6 +14281,9 @@ MonoBehaviour:
   minimumViewWidth: 0
   stopBelow: 1
   fallStartY: -1.04
+  verticalFraming: 2
+  verticalSmoothTime: 0.18
+  floorHeights: []
 --- !u!114 &6216392610918538787
 MonoBehaviour:
   m_ObjectHideFlags: 0

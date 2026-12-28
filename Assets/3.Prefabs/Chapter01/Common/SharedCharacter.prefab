@@ -110,6 +110,7 @@ GameObject:
   - component: {fileID: 701142578070744672}
   - component: {fileID: 9024473603077431813}
   - component: {fileID: 8835704748388312698}
+  - component: {fileID: 6857104286922578503}
   m_Layer: 0
   m_Name: SharedCharacter
   m_TagString: Untagged
@@ -467,6 +468,19 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   playerCount: 2
   playerJump: {fileID: 701142578070744672}
+--- !u!114 &6857104286922578503
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8504198511198748329}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d68cfb948d61487cb2c7910407c4d561, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  chick: {fileID: 8712501141483282451}
 --- !u!114 &8835704748388312698
 MonoBehaviour:
   m_ObjectHideFlags: 0

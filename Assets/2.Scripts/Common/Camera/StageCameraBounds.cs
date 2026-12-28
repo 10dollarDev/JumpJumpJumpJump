@@ -44,9 +44,9 @@ public sealed class StageCameraBounds : MonoBehaviour
 
     private Camera view;
     private SharedCharacterNetworkController shared;
-    private float originalSize, elapsed;
-    private Vector3 lastCamera, lastPlayer, artRest, cartRest, fallOrigin, cartOrigin;
-    private bool framed, dropping, movedArt, movedCart;
+    private float originalSize;
+    private Vector3 lastCamera, lastPlayer;
+    private bool framed, dropping;
     private PlayerJump jump;
     private float initialPlayerY, landingY, footOffset, verticalVelocity;
     private SharedGamePhase previousPhase;
@@ -80,8 +80,8 @@ public sealed class StageCameraBounds : MonoBehaviour
             // Cache the fixed collider offset at spawn, before client interpolation.
             footOffset = shape && shape.enabled ? shape.bounds.min.y - initialPlayerY : -initialPlayerY;
         }
-        if (!chick && player.transform.Find("Chick Art") is Transform art)
-            chick = art.GetComponent<SpriteRenderer>();
+        if (player.TryGetComponent(out ChickDeathMotion motion))
+            motion.BindFallView(view, chick, ridingCart);
     }
 
     private void OnEnable()
@@ -111,20 +111,9 @@ public sealed class StageCameraBounds : MonoBehaviour
         if (Mathf.Abs(y - landingY) > .06f) landingY = y;
     }
 
-    // Restore only the artwork before the stage draws the next pose.
-    private void Update() => RestoreArt();
-
-    private void RestoreArt()
-    {
-        if (movedArt && chick) chick.transform.localPosition = artRest;
-        if (movedCart && ridingCart) ridingCart.localPosition = cartRest;
-        movedArt = movedCart = false;
-    }
-
     private void OnDisable()
     {
         if (jump) jump.LandingVisual -= OnLanding;
-        RestoreArt();
         framed = dropping = false;
         if (view && constrainView) view.orthographicSize = originalSize;
     }
@@ -198,31 +187,6 @@ public sealed class StageCameraBounds : MonoBehaviour
         lastCamera = next;
         lastPlayer = p;
         framed = true;
-
-        // Physics is already stopped in Retrying. Finish the fall on the art only.
-        if (failed && chick && chick.transform != player.transform)
-        {
-            if (!dropping)
-            {
-                elapsed = 0;
-                fallOrigin = chick.transform.position;
-                if (ridingCart) cartOrigin = ridingCart.position;
-            }
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / .34f);
-            float distance = Mathf.Max(0, fallOrigin.y - (next.y - view.orthographicSize)
-                + chick.bounds.extents.y + .3f);
-            Vector3 drop = Vector3.down * (distance * t * (.5f + .5f * t));
-            artRest = chick.transform.localPosition;
-            chick.transform.position = fallOrigin + drop;
-            movedArt = true;
-            if (ridingCart && Mathf.Abs(cartOrigin.x - fallOrigin.x) < 2f && Mathf.Abs(cartOrigin.y - fallOrigin.y) < 2f)
-            {
-                cartRest = ridingCart.localPosition;
-                ridingCart.position = cartOrigin + drop;
-                movedCart = true;
-            }
-        }
         dropping = failed;
     }
 
