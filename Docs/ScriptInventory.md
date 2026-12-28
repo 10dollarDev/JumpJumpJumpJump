@@ -282,8 +282,8 @@
 
 | 파일 | 역할 |
 |---|---|
-| [C3CostLayout.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostLayout.cs) | 맵 하나의 코스트·부하·철퇴·화살·속성 발판·문·안전 지점 배치와 시간에 따른 위치를 계산한다. |
-| [C3CostRun.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostRun.cs) | 맵 안의 코스트 획득, 밟기, 피격, 속성, 회복과 벽 방향 전환을 호스트에서 판정한다. |
+| [C3CostLayout.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostLayout.cs) | 맵 하나의 코스트·스위치·철퇴·화살·속성 발판·문·안전 지점 배치와 시간에 따른 위치를 계산한다. |
+| [C3CostRun.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostRun.cs) | 맵 안의 코스트 획득, 스위치, 피격, 속성, 회복과 벽 방향 전환을 호스트에서 판정한다. |
 | [C3CostStageController.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostStageController.cs) | 추격, 맵 보기, 코스트 모으기, 공격 선택, 승리의 차례와 체력을 호스트에서 진행하고 동기화한다. |
 | [C3CostView.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostView.cs) | 동기화된 상태로 맵·보스·공격·코스트 숫자·카드·체력을 그리고 카메라를 맞춘다. |
 

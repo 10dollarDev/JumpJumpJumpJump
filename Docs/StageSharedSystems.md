@@ -52,7 +52,7 @@
 | **C-2** `CC_S02_WolfPatrol` | 공용 이동·점프 + 계단 구간 강제 이동 | 공용 소비·HUD, 전용 수집 조건에서 공용 픽업 헬퍼 호출 | Unity 지형 + `C2RedesignedRun`의 늑대·다리·낙사·출구 판정 | 전용 초점 계산 + 공용 `Tracking`·Bounds |
 | **C-3** `CC_S03_RisingLava` | 공용 이동·점프 + 부하 밟기 반동. 벽 방향 전환만 `C3RaidRun`이 처리 | 공용 소비·HUD, 맵 전환 때 `PublishStageBalances`, 회복 과일·속성 발판에서 `RecoverMissing` | Unity 지형 + `C3RaidRun`의 부하·화살·과녁·속성벽·독안개 판정. 팀 체력 0은 공용 실패, 세 번째 공격 성공은 공용 클리어 | `C3RaidView` 초점 계산 + 공용 `Tracking` |
 | **C-4** `CC_S04_BossChase` | 공용 이동·점프 + 수레 탑승·가속·레일 발사 | 공용 소비·HUD, 레일 조건에서 공용 회복 | Unity 레일 접촉 + `C4EscapeRun`의 용암·붕괴·추격·도착 판정 | `C4EscapeView` 수레 카메라 + 공용 Bounds |
-| **C-3B** `CC_S03_CostRaid` | C-3과 같은 공용 이동·점프 + 부하 밟기 반동. 벽 방향 전환만 `C3CostRun`이 처리 | 공용 소비·HUD, 맵 시작·추락 뒤·공격 선택 앞에서 `PublishStageBalances`, 회복 과일에서 `RecoverMissing` | Unity 지형 + `C3CostRun`의 코스트·부하·철퇴·화살·속성·추락 판정. 팀 체력 0은 공용 실패, 보스 체력 0은 공용 클리어 | `C3CostView` 초점 계산 + 공용 `Tracking`, 맵 시작 때만 전체 화면 |
+| **C-3B** `CC_S03_CostRaid` | C-3과 같은 공용 이동·점프. 벽 방향 전환만 `C3CostRun`이 처리 | 공용 소비·HUD, 맵 시작·추락 뒤·공격 선택 앞에서 `PublishStageBalances`, 회복 과일에서 `RecoverMissing` | Unity 지형 + `C3CostRun`의 코스트·스위치·철퇴·화살·속성·추락 판정. 팀 체력 0은 공용 실패, 보스 체력 0은 공용 클리어 | `C3CostView` 초점 계산 + 공용 `Tracking`, 맵 시작 때만 전체 화면 |
 
 B-3·B-4는 진행도 등록 시 씬 이름과 ID를 구분해야 합니다. Color Link는 씬 `CB_S03_ColorLink`에 ID `CB_S07_ColorLink`, Rotation Chamber는 씬 `CB_S04_RotationChamber`에 ID `CB_S03_RotationChamber`를 사용합니다. [StageCatalog.asset (line 55)](../Assets/4.Resources/StageCatalog.asset)
 

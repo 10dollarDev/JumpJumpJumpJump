@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterC
 {
-    // 맵 안의 코스트, 부하, 화살, 속성과 회복을 호스트에서 판정합니다.
+    // 맵 안의 코스트, 스위치, 화살, 속성과 회복을 호스트에서 판정합니다.
     public sealed partial class C3CostStageController
     {
         private const float HurtHalfWidth = .24f, HurtBottom = .08f, HurtTop = .6f, BodyHeight = .7f, BodyCentre = .33f;
@@ -12,7 +12,7 @@ namespace JumpJumpJumpJump.ChapterC
         private readonly float[] refillAt = new float[32], padAt = new float[16];
         private readonly Vector2[] arrowTips = new Vector2[16];
         private readonly ContactPoint2D[] sides = new ContactPoint2D[12];
-        private Vector2 previousFeet, holdFeet;
+        private Vector2 holdFeet;
         private int safeSpot;
 
         private void ClearRunTimers()
@@ -35,12 +35,12 @@ namespace JumpJumpJumpJump.ChapterC
             if (feet.y < map.fallLimit) { Mistake(SoundIds.Fall); return; }
             TurnAtWalls();
             UpdateArrowZone(map, feet);
-            if (!guarded && Touches(map, feet, time) || !MeetPatrols(map, feet, time, guarded)) { Mistake(SoundIds.Hit); return; }
-            CollectCoins(map, feet, grounded);
+            if (!guarded && Touches(map, feet, time)) { Mistake(SoundIds.Hit); return; }
+            PressLevers(map, feet, grounded);
+            CollectCoins(map, feet, grounded, time);
             StepOnPads(map, feet, grounded, time);
             TakeRefills(map, feet, time);
             RememberProgress(map, feet, grounded);
-            previousFeet = feet;
             map.ApplyShapes(current);
 
             Vector3 goal = map.attackPoint.localPosition;
@@ -107,36 +107,49 @@ namespace JumpJumpJumpJump.ChapterC
             }
         }
 
-        // 위에서 밟으면 튀어 오르고, 옆에 닿으면 실수입니다.
-        private bool MeetPatrols(C3CostLayout map, Vector2 feet, float time, bool guarded)
+        // 밟힌 스위치는 그대로 눌려 있고, 사슬로 이어진 코스트가 움직이기 시작합니다.
+        private void PressLevers(C3CostLayout map, Vector2 feet, bool grounded)
         {
-            for (int i = 0; i < map.patrols.Length; i++)
+            if (!grounded) return;
+            for (int i = 0; i < map.levers.Length; i++)
             {
-                if ((current.stomped & 1 << i) != 0) continue;
-                var item = map.patrols[i];
-                Vector2 at = item.At(time);
-                if (Mathf.Abs(feet.x - at.x) >= .69f || feet.y >= at.y + .45f || feet.y + BodyHeight <= at.y - .45f) continue;
-                if (feet.y >= previousFeet.y || previousFeet.y < at.y + .1f)
-                {
-                    if (guarded) continue;
-                    return false;
-                }
-                actor.Jump.Bounce(actor.Jump.JumpVelocity * item.bounce);
-                actor.Permissions.PlayApprovedEffect(SoundIds.Stomp);
-                current.stomped |= 1 << i;
+                if (current.LeverClock(i) > 0) continue;
+                Vector2 gap = (Vector2)map.levers[i].body.localPosition - feet;
+                if (Mathf.Abs(gap.x) >= .5f || Mathf.Abs(gap.y) >= .1f) continue;
+                current.SetLever(i, current.clock);
+                actor.Permissions.PlayApprovedEffect(SoundIds.Button);
             }
-            return true;
+        }
+
+        // 못 먹은 코스트가 남은 층에서 죽으면 스위치 앞으로 돌아가고, 그 코스트는 다시 매달립니다.
+        private void RehangMissedCoins(C3CostLayout map)
+        {
+            for (int i = 0; i < map.levers.Length; i++)
+            {
+                var lever = map.levers[i];
+                if (current.LeverClock(i) == 0 || safeSpot < lever.firstSpot || safeSpot > lever.lastSpot) continue;
+                for (int c = 0; c < map.coins.Length; c++)
+                {
+                    if (map.coins[c].lever != i || (current.coins & 1 << c) != 0) continue;
+                    current.SetLever(i, 0);
+                    safeSpot = lever.firstSpot;
+                    break;
+                }
+            }
         }
 
         // 색 코스트는 마지막으로 점프한 사람의 색, 갇힌 코스트는 두른 속성이 맞아야 얻습니다.
-        private void CollectCoins(C3CostLayout map, Vector2 feet, bool grounded)
+        private void CollectCoins(C3CostLayout map, Vector2 feet, bool grounded, float time)
         {
             Vector2 centre = feet + Vector2.up * BodyCentre;
             for (int i = 0; i < map.coins.Length; i++)
             {
                 int bit = 1 << i;
                 var item = map.coins[i];
-                if ((current.coins & bit) != 0 || Vector2.Distance(centre, item.body.localPosition) >= item.radius + .28f) continue;
+                if ((current.coins & bit) != 0) continue;
+                int pressedAt = item.lever < 0 ? 0 : current.LeverClock(item.lever);
+                if (!C3CostLayout.CoinAt(item, item.body.localPosition, pressedAt, time, out Vector2 at)) continue;
+                if (Vector2.Distance(centre, at) >= item.radius + .28f) continue;
                 if (item.color >= 0 && (grounded || item.color != current.lastColor)) continue;
                 if (item.element != 0 && item.element != current.attribute) continue;
                 if (item.element != 0) current.attribute = 0;
@@ -188,6 +201,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 if ((current.shut & 1 << i) != 0 || !map.shutters[i].passed.Contains(feet)) continue;
                 current.shut |= (byte)(1 << i);
+                safeSpot = Mathf.Max(safeSpot, map.shutters[i].nextSpot);
                 actor.Permissions.PlayApprovedEffect(SoundIds.Gate);
             }
             if (!grounded) return;

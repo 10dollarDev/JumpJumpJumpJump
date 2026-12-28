@@ -15,8 +15,9 @@ namespace JumpJumpJumpJump.ChapterC
         public sbyte lastColor, zone, wrongSlot;
         public bool airborne, left;
         public int tick, clock, attempt, wrongUntil, guardUntil;
-        public int coins, stomped, spentRefills;
+        public int coins, spentRefills;
         public int zoneClock, firstFoothold, secondFoothold;
+        public int firstLever, secondLever, thirdLever;
 
         internal readonly int Cost
         {
@@ -26,6 +27,16 @@ namespace JumpJumpJumpJump.ChapterC
                 for (int rest = coins; rest != 0; rest &= rest - 1) count++;
                 return count;
             }
+        }
+
+        // 스위치를 밟은 때의 맵 시계입니다. 0이면 아직 밟지 않았습니다.
+        internal readonly int LeverClock(int index) => index == 0 ? firstLever : index == 1 ? secondLever : thirdLever;
+
+        internal void SetLever(int index, int clock)
+        {
+            if (index == 0) firstLever = clock;
+            else if (index == 1) secondLever = clock;
+            else thirdLever = clock;
         }
 
         internal readonly bool Allows(int slot) => Cost >= C3CostStageController.Price[slot];
@@ -186,7 +197,6 @@ namespace JumpJumpJumpJump.ChapterC
         {
             Change(C3CostMode.Map);
             actor.Travel(direction);
-            previousFeet = LocalFeet(maps[current.map]);
         }
 
         private void Mistake(string sound)
@@ -206,6 +216,7 @@ namespace JumpJumpJumpJump.ChapterC
         private void Continue()
         {
             var map = maps[current.map];
+            RehangMissedCoins(map);
             var spot = map.safeSpots[safeSpot];
             current.attempt++;
             current.lastColor = current.zone = -1;

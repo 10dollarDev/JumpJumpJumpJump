@@ -23,7 +23,7 @@ namespace JumpJumpJumpJump.ChapterC
         [Tooltip("보스 체력 막대. 왼쪽 끝을 기준으로 줄어듦")] public Transform bossBar, bossBarFill;
         public SpriteRenderer[] arrows;
         [Tooltip("검, 활, 지팡이, 주먹 순서")] public Transform[] strikes;
-        public Sprite[] chickRun, patrolRun;
+        public Sprite[] chickRun;
         public Sprite chickJump;
 
         [Header("화면")]
@@ -36,6 +36,7 @@ namespace JumpJumpJumpJump.ChapterC
         public Image fade;
 
         private const int Staff = 2;
+        internal const float ButtonUp = .13f, ButtonDown = .07f;
         private static readonly string[] Names = { "검", "활", "지팡이", "주먹" };
         private static readonly Color Fire = new(1f, .48f, .24f), Ice = new(.47f, .83f, 1f);
 
@@ -102,21 +103,12 @@ namespace JumpJumpJumpJump.ChapterC
         private void DrawMap(C3CostLayout map, in C3CostFrame frame)
         {
             float time = shownClock * C3CostLayout.Tick;
-            for (int i = 0; i < map.coins.Length; i++)
+            for (int i = 0; i < map.coins.Length; i++) DrawCoin(map.coins[i], i, frame, time);
+            for (int i = 0; i < map.levers.Length; i++)
             {
-                var body = map.coins[i].body;
-                body.gameObject.SetActive((frame.coins & 1 << i) == 0);
-                body.GetChild(0).localPosition = new Vector3(0, .07f * Mathf.Sin(Time.time * 2.6f + i), 0);
-            }
-            for (int i = 0; i < map.patrols.Length; i++)
-            {
-                var item = map.patrols[i];
-                item.body.gameObject.SetActive((frame.stomped & 1 << i) == 0);
-                Vector2 at = item.At(time);
-                item.body.localPosition = at;
-                var art = item.body.GetChild(0).GetComponent<SpriteRenderer>();
-                art.sprite = patrolRun[(int)(time * 8 + i) % patrolRun.Length];
-                art.flipX = item.At(time + .05f).x < at.x;
+                var button = map.levers[i].button;
+                float height = Mathf.MoveTowards(button.localPosition.y, frame.LeverClock(i) > 0 ? ButtonDown : ButtonUp, Time.deltaTime * 2);
+                button.localPosition = new Vector3(0, height, 0);
             }
             foreach (var ball in map.balls) ball.body.localPosition = ball.At(time);
             for (int i = 0; i < map.refills.Length; i++)
@@ -144,6 +136,34 @@ namespace JumpJumpJumpJump.ChapterC
                 art.gameObject.SetActive(started > 0 && flown >= 0);
                 art.localPosition = new Vector3(Mathf.Max(0, item.fromX - item.speed * flown - C3CostLayout.FootholdLeft(item)), 0, 0);
             }
+        }
+
+        // 매달린 코스트는 철창에 든 채로 있다가, 스위치를 밟으면 철창이 사라지고 사슬에 달려 움직입니다.
+        private static void DrawCoin(C3CostLayout.Coin coin, int index, in C3CostFrame frame, float time)
+        {
+            Vector2 rest = coin.body.localPosition;
+            int pressedAt = coin.lever < 0 ? 0 : frame.LeverClock(coin.lever);
+            bool ready = C3CostLayout.CoinAt(coin, rest, pressedAt, time, out Vector2 at);
+            bool held = coin.lever >= 0 && (pressedAt == 0 || time < pressedAt * C3CostLayout.Tick + coin.delay);
+            bool visible = (frame.coins & 1 << index) == 0 && (ready || held);
+            coin.body.gameObject.SetActive(visible);
+            var art = coin.body.GetChild(0);
+            if (coin.lever < 0)
+            {
+                art.localPosition = new Vector3(0, .07f * Mathf.Sin(Time.time * 2.6f + index), 0);
+                return;
+            }
+            art.localPosition = at - rest;
+            art.localScale = Vector3.one * (coin.Swings ? 1 : Mathf.Clamp01((at.y - coin.endHeight) * 2.5f));
+
+            Color tint = coin.cage.color;
+            tint.a = held ? 1 : Mathf.MoveTowards(tint.a, 0, Time.deltaTime * 5);
+            coin.cage.color = tint;
+            coin.rope.enabled = visible;
+            Vector2 line = coin.hook - at;
+            coin.rope.size = new Vector2(coin.rope.size.x, line.magnitude);
+            coin.rope.transform.localPosition = at + line * .5f;
+            coin.rope.transform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(line.x, line.y) * Mathf.Rad2Deg);
         }
 
         private void DrawArrows(C3CostLayout map, in C3CostFrame frame)
