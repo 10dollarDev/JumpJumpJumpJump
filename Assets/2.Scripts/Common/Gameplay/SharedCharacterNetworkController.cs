@@ -58,7 +58,7 @@ namespace JumpJumpJumpJump.Networking
         private bool gameplayEnabled;
         private bool movementAllowed;
         private bool localPressed, secondaryPressed;
-        private bool UsesTwoKeyTest(int count) => count == 2 && stageRules is ITwoPlayerJumpTest;
+        private bool UsesTwoKeyTest(int count) => count is 2 or 3 && stageRules is ITwoPlayerJumpTest;
         private int PermissionSlots(int count) => UsesTwoKeyTest(count) ? 4 : count;
         private bool menuPauseObserved;
         private bool stageSectionPaused;
@@ -165,7 +165,9 @@ namespace JumpJumpJumpJump.Networking
             }
             if (!gameplayEnabled) return;
             ReadJumpKey(keyboard.spaceKey, ref localPressed, false);
-            if (UsesTwoKeyTest(connection.Players.Count))
+            // 2·3인 테스트에서는 남는 색을 앞 순서 참가자의 F가 맡습니다.
+            int players = connection.Players.Count;
+            if (UsesTwoKeyTest(players) && LocalPlayerSlot + players < JumpPermissionManager.TeamJumpCapacity)
                 ReadJumpKey(keyboard.fKey, ref secondaryPressed, true);
         }
 

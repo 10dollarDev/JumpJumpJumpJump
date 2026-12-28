@@ -18,7 +18,6 @@ namespace JumpJumpJumpJump.ChapterC
     public sealed partial class C1DungeonStageController
     {
         private float previousFeet;
-        private readonly float[] lastTop = new float[4];
 
         private void BeginRecall()
         {
@@ -30,13 +29,12 @@ namespace JumpJumpJumpJump.ChapterC
             actor.Move.ResetMovement();
             actor.Resume();
             actor.Place(map.entrance.position);
+            if (current.index == 3) actor.Travel(1, 1.6);
             GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(
                 actor.Body.position, transform.rotation, transform.localScale);
             character.SetStageSectionPaused(false);
             previousFeet = actor.Feet.y;
             Physics2D.SyncTransforms();
-            for (int i = 0; i < map.obstacles.Length; i++)
-                if (map.obstacles[i].slime) lastTop[i] = map.obstacles[i].shape.bounds.max.y;
 
             // The answer already used its jump. Retry restores the same three available slots.
             var stock = JumpPermissionManager.GetStartingBalances(4);
@@ -59,7 +57,7 @@ namespace JumpJumpJumpJump.ChapterC
             map.Present(current);
             Physics2D.SyncTransforms();
             bool fell = feet.y < map.fallLimit.position.y;
-            if (fell || actor.Direction < 0 || HitObstacle(map, feet))
+            if (fell || HitObstacle(map, feet))
             {
                 character.TryFailStage(fell ? SoundIds.Fall : SoundIds.Hit);
                 return;
@@ -93,16 +91,16 @@ namespace JumpJumpJumpJump.ChapterC
                 if ((current.defeated & (1 << i)) != 0) continue;
                 if (!item.slime)
                 {
-                    if (item.activation && item.speed > 0 && current.rear == 0) continue;
                     if (JumpPermissionPickup.Touching(actor.Jump.InteractionCollider, item.shape)) return true;
                     continue;
                 }
 
                 Bounds bounds = item.shape.bounds;
-                bool crossed = previousFeet >= lastTop[i] && feet.y <= bounds.max.y;
-                lastTop[i] = bounds.max.y;
-                if (crossed && feet.y < previousFeet && actor.Body.linearVelocityY < 0 &&
-                    Mathf.Abs(feet.x - bounds.center.x) <= bounds.extents.x)
+                // Allow the edge of a foot to catch the upper flank on a diagonal descent.
+                float reach = bounds.extents.x + actor.Shape.bounds.extents.x + .25f;
+                if (feet.y < previousFeet && actor.Body.linearVelocityY < 0 &&
+                    feet.y <= bounds.max.y + .15f && previousFeet >= bounds.center.y - .08f &&
+                    Mathf.Abs(feet.x - bounds.center.x) <= reach)
                 {
                     current.defeated |= 1 << i;
                     actor.Permissions.PlayApprovedEffect(SoundIds.Stomp);

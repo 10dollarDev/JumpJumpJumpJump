@@ -17,7 +17,11 @@ namespace JumpJumpJumpJump.ChapterC
             public bool slime;
             private Vector3 origin;
 
-            internal void Remember() => origin = shape.transform.position;
+            internal void Remember()
+            {
+                origin = shape.transform.position;
+                if (activation) shape.gameObject.SetActive(false);
+            }
 
             internal void Present(float seconds, bool defeated)
             {
@@ -25,7 +29,7 @@ namespace JumpJumpJumpJump.ChapterC
                 if (defeated || !destination) return;
                 Vector3 delta = destination.position - origin;
                 float duration = delta.magnitude / Mathf.Max(.01f, Mathf.Abs(speed));
-                float progress = seconds / Mathf.Max(.01f, duration);
+                float progress = speed == 0 ? 0 : seconds / Mathf.Max(.01f, duration);
                 Vector3 position = origin + delta * (slime ? Mathf.PingPong(progress, 1) : Mathf.Clamp01(progress));
                 if (!slime && progress >= 1) shape.gameObject.SetActive(false);
                 if (slime)
@@ -56,8 +60,9 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 var item = obstacles[i];
                 int start = item.speed < 0 ? frame.front : frame.rear;
-                int elapsed = item.activation ? (start == 0 ? 0 : frame.tick - start) : frame.tick;
-                item.Present(elapsed * Time.fixedDeltaTime, (frame.defeated & (1 << i)) != 0);
+                int elapsed = item.activation ? frame.tick - start : frame.tick;
+                bool waiting = item.activation && start == 0;
+                item.Present(elapsed * Time.fixedDeltaTime, waiting || (frame.defeated & (1 << i)) != 0);
             }
         }
     }

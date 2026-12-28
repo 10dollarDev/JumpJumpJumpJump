@@ -71,7 +71,9 @@ namespace JumpJumpJumpJump.ChapterC
             int players = NetworkManager.GetComponent<RoomConnection>().Players.Count;
             if (players == 2)
                 return localSlot == 0 ? "Space: Red    F: Yellow" : "Space: Blue    F: Green";
-            return players == 4 ? "" : "2 or 4 players required";
+            if (players == 3)
+                return localSlot == 0 ? "Space: Red    F: Green" : localSlot == 1 ? "Space: Blue" : "Space: Yellow";
+            return players == 4 ? "" : "2 to 4 players required";
         }
 
         void IStageRules.ResetForAttempt()
@@ -183,13 +185,20 @@ namespace JumpJumpJumpJump.ChapterC
 
             if (!recall || frame.attempt != seenAttempt) tracking.Reset();
             seenAttempt = frame.attempt;
-            stageCamera.orthographicSize = recall ? (riding ? 5.6f : frame.index == 1 ? 6f : 4.5f) : 4f;
+            stageCamera.orthographicSize = riding ? Mathf.Max(5.6f, 12.5f / stageCamera.aspect)
+                : recall ? (frame.index == 1 ? 6f : 4.5f) : 4f;
             Vector3 focus = new(0, 0, -10);
             if (recall)
             {
                 focus = tracking.Focus(transform.position, false);
                 if (frame.index == 1) focus.y += 1.1f;
-                if (riding) focus.x -= Mathf.SmoothStep(0, 4, (frame.tick - frame.rear) / 18f) * (frame.rear == 0 ? 0 : 1);
+                if (riding && frame.rear != 0)
+                {
+                    // Reveal the chase early, then look ahead again before the last gap.
+                    float elapsed = (frame.tick - frame.rear) * Time.fixedDeltaTime;
+                    focus.x -= Mathf.SmoothStep(0, 6, elapsed / .4f) *
+                        (1 - Mathf.SmoothStep(0, 1, (elapsed - 1.8f) / .5f));
+                }
             }
             tracking.Follow(stageCamera, focus, 12);
         }
