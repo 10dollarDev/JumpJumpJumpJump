@@ -83,7 +83,7 @@ namespace JumpJumpJumpJump.ChapterC
         internal void Present(in C3CostFrame frame, SharedGamePhase phase)
         {
             bool cut = Advance(frame);
-            bool arenaScene = frame.mode == C3CostMode.Depart;
+            bool arenaScene = frame.opening;
             var map = stage.maps[frame.map];
             for (int i = 0; i < stage.maps.Length; i++)
             {
@@ -94,7 +94,7 @@ namespace JumpJumpJumpJump.ChapterC
             if (!arenaScene) DrawMap(map, frame);
             DrawArrows(map, frame);
             DrawBoss(map, frame, arenaScene);
-            DrawStrike(map, frame);
+            DrawStrike(arenaScene ? arenaBoss : map.bossSpot, frame);
             DrawChick(frame, phase);
             DrawScreen(frame, phase);
             Follow(map, frame, arenaScene, cut);
@@ -189,11 +189,10 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void DrawBoss(C3CostLayout map, in C3CostFrame frame, bool arenaScene)
         {
-            Vector3 at = arenaScene ? arenaBoss.position : map.bossSpot.position;
+            Vector3 home = arenaScene ? arenaBoss.position : map.bossSpot.position, at = home;
             float tilt = 0, squash = 1, run = -1;
             Color tint = Color.white;
-            if (frame.mode == C3CostMode.Depart) run = shown - 14;
-            else if (frame.mode == C3CostMode.Strike && shown >= C3CostStageController.HitTick)
+            if (frame.mode == C3CostMode.Strike && shown >= C3CostStageController.HitTick)
             {
                 float hit = (shown - C3CostStageController.HitTick) * C3CostLayout.Tick;
                 at += Vector3.right * (Mathf.Sin(hit * 55) * .22f * Mathf.Exp(-hit * 4));
@@ -221,19 +220,19 @@ namespace JumpJumpJumpJump.ChapterC
             bool bar = frame.mode is C3CostMode.Choose or C3CostMode.Strike && run <= 0;
             bossBar.gameObject.SetActive(bar);
             if (!bar) return;
-            bossBar.position = map.bossSpot.position + Vector3.up * 4.5f;
+            bossBar.position = home + Vector3.up * 4.5f;
             float left = frame.bossHealth / (float)C3CostStageController.BossHealth, before = bossBarFill.localScale.x;
             bossBarFill.localScale = new Vector3(frame.mode == C3CostMode.Choose ? left : Mathf.MoveTowards(before, left, Time.deltaTime * 1.5f), 1, 1);
         }
 
-        private void DrawStrike(C3CostLayout map, in C3CostFrame frame)
+        private void DrawStrike(Transform target, in C3CostFrame frame)
         {
             for (int i = 0; i < strikes.Length; i++)
             {
                 bool active = frame.mode == C3CostMode.Strike && frame.weapon == i && shown >= 25 && shown < C3CostStageController.HitTick;
                 strikes[i].gameObject.SetActive(active);
                 if (!active) continue;
-                Vector3 from = player.position + new Vector3(.8f, .5f, 0), to = map.bossSpot.position + new Vector3(-1, 2.2f, 0);
+                Vector3 from = player.position + new Vector3(.8f, .5f, 0), to = target.position + new Vector3(-1, 2.2f, 0);
                 float t = Mathf.Clamp01((shown - 25) / (C3CostStageController.HitTick - 25));
                 strikes[i].position = Vector3.Lerp(from, to, t * t);
                 strikes[i].localScale = Vector3.one * Mathf.Lerp(.8f, 1.5f, t);
@@ -281,16 +280,16 @@ namespace JumpJumpJumpJump.ChapterC
             banner.text = phase == SharedGamePhase.Retrying ? frame.health == 0 ? "체력이 모두 사라졌다! 처음부터 다시" : "처음부터 다시"
                 : frame.mode switch
                 {
-                    C3CostMode.Depart => "보스가 도망간다! 쫓아가자",
                     C3CostMode.Survey when shown < C3CostStageController.SurveyTicks - C3CostStageController.ZoomTicks => "코스트를 모아 보스를 공격하자!",
                     C3CostMode.Hurt => "체력 -1",
-                    C3CostMode.Choose => frame.wrongUntil > frame.tick ? "코스트가 부족하다!" : "공격을 고르자! 자기 색의 점프로 선택",
+                    C3CostMode.Choose => frame.wrongUntil > frame.tick ? "코스트가 부족하다!"
+                        : frame.opening ? "코스트가 없다! 초록 점프로 주먹부터 날려 보자" : "공격을 고르자! 자기 색의 점프로 선택",
+                    C3CostMode.Strike when frame.opening && shown >= C3CostStageController.FleeTick => "보스가 도망간다! 쫓아가자",
                     C3CostMode.Victory or C3CostMode.Done => "보스를 쓰러뜨렸다!",
                     _ => ""
                 };
             float dark = frame.mode switch
             {
-                C3CostMode.Depart => Mathf.InverseLerp(C3CostStageController.DepartTicks - 14, C3CostStageController.DepartTicks - 2, shown),
                 C3CostMode.Hurt => Mathf.InverseLerp(C3CostStageController.HurtTicks - 12, C3CostStageController.HurtTicks - 2, shown),
                 C3CostMode.Strike when frame.bossHealth > 0 => Mathf.InverseLerp(C3CostStageController.StrikeTicks - 14, C3CostStageController.StrikeTicks - 2, shown),
                 C3CostMode.Survey => 1 - Mathf.Clamp01(shown / 14f),

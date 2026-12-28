@@ -67,5 +67,5 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "JumpJumpJumpJump_C3.slnx"
+    "dotnet.defaultSolution": "JumpJumpJumpJump.slnx"
 }

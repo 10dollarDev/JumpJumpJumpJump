@@ -78,7 +78,7 @@ namespace JumpJumpJumpJump.ChapterC
         public sealed class Shutter
         {
             [Tooltip("이 영역에 들어서면 닫힘")] public Rect passed;
-            public BoxCollider2D shape;
+            [Tooltip("가로 문. 90도 돌리면 옆길을 막는 세로 문이 됨")] public BoxCollider2D shape;
             [Tooltip("닫힌 뒤에는 적어도 이 안전 지점부터 다시 시작함")] public int nextSpot;
         }
 
@@ -101,7 +101,7 @@ namespace JumpJumpJumpJump.ChapterC
         public ArrowLane[] lanes = Array.Empty<ArrowLane>();
         public Foothold[] footholds = Array.Empty<Foothold>();
         public Shutter[] shutters = Array.Empty<Shutter>();
-        [Tooltip("지나가며 밟은 마지막 자리에서 이어서 시작함")] public SafeSpot[] safeSpots = Array.Empty<SafeSpot>();
+        [Tooltip("같은 층에서 마지막으로 지나온 자리에서 이어서 시작함")] public SafeSpot[] safeSpots = Array.Empty<SafeSpot>();
 
         internal static float Swing(float time, float period, float phase)
             => Mathf.PingPong((time / Mathf.Max(.01f, period) + phase) * 2, 1);

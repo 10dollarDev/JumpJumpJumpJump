@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace JumpJumpJumpJump.ChapterC
 {
-    internal enum C3CostMode : byte { Depart, Survey, Map, Hurt, Choose, Strike, Victory, Done }
+    internal enum C3CostMode : byte { Survey, Map, Hurt, Choose, Strike, Victory, Done }
 
     internal struct C3CostFrame : INetworkSerializeByMemcpy
     {
@@ -14,6 +14,7 @@ namespace JumpJumpJumpJump.ChapterC
         public byte map, health, bossHealth, attribute, weapon, shut;
         public sbyte lastColor, zone, wrongSlot;
         public bool airborne, left;
+        public bool opening; // 맵에 들어가기 전, 주먹으로 시작하는 첫 턴입니다.
         public int tick, clock, attempt, wrongUntil, guardUntil;
         public int coins, spentRefills;
         public int zoneClock, firstFoothold, secondFoothold;
@@ -48,12 +49,12 @@ namespace JumpJumpJumpJump.ChapterC
     public sealed partial class C3CostStageController : NetworkBehaviour, IStageRoleRules, IStageRules, ITwoPlayerJumpTest
     {
         internal const int MaxHealth = 4, BossHealth = 36;
-        internal const int DepartTicks = 75, SurveyTicks = 150, ZoomTicks = 45, HurtTicks = 45;
+        internal const int SurveyTicks = 150, ZoomTicks = 45, HurtTicks = 45;
         internal const int ChooseDelay = 25, HitTick = 70, FleeTick = 100, StrikeTicks = 145, VictoryTicks = 130;
         private const int GuardTicks = 50;
 
-        // 빨강 검, 파랑 활, 노랑 지팡이, 초록 주먹 순서입니다. 지팡이는 항상 한 번에 쓰러뜨립니다.
-        internal static readonly int[] Price = { 4, 7, 11, 0 }, Damage = { 6, 12, BossHealth, 2 };
+        // 빨강 검, 파랑 활, 노랑 지팡이, 초록 주먹 순서입니다. 지팡이는 항상 한 번에 쓰러뜨리고, 주먹은 턴만 넘깁니다.
+        internal static readonly int[] Price = { 4, 8, 12, 0 }, Damage = { 6, 12, BossHealth, 0 };
 
         public C3CostLayout[] maps;
         [Tooltip("보스전을 시작할 때 서는 자리")] public Transform stand;
@@ -155,17 +156,18 @@ namespace JumpJumpJumpJump.ChapterC
             actor.Permissions.PublishStageBalances(JumpPermissionManager.GetStartingBalances(4));
         }
 
+        // 코스트 없이 보스 앞에서 시작해, 공격을 고르고 때리는 순서를 먼저 보여 줍니다.
         private void BeginBattle()
         {
             current = new C3CostFrame
             {
-                health = MaxHealth, bossHealth = BossHealth, attempt = current.attempt + 1, lastColor = -1, zone = -1, wrongSlot = -1
+                health = MaxHealth, bossHealth = BossHealth, attempt = current.attempt + 1, lastColor = -1, zone = -1, wrongSlot = -1,
+                opening = true
             };
             chosen = false;
             unseenMaps = 0;
-            Change(C3CostMode.Depart);
+            Change(C3CostMode.Choose);
             MoveTo(stand.position, 1, false);
-            actor.Permissions.PlayApprovedEffect(SoundIds.Departure);
         }
 
         // 세 맵이 모두 나오기 전에는 겹치지 않고, 방금 한 맵이 바로 이어지지도 않습니다.
@@ -251,9 +253,6 @@ namespace JumpJumpJumpJump.ChapterC
             current.tick++;
             switch (current.mode)
             {
-                case C3CostMode.Depart:
-                    if (current.tick >= DepartTicks) BeginMap(true);
-                    break;
                 case C3CostMode.Survey:
                     if (current.tick >= SurveyTicks) StartRunning(1);
                     break;
@@ -296,7 +295,7 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
             if (current.tick == FleeTick) actor.Permissions.PlayApprovedEffect(SoundIds.Departure);
-            if (current.tick >= StrikeTicks) BeginMap(false);
+            if (current.tick >= StrikeTicks) BeginMap(current.opening);
         }
 
         private void LateUpdate()

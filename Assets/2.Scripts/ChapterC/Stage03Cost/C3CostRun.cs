@@ -205,10 +205,11 @@ namespace JumpJumpJumpJump.ChapterC
                 actor.Permissions.PlayApprovedEffect(SoundIds.Gate);
             }
             if (!grounded) return;
-            for (int i = 0; i < map.safeSpots.Length; i++)
+            // 뛰어넘은 자리도 같은 층에서 지나왔으면 인정해, 죽었을 때 멀리 되돌아가지 않습니다.
+            for (int i = safeSpot + 1; i < map.safeSpots.Length; i++)
             {
-                Vector2 gap = map.safeSpots[i].feet - feet;
-                if (Mathf.Abs(gap.x) < .6f && Mathf.Abs(gap.y) < .15f) safeSpot = i;
+                Vector2 past = feet - map.safeSpots[i].feet;
+                if (past.x * map.safeSpots[i].direction > -.6f && Mathf.Abs(past.y) < .15f) safeSpot = i;
             }
         }
     }
