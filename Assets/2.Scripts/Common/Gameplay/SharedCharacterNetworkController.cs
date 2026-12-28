@@ -57,7 +57,9 @@ namespace JumpJumpJumpJump.Networking
         private bool started;
         private bool gameplayEnabled;
         private bool movementAllowed;
-        private bool localPressed;
+        private bool localPressed, secondaryPressed;
+        private bool UsesTwoKeyTest(int count) => count == 2 && stageRules is ITwoPlayerJumpTest;
+        private int PermissionSlots(int count) => UsesTwoKeyTest(count) ? 4 : count;
         private bool menuPauseObserved;
         private bool stageSectionPaused;
         private bool attemptSoundPending, hasPlayedStartSound;
@@ -162,27 +164,28 @@ namespace JumpJumpJumpJump.Networking
                 return;
             }
             if (!gameplayEnabled) return;
-            if (keyboard.spaceKey.wasPressedThisFrame)
+            ReadJumpKey(keyboard.spaceKey, ref localPressed, false);
+            if (UsesTwoKeyTest(connection.Players.Count))
+                ReadJumpKey(keyboard.fKey, ref secondaryPressed, true);
+        }
+
+        private void ReadJumpKey(UnityEngine.InputSystem.Controls.KeyControl key, ref bool held, bool secondary)
+        {
+            if (key.wasPressedThisFrame && FindLocalSlot() >= 0)
             {
-                int slot = FindLocalSlot();
-                // 호스트가 실제 잔량과 체공 상태를 검사하며 입력을 예약하지 않습니다.
-                if (slot >= 0)
-                {
-                    localPressed = true;
-                    LocalJumpPressed?.Invoke();
-                    SendLocalInput(true);
-                }
+                held = true;
+                LocalJumpPressed?.Invoke();
+                SendLocalInput(true, secondary);
             }
-            if (keyboard.spaceKey.wasReleasedThisFrame && localPressed)
+            if (key.wasReleasedThisFrame && held)
             {
-                localPressed = false;
-                SendLocalInput(false);
+                held = false;
+                SendLocalInput(false, secondary);
             }
         }
 
-        // 각 PC의 누르기·떼기와 순번을 같은 호스트 처리 경로로 보냅니다.
-        private void SendLocalInput(bool pressed)
-            => SubmitJumpInputRpc(++localSequence, inputWindow.Value, pressed);
+        private void SendLocalInput(bool pressed, bool secondary)
+            => SubmitJumpInputRpc(++localSequence, inputWindow.Value, pressed, secondary);
 
         // 낙사와 가시가 같은 호스트 재시도 경로를 사용합니다.
         public bool TryFailStage() => TryFailStage(null);
@@ -217,12 +220,13 @@ namespace JumpJumpJumpJump.Networking
 
         // 클라이언트가 주장한 슬롯 대신 NGO가 제공하는 실제 발신자 ID를 검사합니다.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        private void SubmitJumpInputRpc(uint sequence, uint window, bool pressed, RpcParams rpcParams = default)
+        private void SubmitJumpInputRpc(uint sequence, uint window, bool pressed, bool secondary, RpcParams rpcParams = default)
         {
             if (!IsServer || !gameplayEnabled || phase.Value != SharedGamePhase.Playing || !connection || !connection.IsGameReady
                 || !AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)) return;
+            if (secondary && !UsesTwoKeyTest(roster.Count)) return;
             if (!inputGate.TryAccept(rpcParams.Receive.SenderClientId, sequence, window,
-                inputWindow.Value, pressed, out int slot)) return;
+                inputWindow.Value, pressed, out int slot, secondary)) return;
             if (stageJumpInput != null) stageJumpInput.QueueJumpInput(slot, pressed);
             else if (pressed)
             {
@@ -344,7 +348,7 @@ namespace JumpJumpJumpJump.Networking
             // 같은 팀으로 재시도하는 동안에는 스테이지에서 정한 역할을 유지합니다.
             if (!samePlayers) stageRoleRules?.ResetSelection();
             stageRules?.ResetForAttempt();
-            if (!permissions.InitializeOnlineGame(roster.Count))
+            if (!permissions.InitializeOnlineGame(PermissionSlots(roster.Count)))
             {
                 SetPhase(SharedGamePhase.LoadFailed);
                 return;
@@ -362,7 +366,7 @@ namespace JumpJumpJumpJump.Networking
             if (!IsServer || stageRoleRules == null || phase.Value != SharedGamePhase.WaitingForStageSetup
                 || window != inputWindow.Value || !connection || connection.IsMenuPaused || !connection.IsGameReady || !RosterMatches()) return;
             int slot = roster.IndexOf(rpcParams.Receive.SenderClientId);
-            if (slot < 0 || !stageRoleRules.TrySelect(slot) || !permissions.InitializeOnlineGame(roster.Count)) return;
+            if (slot < 0 || !stageRoleRules.TrySelect(slot) || !permissions.InitializeOnlineGame(PermissionSlots(roster.Count))) return;
             SetPhase(AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)
                 ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
         }
@@ -410,7 +414,7 @@ namespace JumpJumpJumpJump.Networking
         {
             bool ready = IsSpawned && !stageSectionPaused && connection && connection.IsInRoom && connection.IsGameReady
                 && phase.Value == SharedGamePhase.Playing && IsHostResponsive(Time.realtimeSinceStartupAsDouble)
-                && permissions.PlayerCount == connection.Players.Count;
+                && permissions.PlayerCount == PermissionSlots(connection.Players.Count);
             // 메뉴 정지는 시간만 멈춰 재개할 때 물리의 위치와 속도를 보존합니다.
             if (ready != movementAllowed)
             {
@@ -420,7 +424,7 @@ namespace JumpJumpJumpJump.Networking
             bool enabled = ready && !connection.IsMenuPaused;
             if (enabled == gameplayEnabled) return;
             gameplayEnabled = enabled;
-            if (!enabled) localPressed = false;
+            if (!enabled) localPressed = secondaryPressed = false;
             jump.SetGameplayEnabled(enabled && stageJumpInput == null && permissions.UsesDefaultJump);
             permissions.SetGameplayEnabled(enabled);
         }
@@ -452,9 +456,13 @@ namespace JumpJumpJumpJump.Networking
         // 로컬 창 포커스를 잃으면 호스트에 떼기를 보내 가변 점프의 누르기 유지를 끝냅니다.
         private void OnApplicationFocus(bool focused)
         {
-            if (focused || !localPressed) return;
-            localPressed = false;
-            if (IsSpawned && NetworkManager.IsConnectedClient) SendLocalInput(false);
+            if (focused) return;
+            if (IsSpawned && NetworkManager.IsConnectedClient)
+            {
+                if (localPressed) SendLocalInput(false, false);
+                if (secondaryPressed) SendLocalInput(false, true);
+            }
+            localPressed = secondaryPressed = false;
         }
 
         // 화면은 직접 만든 Text에 연결할 수 있도록 영어 상태 문구를 제공합니다.
@@ -508,7 +516,7 @@ namespace JumpJumpJumpJump.Networking
             gameplayEnabled = false;
             movementAllowed = false;
             menuPauseObserved = false;
-            localPressed = false;
+            localPressed = secondaryPressed = false;
         }
     }
 }

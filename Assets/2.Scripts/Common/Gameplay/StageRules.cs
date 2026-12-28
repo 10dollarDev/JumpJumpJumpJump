@@ -2,6 +2,9 @@ using System;
 
 namespace JumpJumpJumpJump.Networking
 {
+    // Opt in to four independent jump slots on two keyboards.
+    internal interface ITwoPlayerJumpTest { }
+
     internal interface IStageJumpInput
     {
         bool CanAcceptJump { get; }

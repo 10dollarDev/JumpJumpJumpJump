@@ -1,400 +1,197 @@
-using System;
-using System.Collections.Generic;
-using JumpJumpJumpJump.Audio;
-using JumpJumpJumpJump.Networking;
+﻿using JumpJumpJumpJump.Networking;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.UI;
+
 namespace JumpJumpJumpJump.ChapterC
 {
     [DefaultExecutionOrder(100)]
-    [RequireComponent(typeof(SharedCharacterNetworkController), typeof(JumpPermissionManager))]
-    public sealed class C1DungeonStageController : NetworkBehaviour
+    [RequireComponent(typeof(SharedCharacterNetworkController))]
+    public sealed partial class C1DungeonStageController : NetworkBehaviour, IStageRoleRules, IStageRules, ITwoPlayerJumpTest
     {
-        [SerializeField] private C1DungeonLayout layout;
-        [SerializeField] private C1DungeonDialogue dialogue;
-        [SerializeField] private Camera stageCamera;
-        [SerializeField] private Transform npc;
-        [SerializeField] private GameObject dialoguePanel;
-        [SerializeField] private Text speakerText, dialogueText;
-        [SerializeField] private TextMesh[] doorSigns;
-        [SerializeField] private Sprite[] chickRun = Array.Empty<Sprite>();
-        [SerializeField] private Sprite chickJump;
-        [SerializeField] private Sprite[] personalRecoverySprites = Array.Empty<Sprite>();
-        private readonly NetworkVariable<C1DungeonFrame> state = new();
-        private readonly Dictionary<C1Prop, Vector3> originalPositions = new(), originalScales = new();
-        private readonly Dictionary<C1Prop, Color> originalColors = new();
+        public C1DungeonLayout[] maps;
+        public Transform stop, door, bars, cart;
+        public Camera stageCamera;
+        public Sprite[] chickRun;
+        public Sprite chickJump;
+        public C1DungeonDialogue dialogue;
+        private readonly NetworkVariable<C1Frame> state = new();
+        private C1Frame current;
         private SharedCharacterNetworkController character;
-        private JumpPermissionManager permissions;
-        private C1DungeonCourse course;
-        private C1DungeonMovement movement;
-        private C1DungeonRun run;
-        private C1DungeonPuzzle displayedPuzzle;
-        private SpriteRenderer chick, npcRenderer;
-        private Sprite chickIdle;
-        private Font font;
-        private float npcFootOffset, startX, introNpcX, initialCameraSize;
-        private int displayedSeed = -1, displayedPlayers, shownLineSerial = -1, eventVersion;
-        private int? previousAttemptSeed;
-        private StageCameraFollow.Tracking cameraTracking;
-        private bool initialized;
         private CoursePhysics actor;
-        private bool CanPlayJump() => run?.CanJump == true;
-        private void OnApprovedJump(bool chained) => run?.AcceptedJump();
-        public void Configure(C1DungeonLayout courseLayout, C1DungeonDialogue dialogueAsset, Camera camera,
-            Transform guide, GameObject panel, Text speaker, Text line, TextMesh[] signs, Sprite[] running, Sprite jumping)
-        {
-            layout = courseLayout; dialogue = dialogueAsset; stageCamera = camera; npc = guide;
-            dialoguePanel = panel; speakerText = speaker; dialogueText = line; doorSigns = signs;
-            chickRun = running; chickJump = jumping;
-        }
+        private bool restoring, answered;
+        private SpriteRenderer chick;
+        private Sprite idle;
+        private StageCameraFollow.Tracking tracking;
+        private int seenAttempt = -1;
+        private Vector3 closed;
 
         private void Awake()
         {
-            actor = new CoursePhysics(this);
             character = GetComponent<SharedCharacterNetworkController>();
-            permissions = GetComponent<JumpPermissionManager>();
-            if (!layout || !dialogue || !stageCamera || !npc || !speakerText || !dialogueText)
-            {
-                Debug.LogError("C1 dungeon guide scene has an unassigned layout, dialogue, camera or UI reference.", this);
-                enabled = false;
-                return;
-            }
-            course = layout.ReadCourse();
-            PlayerMove playerMove = GetComponent<PlayerMove>();
-            PlayerJump playerJump = GetComponent<PlayerJump>();
-            if (!playerMove || !playerJump || !playerJump.TerrainCollider)
-            {
-                Debug.LogError("C1 is missing PlayerMove, PlayerJump or the prefab's Terrain Collider reference.", this);
-                enabled = false;
-                return;
-            }
-            CircleCollider2D terrainCollider = playerJump.TerrainCollider;
-            Vector3 colliderScale = terrainCollider.transform.lossyScale;
-            float radiusX = terrainCollider.radius * Mathf.Abs(colliderScale.x);
-            float radiusY = terrainCollider.radius * Mathf.Abs(colliderScale.y);
-            float feetOffset = transform.position.y - terrainCollider.transform.TransformPoint(terrainCollider.offset).y + radiusY;
-            movement = new C1DungeonMovement(playerMove.MoveSpeed / layout.HorizontalUnit,
-                -Physics2D.gravity.y * playerJump.BaseGravityScale / layout.VerticalUnit,
-                playerJump.JumpVelocity / layout.VerticalUnit, playerJump.JumpHoldAcceleration / layout.VerticalUnit,
-                playerJump.MaxJumpHoldTime, playerJump.FallGravityMultiplier, playerJump.JumpReleaseVelocityMultiplier,
-                radiusX / layout.HorizontalUnit, 2 * radiusY / layout.VerticalUnit, feetOffset / layout.VerticalUnit,
-                Time.fixedDeltaTime);
-            startX = layout.Local(0, transform.position).x;
-            introNpcX = layout.Local(0, npc.position).x;
-            initialCameraSize = stageCamera.orthographicSize;
-            foreach (C1Prop id in Enum.GetValues(typeof(C1Prop)))
-            {
-                Transform actor = layout.Get(id).actor;
-                originalPositions[id] = actor.position;
-                originalScales[id] = actor.localScale;
-                if (actor.TryGetComponent(out SpriteRenderer renderer)) originalColors[id] = renderer.color;
-            }
-            npcRenderer = npc.GetComponent<SpriteRenderer>();
-            if (npcRenderer && npcRenderer.sprite) npcFootOffset = -npcRenderer.sprite.bounds.min.y * npc.lossyScale.y;
-            Transform art = transform.Find("Chick Art");
-            if (art) { chick = art.GetComponent<SpriteRenderer>(); if (chick) chickIdle = chick.sprite; }
-            font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Noto Sans CJK KR", "Arial Unicode MS", "Arial" }, 28);
-            if (font)
-            {
-                speakerText.font = dialogueText.font = font;
-                foreach (TextMesh label in layout.GetComponentsInChildren<TextMesh>(true))
-                {
-                    label.font = font;
-                    if (label.TryGetComponent(out MeshRenderer renderer)) renderer.sharedMaterial = font.material;
-                }
-            }
-            initialized = true;
-            ResetPresentation();
+            actor = new CoursePhysics(this);
+            chick = transform.Find("Chick Art").GetComponent<SpriteRenderer>();
+            idle = chick.sprite;
+            closed = bars.position;
+            foreach (var map in maps) map.Remember();
         }
 
         public override void OnNetworkSpawn()
         {
-            if (!initialized) return;
-            if (IsServer) actor.Bind(CanPlayJump, OnApprovedJump);
-
-            character.StageStateChanged += OnStageStateChanged;
-            OnStageStateChanged();
+            if (IsServer) actor.Bind(CanJump, Approved);
         }
 
         public override void OnNetworkDespawn()
         {
-            if (IsServer) actor?.Unbind();
-            if (character) character.StageStateChanged -= OnStageStateChanged;
-            run = null;
+            if (IsServer) actor.Unbind();
         }
 
-        private void OnStageStateChanged()
+        private bool CanJump() => !restoring && !answered && actor.Permissions.PlayerCount == 4 &&
+            current.mode is C1Mode.Ask or C1Mode.Recall;
+
+        private void Approved(bool chained)
         {
-            if (!initialized) return;
-            if (!actor.ResetForLoading(character, state, ref run)) return;
-            eventVersion = 0;
-            shownLineSerial = -1;
-            ResetPresentation();
+            if (current.mode == C1Mode.Ask) answered = true;
+        }
+
+        bool IStageRoleRules.NeedsSelection => false;
+        bool IStageRoleRules.TrySelect(int slot) => false;
+        void IStageRoleRules.ResetSelection() { }
+
+        bool IStageRoleRules.TryHandleSpacePress(int slot)
+        {
+            if (!CanJump()) return true;
+            if (current.mode == C1Mode.Recall || slot == current.index) return false;
+            current.wrongUntil = current.tick + 30;
+            return true;
+        }
+
+        string IStageRules.GetStatus(SharedGamePhase phase, int localSlot)
+        {
+            if (phase != SharedGamePhase.Playing) return null;
+            int players = NetworkManager.GetComponent<RoomConnection>().Players.Count;
+            if (players == 2)
+                return localSlot == 0 ? "Space: Red    F: Yellow" : "Space: Blue    F: Green";
+            return players == 4 ? "" : "2 or 4 players required";
+        }
+
+        void IStageRules.ResetForAttempt()
+        {
+            // Shared retry resets the body and permissions after this callback.
+            // Restore the checkpoint once the roster and balances are ready.
+            restoring = true;
+        }
+
+        private void StopAtGate()
+        {
+            actor.Resume();
+            Vector2 center = actor.Body.position + (Vector2)stop.position - actor.Feet;
+            character.RestartStageSection(center);
+            actor.Travel(1, 0);
+        }
+
+        private void Change(C1Mode mode)
+        {
+            current.mode = mode;
+            current.tick = current.wrongUntil = 0;
+        }
+
+        private void Restore()
+        {
+            restoring = false;
+            if (current.mode is C1Mode.Recall or C1Mode.Answer || answered)
+                BeginRecall();
+            else if (current.mode != C1Mode.Walk)
+            {
+                StopAtGate();
+                Change(current.index == maps.Length ? C1Mode.Open : C1Mode.Ask);
+            }
+            answered = false;
         }
 
         private void FixedUpdate()
         {
-            if (!initialized || !IsSpawned || !IsServer || !character.IsStageGameplayRunning) return;
-            if (run == null)
+            if (!IsSpawned || !IsServer || !character.IsStageGameplayRunning) return;
+            if (actor.Permissions.PlayerCount != 4)
             {
-                if (permissions.PlayerCount is < 2 or > 4) return;
-                run = CreateRun(permissions.PlayerCount, NextAttemptSeed());
-                run.Actor = actor;
-                run.Layout = layout;
-                run.StartCourse();
-                eventVersion = 0;
+                actor.Travel(1, 0);
+                return;
             }
-            if (run.Failure == C1Failure.None && !run.Cleared)
+            if (restoring) Restore();
+            current.tick++;
+            switch (current.mode)
             {
-                int beforeLine = run.LineSerial;
-                run.Step();
-                run.ApplyRoom();
-                if (run.LineSerial != beforeLine) permissions.PlayApprovedEffect(SoundIds.Npc);
-                if (run.EventVersion != eventVersion)
-                {
-                    eventVersion = run.EventVersion;
-                    permissions.PlayApprovedEffect(run.EventSound);
-                }
+                case C1Mode.Walk:
+                    if (actor.Feet.x >= stop.position.x)
+                    {
+                        StopAtGate();
+                        Change(C1Mode.Ask);
+                    }
+                    break;
+                case C1Mode.Ask:
+                    if (answered && actor.Permissions.GetRemainingCount(current.index) == 0)
+                    {
+                        answered = false;
+                        Change(C1Mode.Answer);
+                    }
+                    break;
+                case C1Mode.Answer:
+                    if (current.tick >= 32) BeginRecall();
+                    break;
+                case C1Mode.Recall:
+                    RunRecall();
+                    break;
+                case C1Mode.Return:
+                    if (current.tick >= 25)
+                    {
+                        // Reject presses sent during the return transition.
+                        StopAtGate();
+                        Change(current.index == maps.Length ? C1Mode.Open : C1Mode.Ask);
+                    }
+                    break;
+                case C1Mode.Open:
+                    if (current.tick >= 115)
+                    {
+                        actor.Travel(1);
+                        Change(C1Mode.Enter);
+                    }
+                    break;
+                case C1Mode.Enter:
+                    if (actor.Feet.x >= door.position.x && character.TryClearStage()) Change(C1Mode.Done);
+                    break;
             }
-            state.Value = run.Capture();
-            character.ReportStageResult(run.Cleared, run.Failure switch
-            {
-                C1Failure.None => null,
-                C1Failure.NoJumps or C1Failure.ColorCrush or C1Failure.Gas or C1Failure.MissedClue => SoundIds.Incorrect,
-                _ => SoundIds.Hit
-            });
-        }
-
-        private C1DungeonRun CreateRun(int players, int seed)
-        {
-            float aspect = Mathf.Max(16f / 9f, stageCamera.aspect);
-            float viewHalfWidth = initialCameraSize * aspect / layout.HorizontalUnit;
-            return new C1DungeonRun(course, movement, players, seed, startX, introNpcX,
-                viewHalfWidth, StageCameraFollow.Tracking.LookAhead / layout.HorizontalUnit);
-        }
-
-        private int NextAttemptSeed()
-        {
-            C1DungeonPuzzle previous = previousAttemptSeed.HasValue ? new C1DungeonPuzzle(previousAttemptSeed.Value) : null;
-            int seed;
-            C1DungeonPuzzle next;
-            do
-            {
-                seed = Guid.NewGuid().GetHashCode() & int.MaxValue;
-                next = new C1DungeonPuzzle(seed);
-            }
-            while (previous != null && (next.HasSameGasAnswers(previous) || next.HasSameFinalAnswer(previous)));
-            previousAttemptSeed = seed;
-            return seed;
-        }
-
-        private void ResetPresentation()
-        {
-            if (!initialized) return;
-            foreach (var pair in originalPositions)
-            {
-                Transform actor = layout.Get(pair.Key).actor;
-                actor.position = pair.Value;
-                actor.localScale = originalScales[pair.Key];
-                if (originalColors.TryGetValue(pair.Key, out Color color) && actor.TryGetComponent(out SpriteRenderer renderer))
-                    renderer.color = color;
-            }
-            displayedSeed = -1;
-            cameraTracking.Reset();
-            if (course != null)
-            {
-                var preview = CreateRun(4, 1);
-                Present(preview.Capture(), false);
-            }
-            if (dialoguePanel) dialoguePanel.SetActive(false);
+            current.airborne = !actor.Grounded;
+            state.Value = current;
         }
 
         private void LateUpdate()
         {
-            if (!initialized) return;
-            // The menu can pause time without changing the shared game phase.
-            if (!IsSpawned || state.Value.Players == 0) return;
-            Present(state.Value, character.Phase is SharedGamePhase.Playing or SharedGamePhase.WaitingForConnection or SharedGamePhase.Retrying);
-            UpdateCamera(state.Value);
-        }
+            if (!IsSpawned) return;
+            var frame = state.Value;
+            bool recall = frame.mode == C1Mode.Recall;
+            bool riding = recall && frame.index == 3;
+            if (recall && !IsServer) maps[frame.index].Present(frame);
+            dialogue.Draw(frame);
+            cart.gameObject.SetActive(riding);
+            if (riding) cart.position = transform.position + Vector3.down * .23f;
+            bars.position = closed + Vector3.up * (frame.mode == C1Mode.Open
+                ? Mathf.SmoothStep(0, 2.6f, (frame.tick - 60) / 45f)
+                : frame.mode is C1Mode.Enter or C1Mode.Done ? 2.6f : 0);
+            chick.enabled = frame.mode != C1Mode.Done;
+            ChickAnimation.ShowSynced(chick, frame.mode == C1Mode.Walk || frame.mode == C1Mode.Enter ||
+                (recall && !riding), frame.mode == C1Mode.Answer || (recall && frame.airborne),
+                frame.tick, idle, chickRun, chickJump);
 
-        private void Visible(C1Prop id, bool visible)
-        {
-            GameObject actor = layout.Get(id).actor.gameObject;
-            if (actor.activeSelf != visible) actor.SetActive(visible);
-        }
-
-        private void Move(C1Prop id, Vector2 local)
-        {
-            C1DungeonLayout.PropLink link = layout.Get(id);
-            link.actor.position = layout.World(link.section, local.x, local.y, originalPositions[id].z - layout.Section(link.section).origin.position.z);
-        }
-
-        private void Tint(C1Prop id, bool active, Color color)
-        {
-            if (layout.Get(id).actor.TryGetComponent(out SpriteRenderer renderer) && originalColors.TryGetValue(id, out Color original))
-                renderer.color = active ? color : original;
-        }
-
-        private static readonly C1Prop[] ArrowActors =
-            { C1Prop.HallArrow1, C1Prop.HallArrow2, C1Prop.QuietArrow, C1Prop.GasArrow1, C1Prop.GasArrowFinal };
-        private void Present(C1DungeonFrame frame, bool showDialogue)
-        {
-            if (displayedSeed != frame.Seed || displayedPlayers != frame.Players)
+            if (!recall || frame.attempt != seenAttempt) tracking.Reset();
+            seenAttempt = frame.attempt;
+            stageCamera.orthographicSize = recall ? (riding ? 5.6f : frame.index == 1 ? 6f : 4.5f) : 4f;
+            Vector3 focus = new(0, 0, -10);
+            if (recall)
             {
-                displayedSeed = frame.Seed; displayedPlayers = frame.Players;
-                displayedPuzzle = new C1DungeonPuzzle(frame.Seed);
-                shownLineSerial = -1;
-                for (int i = 0; i < 3; i++)
-                {
-                    string symbol = C1DungeonPuzzle.Symbols[displayedPuzzle.Doors[i]];
-                    C1Prop door = (C1Prop)((int)C1Prop.FinalDoorUpper + i);
-                    TextMesh label = layout.Get(door).actor.GetComponentInChildren<TextMesh>(true);
-                    if (label) label.text = symbol;
-                    if (doorSigns != null && i < doorSigns.Length && doorSigns[i])
-                        doorSigns[i].text = i switch { 0 => $"↑ {symbol}  첫 갈림길에서 점프", 1 => $"→ {symbol}  두 번째에서 점프", _ => $"↓ {symbol}  걸어서 이동" };
-                }
-                foreach (C1Prop prop in C1DungeonCourse.Refills)
-                {
-                    JumpPlayerColor? color = C1DungeonCourse.PersonalRefillColor(prop);
-                    if (!color.HasValue) continue;
-                    int owner = (int)JumpPermissionManager.ResolveRecoveryColor(color.Value, frame.Players);
-                    Transform art = layout.Get(prop).actor.Find("Recovery Art");
-                    if (art && owner < personalRecoverySprites.Length && art.TryGetComponent(out SpriteRenderer renderer))
-                        renderer.sprite = personalRecoverySprites[owner];
-                }
-                for (int i = 0; i < 2; i++)
-                {
-                    Visible((C1Prop)((int)C1Prop.GasFork1UpperWall + i * 2), !displayedPuzzle.ForkUpper[i]);
-                    Visible((C1Prop)((int)C1Prop.GasFork1LowerWall + i * 2), displayedPuzzle.ForkUpper[i]);
-                }
+                focus = tracking.Focus(transform.position, false);
+                if (frame.index == 1) focus.y += 1.1f;
+                if (riding) focus.x -= Mathf.SmoothStep(0, 4, (frame.tick - frame.rear) / 18f) * (frame.rear == 0 ? 0 : 1);
             }
-            Visible(C1Prop.IntroOrb, frame.Has(C1VisualFlags.Orb));
-            Move(C1Prop.IntroOrb, frame.Orb);
-            Visible(C1Prop.Hawk, frame.Has(C1VisualFlags.Hawk));
-            Move(C1Prop.Hawk, frame.Hawk);
-            foreach (C1Prop id in ArrowActors)
-            {
-                bool active = frame.Has(C1VisualFlags.Arrow) && frame.ArrowId == (int)id;
-                Visible(id, active);
-                if (active) Move(id, frame.Arrow);
-            }
-            Visible(C1Prop.HallTrap, frame.Has(C1VisualFlags.HallTrap));
-            PresentGate(C1Prop.ColorEntry, frame.LeftGate, frame.GateHeight, frame.Has(C1VisualFlags.ColorLocked) && !frame.Has(C1VisualFlags.ColorExited), frame.Has(C1VisualFlags.ColorCrushing));
-            PresentGate(C1Prop.ColorExit, frame.RightGate, frame.GateHeight, frame.Has(C1VisualFlags.ColorLocked) && !frame.Has(C1VisualFlags.ColorComplete), frame.Has(C1VisualFlags.ColorCrushing));
-            for (int i = 0; i < 4; i++)
-            {
-                bool pressed = (frame.ColorsPressed & (1 << i)) != 0, correct = (frame.ColorsCorrect & (1 << i)) != 0;
-                Tint(C1DungeonCourse.ColorButtons[i], pressed, correct ? new Color(.5f, .87f, .65f) : new Color(.85f, .32f, .29f));
-            }
-            for (int i = 0; i < C1DungeonCourse.QuietSpikes.Length; i++)
-                Visible(C1DungeonCourse.QuietSpikes[i], (frame.QuietRemoved & (1 << i)) == 0);
-            Move(C1Prop.Golem, new Vector2(frame.GolemX, course.Y(C1Prop.Golem)));
-            Tint(C1Prop.Golem, frame.Has(C1VisualFlags.GolemAwake), new Color(.82f, .48f, .36f));
-            Tint(C1Prop.GasButtonTop, frame.Has(C1VisualFlags.GasButton) && displayedPuzzle.ButtonUpper, new Color(.53f, .84f, .66f));
-            Tint(C1Prop.GasButtonBottom, frame.Has(C1VisualFlags.GasButton) && !displayedPuzzle.ButtonUpper, new Color(.53f, .84f, .66f));
-            Visible(C1Prop.GasCloud, frame.Has(C1VisualFlags.GasPuff));
-            Tint(C1Prop.SlopeFront, frame.Has(C1VisualFlags.SlopeFront), new Color(.65f, .81f, .59f));
-            Tint(C1Prop.SlopeRear, frame.Has(C1VisualFlags.SlopeRear), new Color(.8f, .55f, .33f));
-            Visible(C1Prop.SlopeRock, frame.Has(C1VisualFlags.Rock));
-            if (frame.Has(C1VisualFlags.Rock)) Move(C1Prop.SlopeRock, frame.Rock);
-            Visible(C1Prop.SlopeDoor, !frame.Has(C1VisualFlags.SlopeOpen));
-            Transform hiddenDoor = layout.Get(C1Prop.HiddenDoor).actor;
-            Vector3 scale = originalScales[C1Prop.HiddenDoor];
-            hiddenDoor.localScale = new Vector3(scale.x * Mathf.Max(.04f, frame.DoorFold), scale.y, scale.z);
-            for (int i = 0; i < 3; i++)
-                Tint((C1Prop)((int)C1Prop.FinalDoorUpper + i), frame.WrongDoor == i, new Color(.5f, .33f, .31f));
-            for (int i = 0; i < C1DungeonCourse.Refills.Length; i++)
-            {
-                C1Prop prop = C1DungeonCourse.Refills[i];
-                bool available = (frame.Refills & (1UL << i)) == 0;
-                Visible(prop, available && (prop != C1Prop.FinalRetryRefill || frame.WrongDoor >= 0));
-            }
-            npc.position = layout.World(frame.Stage, frame.Npc.x, frame.Npc.y) + Vector3.up * npcFootOffset;
-            if (npcRenderer)
-            {
-                npcRenderer.flipX = frame.Has(C1VisualFlags.Left) || frame.Stage == 0 && frame.Player.x < introNpcX - 70;
-                Color color = npcRenderer.color;
-                color.a = frame.NpcAlpha;
-                npcRenderer.color = color;
-            }
-            if (chick)
-            {
-                chick.flipX = frame.Has(C1VisualFlags.Left);
-                ChickAnimation.ShowSynced(chick, character.Phase == SharedGamePhase.Playing,
-                    !frame.Has(C1VisualFlags.Grounded), frame.Tick, chickIdle, chickRun, chickJump, ticksPerFrame: 10);
-            }
-            if (shownLineSerial != frame.LineSerial)
-            {
-                shownLineSerial = frame.LineSerial;
-                speakerText.text = dialogue.Speaker;
-                dialogueText.text = displayedPuzzle.Format(dialogue.GetLine((C1DialogueCue)frame.Line));
-            }
-            if (frame.Failure != 0)
-            {
-                speakerText.text = "실패";
-                dialogueText.text = FailureText((C1Failure)frame.Failure);
-            }
-            dialoguePanel.SetActive(showDialogue && !string.IsNullOrWhiteSpace(dialogueText.text));
-        }
-
-        private void PresentGate(C1Prop id, float left, float progress, bool visible, bool crushing)
-        {
-            Visible(id, visible);
-            if (!visible) return;
-            Rect closed = course.Box(id);
-            Vector3 scale = originalScales[id];
-            layout.Get(id).actor.localScale = new Vector3(scale.x, scale.y * Mathf.Max(.02f, progress), scale.z);
-            Move(id, new Vector2(left + closed.width / 2, closed.yMax - closed.height * progress / 2));
-            Tint(id, crushing, new Color(.79f, .36f, .31f));
-        }
-
-        private void UpdateCamera(C1DungeonFrame frame)
-        {
-            bool locked = frame.Stage == 2 && frame.Has(C1VisualFlags.ColorLocked) && !frame.Has(C1VisualFlags.ColorComplete);
-            float aspect = Mathf.Max(.5f, stageCamera.aspect);
-            float halfWidth = initialCameraSize * aspect;
-            stageCamera.orthographicSize = initialCameraSize;
-            Vector3 focus = cameraTracking.Focus(transform.position, frame.Has(C1VisualFlags.Left));
-            float sectionY = layout.Section(frame.Stage).origin.position.y;
-            if (frame.Stage is 5 or 6) focus.y = Mathf.Clamp(focus.y, sectionY - 1, sectionY + 5);
-            else
-            {
-                focus.y = sectionY + 2.1f;
-                if (frame.Stage == 3 && frame.Player.x >= course.Box(C1Prop.QuietWall).xMin)
-                    focus.y += course.Box(C1Prop.QuietWall).yMax * layout.VerticalUnit;
-            }
-            float left = layout.Section(0).origin.position.x + halfWidth;
-            float right = layout.Section(layout.SectionCount - 1).end.position.x - halfWidth;
-            if (locked)
-            {
-                float roomLeft = layout.World(2, frame.LeftGate, 0).x;
-                float roomRight = layout.World(2, frame.RightGate + course.Box(C1Prop.ColorExit).width, 0).x;
-                left = right = (roomLeft + roomRight) * .5f;
-            }
-            focus.x = Mathf.Clamp(focus.x, left, right);
-            cameraTracking.Follow(stageCamera, focus, 35);
-        }
-
-        private static string FailureText(C1Failure failure) => failure switch
-        {
-            C1Failure.Arrow => "화살에 맞았습니다. 대사와 점프 타이밍을 확인하세요.",
-            C1Failure.NoJumps => "점프권을 너무 일찍 모두 사용했습니다.",
-            C1Failure.Hawk => "매보다 먼저 점프권을 챙기지 못했습니다.",
-            C1Failure.ColorCrush => "양쪽 벽이 닫혔습니다. 버튼 색과 순서에 주의하세요.",
-            C1Failure.Golem => "소리를 듣고 깨어난 골렘에게 잡혔습니다.",
-            C1Failure.Gas => "가스에 걸린 안내자의 지시를 반대로 따라야 합니다.",
-            C1Failure.Boulder => "굴러오는 바위에 부딪혔습니다.",
-            C1Failure.Gate => "문이 열리지 않았습니다.",
-            C1Failure.MissedClue => "필요한 대사나 점프 타이밍을 놓쳤습니다.",
-            _ => "함정에 닿았습니다."
-        };
-        public override void OnDestroy()
-        {
-            if (character) character.StageStateChanged -= OnStageStateChanged;
-            if (font) Destroy(font);
-            base.OnDestroy();
+            tracking.Follow(stageCamera, focus, 12);
         }
     }
 }
