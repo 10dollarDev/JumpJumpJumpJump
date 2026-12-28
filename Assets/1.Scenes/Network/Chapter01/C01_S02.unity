@@ -6472,6 +6472,9 @@ MonoBehaviour:
   minimumViewWidth: 7.6
   stopBelow: 0
   fallStartY: 0
+  verticalFraming: 2
+  verticalSmoothTime: 0.18
+  floorHeights: []
 --- !u!4 &2441911428972850363 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3585787056770247695, guid: 677f9c3e9defaf44cb1d793d4a12f46d, type: 3}

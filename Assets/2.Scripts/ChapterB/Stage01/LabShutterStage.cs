@@ -77,6 +77,10 @@ namespace JumpJumpJumpJump.ChapterB
         public LabPhase CurrentPhase => display.Value.Phase;
         public LabPhase NextPhase => CurrentPhase == LabPhase.Red ? LabPhase.Blue : LabPhase.Red;
         public int CurrentFloor => display.Value.Floor + 1;
+        internal bool CameraFacingRight => display.Value.FacingRight;
+        internal float CameraFloorY => floorStarts.Length > 0
+            ? floorStarts[Mathf.Clamp(CurrentFloor - 1, 0, floorStarts.Length - 1)].position.y
+            : transform.position.y;
         internal int OperatorSlot => operatorSlot.Value;
         public event Action DistributionChanged;
 

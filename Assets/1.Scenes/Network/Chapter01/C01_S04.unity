@@ -13179,6 +13179,15 @@ MonoBehaviour:
   minimumViewWidth: 0
   stopBelow: 1
   fallStartY: -0.18
+  verticalFraming: 3
+  verticalSmoothTime: 0.18
+  floorHeights:
+  - minimumFootY: 2.55
+    surfaceY: 3.18
+  - minimumFootY: 5.68
+    surfaceY: 6.36
+  - minimumFootY: 9.46
+    surfaceY: 9.54
 --- !u!1 &6191393222215239807
 GameObject:
   m_ObjectHideFlags: 0

@@ -125,6 +125,9 @@ namespace JumpJumpJumpJump.ChapterB
         private string failure;
         private string failureSound;
 
+        internal bool CameraFacingRight => !published.Value.FacingLeft;
+        internal bool CameraGrounded => published.Value.Grounded;
+
         bool IStageRoleRules.NeedsSelection => false;
         void IStageRoleRules.ResetSelection() { }
         bool IStageRoleRules.TrySelect(int slot) => false;

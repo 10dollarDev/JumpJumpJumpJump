@@ -1601,18 +1601,25 @@ MonoBehaviour:
   constrainView: 1
   visibleWorld:
     serializedVersion: 2
-    x: 1
-    y: -54.1
-    width: 31.28
-    height: 53.35
+    x: 0.96
+    y: -53.76325
+    width: 31.36
+    height: 53.76325
   centreX: 0
   parentLead: 0
   trackHeight: 1
   heightOffset: 0
   verticalSlack: 0.36
-  minimumViewWidth: 0
+  minimumViewWidth: 19.9
   stopBelow: 0
   fallStartY: 0
+  verticalFraming: 0
+  verticalSmoothTime: 0.2
+  floorHeights: []
+  labFraming: 2
+  directionalLead: 1.5
+  horizontalSmoothTime: 0.24
+  gravityTravelLead: 1.1
 --- !u!114 &207895095
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1620,7 +1627,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 207895094}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 485d7e5fc177457786d479b621f62cb7, type: 3}
   m_Name: 
@@ -1673,7 +1680,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 5.6
+  orthographic size: 6.4
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -1698,7 +1705,7 @@ Transform:
   m_GameObject: {fileID: 207895094}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 4.096, y: -7.77984, z: -10}
+  m_LocalPosition: {x: 12.337778, y: -7.77984, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

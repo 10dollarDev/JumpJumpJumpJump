@@ -127,6 +127,16 @@ namespace JumpJumpJumpJump.ChapterB
         public bool DropClosed => (display.Value.Gates & DropOpenBit) == 0;
         public float Elapsed => display.Value.Seconds;
         public LabGravityMode Mode => display.Value.Mode;
+        internal bool CameraFacingRight => display.Value.FacesRight;
+        internal int CameraVerticalTravel
+        {
+            get
+            {
+                Display state = display.Value;
+                if (state.Mode == LabGravityMode.Surface) return 0;
+                return state.Up != state.Rising ? 1 : -1;
+            }
+        }
         public int LastSlot => display.Value.LastSlotPlusOne - 1;
         private bool CanFlip => character.IsStageGameplayRunning && (Mode == LabGravityMode.Relay
             || Mode != LabGravityMode.Spring && FindSupport(GravityUp ? 1 : -1));
