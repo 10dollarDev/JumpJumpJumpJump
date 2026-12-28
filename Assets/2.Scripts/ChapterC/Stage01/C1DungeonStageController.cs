@@ -71,7 +71,9 @@ namespace JumpJumpJumpJump.ChapterC
             int players = NetworkManager.GetComponent<RoomConnection>().Players.Count;
             if (players == 2)
                 return localSlot == 0 ? "Space: Red    F: Yellow" : "Space: Blue    F: Green";
-            return players == 4 ? "" : "2 or 4 players required";
+            if (players == 3)
+                return localSlot == 0 ? "Space: Red    F: Green" : localSlot == 1 ? "Space: Blue" : "Space: Yellow";
+            return players == 4 ? "" : "2 to 4 players required";
         }
 
         void IStageRules.ResetForAttempt()

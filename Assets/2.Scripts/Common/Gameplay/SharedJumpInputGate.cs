@@ -31,8 +31,9 @@ namespace JumpJumpJumpJump.Networking
             if (!slots.TryGetValue(sender, out int senderSlot)) return false;
             if (secondary)
             {
-                if (slots.Count != 2) return false;
-                senderSlot += 2;
+                // 보조 키는 비어 있는 슬롯에만 연결합니다. 2인은 0→2, 1→3이고 3인은 0→3입니다.
+                senderSlot += slots.Count;
+                if (slots.Count < 2 || senderSlot > 3) return false;
             }
             if (sequences.TryGetValue(sender, out uint previous)
                 && unchecked((int)(sequence - previous)) <= 0) return false;
