@@ -158,7 +158,6 @@ public sealed class Stage01FarmEffects : MonoBehaviour
     private bool celebrating, movingChick;
     private Vector3 restPosition;
     private float motionTime;
-    private SharedGamePhase motionPhase;
 
     private void RestoreChick()
     {
@@ -166,26 +165,23 @@ public sealed class Stage01FarmEffects : MonoBehaviour
         movingChick = false;
     }
 
-    private void AnimateResult(bool clear)
+    private void AnimateClear(bool clear)
     {
         if (!character || !chick || chick.transform == character.transform) return;
-        bool failed = character.Phase == SharedGamePhase.Retrying && !character.IsFallRetry;
-        if (!failed && !clear)
+        if (!clear)
         {
             RestoreChick();
             return;
         }
-        if (!movingChick || motionPhase != character.Phase)
+        if (!movingChick)
         {
-            RestoreChick();
             restPosition = chick.transform.localPosition;
             motionTime = 0f;
-            motionPhase = character.Phase;
             movingChick = true;
         }
         motionTime += Time.deltaTime;
-        float t = Mathf.Clamp01(motionTime / (failed ? 0.5f : 0.43f));
-        float lift = failed ? t * (1.8f - 3.4f * t) : 1.6f * t * (1f - t);
+        float t = Mathf.Clamp01(motionTime / 0.43f);
+        float lift = 1.6f * t * (1f - t);
         chick.transform.localPosition = restPosition;
         chick.transform.position += Vector3.up * (lift * chick.bounds.size.y);
     }
@@ -194,7 +190,7 @@ public sealed class Stage01FarmEffects : MonoBehaviour
     {
         FloatBadges(Playing);
         bool clear = character && character.Phase == SharedGamePhase.Cleared;
-        AnimateResult(clear);
+        AnimateClear(clear);
         if (clear && !celebrating)
         {
             HideAll();

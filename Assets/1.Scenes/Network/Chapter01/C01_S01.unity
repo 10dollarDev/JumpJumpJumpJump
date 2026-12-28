@@ -4432,6 +4432,9 @@ MonoBehaviour:
   minimumViewWidth: 0
   stopBelow: 1
   fallStartY: -0.12
+  verticalFraming: 1
+  verticalSmoothTime: 0.18
+  floorHeights: []
 --- !u!20 &6223645446324244877
 Camera:
   m_ObjectHideFlags: 0

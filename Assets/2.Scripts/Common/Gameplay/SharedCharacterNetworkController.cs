@@ -28,8 +28,11 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("직접 만든 게임 상태 TMP Text를 선택적으로 연결")]
         private TMP_Text statusText;
 
-        private readonly NetworkVariable<bool> fallRetry = new NetworkVariable<bool>();
-        internal bool IsFallRetry => Phase == SharedGamePhase.Retrying && fallRetry.Value;
+        private enum RetryKind : byte { Restart, Fall, Hit }
+
+        private readonly NetworkVariable<RetryKind> retryKind = new NetworkVariable<RetryKind>();
+        internal bool IsFallRetry => Phase == SharedGamePhase.Retrying && retryKind.Value == RetryKind.Fall;
+        internal bool IsDeathRetry => Phase == SharedGamePhase.Retrying && retryKind.Value != RetryKind.Restart;
         private readonly NetworkVariable<SharedGamePhase> phase = new NetworkVariable<SharedGamePhase>(SharedGamePhase.Loading);
         private readonly NetworkVariable<uint> inputWindow = new NetworkVariable<uint>(0);
         private readonly SharedJumpInputGate inputGate = new SharedJumpInputGate();
@@ -190,7 +193,8 @@ namespace JumpJumpJumpJump.Networking
         internal bool TryFailStage(string causeSound)
         {
             if (!CanResolveStage()) return false;
-            BeginRetry(causeSound == SoundIds.Fall);
+            BeginRetry(causeSound == SoundIds.Fall ? RetryKind.Fall :
+                causeSound == SoundIds.Hit ? RetryKind.Hit : RetryKind.Restart);
             if (!string.IsNullOrEmpty(causeSound)) permissions.PlayApprovedEffect(causeSound);
             permissions.PlayApprovedEffect(SoundIds.StageFail);
             return true;
@@ -248,10 +252,12 @@ namespace JumpJumpJumpJump.Networking
                 progressSaveFailed = !connection.TryRecordLocalClear(stageId);
         }
 
-        private void BeginRetry(bool fell = false)
+        private void BeginRetry(RetryKind kind = RetryKind.Restart)
         {
-            fallRetry.Value = fell;
-            retryAt = Time.timeAsDouble + retryDelaySeconds;
+            retryKind.Value = kind;
+            float delay = kind == RetryKind.Restart ? retryDelaySeconds
+                : Mathf.Max(retryDelaySeconds, ChickDeathMotion.Duration);
+            retryAt = Time.timeAsDouble + delay;
             SetPhase(SharedGamePhase.Retrying);
         }
 
