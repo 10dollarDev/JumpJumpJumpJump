@@ -93,12 +93,16 @@ MonoBehaviour:
       thumbnail: {fileID: 0}
     - id: CC_S03_RisingLava
       sceneName: CC_S03_RisingLava
-      displayName: "C-3 \u00b7 \ud0dc\uc591\uc11d \uc218\ud638\uc790"
+      displayName: "C-3 \u00b7 \ubcf4\uc2a4 \ud1a0\ubc8c"
       thumbnail: {fileID: 21300000, guid: c346ce0f9e384809926807587626d907, type: 3}
     - id: CC_S04_BossChase
       sceneName: CC_S04_BossChase
       displayName: "C-4 · 용암 수레 탈출"
       thumbnail: {fileID: 0}
+    - id: CC_S03_CostRaid
+      sceneName: CC_S03_CostRaid
+      displayName: "C-3B · 보스 토벌 (코스트)"
+      thumbnail: {fileID: 21300000, guid: c346ce0f9e384809926807587626d907, type: 3}
   - chapterName: Chapter D
     defaultBgm: {fileID: 0}
     stages: []

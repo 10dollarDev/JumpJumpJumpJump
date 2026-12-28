@@ -265,17 +265,27 @@
 | [C2RedesignedRun.cs](../Assets/2.Scripts/ChapterC/Stage02/C2RedesignedRun.cs) | 계단 선택과 층 전환, 늑대 추격·순찰·추월, 발판 붕괴와 접촉 사망을 계산한다. |
 | [C2RedesignedStageController.cs](../Assets/2.Scripts/ChapterC/Stage02/C2RedesignedStageController.cs) | 호스트의 미로 진행 결과를 동기화하고 플레이어·늑대·회복 아이템·카메라를 갱신한다. |
 
-### Stage03 · 석상 보스 (5)
+### Stage03 · 보스 토벌 (4)
 
 `Assets/2.Scripts/ChapterC/Stage03`
 
 | 파일 | 역할 |
 |---|---|
-| [C3GuardianAttacks.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianAttacks.cs) | 보스 공격 순서에 맞춰 주먹·화살·가시·낙석 등 공격의 예고 위치와 발동 시간을 정한다. |
-| [C3GuardianLayout.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianLayout.cs) | 보스방 두 곳의 발판과 방향 전환 벽, 코어, 회복 아이템, 몬스터 출현점을 읽는다. |
-| [C3GuardianRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianRun.cs) | 두 페이즈의 전환, 코어 파괴, 몬스터 밟기, 보호막 해제와 승패를 계산한다. |
-| [C3GuardianStageController.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianStageController.cs) | 보스전 입력과 패턴 진행을 호스트에서 처리하고 전투 상태 및 판정 결과를 동기화한다. |
-| [C3GuardianView.cs](../Assets/2.Scripts/ChapterC/Stage03/C3GuardianView.cs) | 전투 상태에 맞춰 석상·공격 예고·코어·보호막·몬스터·용암을 표시한다. |
+| [C3RaidLayout.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidLayout.cs) | 맵 하나의 부하·철퇴·화살·과녁·속성벽·회복 과일 배치와 시간에 따른 위치를 계산한다. |
+| [C3RaidRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidRun.cs) | 맵 안의 피격, 밟기, 과녁, 속성, 회복과 벽 방향 전환을 호스트에서 판정한다. |
+| [C3RaidStageController.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidStageController.cs) | 행동 선택부터 맵, 실수, 공격, 승리까지의 차례와 팀 체력을 호스트에서 진행하고 동기화한다. |
+| [C3RaidView.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidView.cs) | 동기화된 상태로 맵·보스·공격 연출·행동 카드·체력을 그리고 카메라를 맞춘다. |
+
+### Stage03Cost · 보스 토벌 코스트판 (4)
+
+`Assets/2.Scripts/ChapterC/Stage03Cost`
+
+| 파일 | 역할 |
+|---|---|
+| [C3CostLayout.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostLayout.cs) | 맵 하나의 코스트·스위치·철퇴·화살·속성 발판·문·안전 지점 배치와 시간에 따른 위치를 계산한다. |
+| [C3CostRun.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostRun.cs) | 맵 안의 코스트 획득, 스위치, 피격, 속성, 회복과 벽 방향 전환을 호스트에서 판정한다. |
+| [C3CostStageController.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostStageController.cs) | 추격, 맵 보기, 코스트 모으기, 공격 선택, 승리의 차례와 체력을 호스트에서 진행하고 동기화한다. |
+| [C3CostView.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostView.cs) | 동기화된 상태로 맵·보스·공격·코스트 숫자·카드·체력을 그리고 카메라를 맞춘다. |
 
 ### Stage04 · 수레 탈출 (5)
 
