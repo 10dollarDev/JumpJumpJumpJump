@@ -19,7 +19,8 @@ namespace JumpJumpJumpJump.ChapterD
             public Phase State;
             public double StartTime;
             public Vector2 Block, Offcut;
-            public FixedList128Bytes<Vector2> Visible;
+            // Up to 100 storeys plus the foundation. Only populated entries go on the wire.
+            public FixedList4096Bytes<Vector2> Visible;
 
             public bool Equals(Frame other) => Revision == other.Revision;
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
@@ -92,7 +93,8 @@ namespace JumpJumpJumpJump.ChapterD
                 Revision = ++revision, Players = tower.Players, Count = tower.Count, Target = tower.Target,
                 State = tower.State, StartTime = start, Block = tower.Block, Offcut = tower.Offcut
             };
-            for (int i = Mathf.Max(0, tower.Count - 4); i <= tower.Count; i++)
+            int first = tower.State == Phase.Cleared ? 0 : Mathf.Max(0, tower.Count - 4);
+            for (int i = first; i <= tower.Count; i++)
                 frame.Visible.Add(tower.Floors[i]);
             snapshot.Value = frame;
             if (tower.State == Phase.Moving) character.BeginStageTurn();

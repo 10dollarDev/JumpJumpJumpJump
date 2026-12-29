@@ -398,7 +398,7 @@ MonoBehaviour:
   players: 4
   targetFloors: 20
   travelSpeed: 300
-  finalSpeedMultiplier: 1.5
+  finalSpeedMultiplier: 2.5
   perfectTolerance: 15
   floorLabel: {fileID: 403}
   perfectLabel: {fileID: 413}
@@ -484,6 +484,10 @@ PrefabInstance:
     - target: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
       propertyPath: m_Name
       value: D1 SharedCharacter
+      objectReference: {fileID: 0}
+    - target: {fileID: 8835704748388312698, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: clearTransitionDelaySeconds
+      value: 3.5
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

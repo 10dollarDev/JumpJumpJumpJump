@@ -11,8 +11,8 @@ namespace JumpJumpJumpJump.ChapterD
         [SerializeField, Range(2, 4)] private int players = 4;
         [SerializeField, Range(1, 100)] private int targetFloors = 20;
         [SerializeField, Min(1)] private float travelSpeed = 300;
-        [SerializeField, Min(1), Tooltip("마지막 층의 크레인 속도 배율. 첫 층부터 매 층 동일한 폭으로 증가합니다.")]
-        private float finalSpeedMultiplier = 1.5f;
+        [SerializeField, Min(1), Tooltip("마지막 층의 크레인 속도 배율. 고층으로 갈수록 증가폭이 커집니다.")]
+        private float finalSpeedMultiplier = 2.5f;
         [SerializeField, Range(0, 80), Tooltip("1280 기준 좌우 퍼펙트 허용 거리. 남은 너비의 15% 이내로 제한합니다.")]
         private float perfectTolerance = 15;
         [SerializeField] private TMP_Text floorLabel;
@@ -73,13 +73,26 @@ namespace JumpJumpJumpJump.ChapterD
             hud.ShowTurn(players, next == Phase.Moving ? Turn : -1);
         }
 
+        internal float CraneSpeed
+        {
+            get
+            {
+                // Scale the 1/5/10/15/20-storey ramp to the configured target.
+                float step = 19f * Count / Mathf.Max(1, targetFloors - 1);
+                float ramp = step < 4 ? Mathf.Lerp(0, 75, step / 4)
+                    : step < 9 ? Mathf.Lerp(75, 180, (step - 4) / 5)
+                    : step < 14 ? Mathf.Lerp(180, 300, (step - 9) / 5)
+                    : Mathf.Lerp(300, 450, (step - 14) / 5);
+                return travelSpeed * Mathf.Lerp(1f, finalSpeedMultiplier, ramp / 450);
+            }
+        }
+
         private void Move(float elapsed)
         {
             Vector2 roof = Floors[Count];
             float width = roof.y - roof.x;
             float range = 1110 - width;
-            float progress = Count / (float)Mathf.Max(1, targetFloors - 1);
-            float distance = travelSpeed * Mathf.Lerp(1f, finalSpeedMultiplier, progress) * elapsed;
+            float distance = CraneSpeed * elapsed;
             float offset = Mathf.PingPong(distance, range);
             float left = 85 + (Count % 2 == 0 ? offset : range - offset);
             Block = new Vector2(left, left + width);
@@ -112,7 +125,7 @@ namespace JumpJumpJumpJump.ChapterD
             players = frame.Players;
             targetFloors = frame.Target;
             Floors.Clear();
-            // Only the last five storeys can appear in the camera.
+            // During play only five storeys are visible. The final frame contains the whole tower.
             for (int i = 0; i < frame.Count + 1 - frame.Visible.Length; i++) Floors.Add(default);
             for (int i = 0; i < frame.Visible.Length; i++) Floors.Add(frame.Visible[i]);
             Block = frame.Block;
