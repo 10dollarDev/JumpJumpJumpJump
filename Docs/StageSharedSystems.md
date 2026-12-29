@@ -55,6 +55,7 @@
 | **C-3B** `CC_S03_CostRaid` | C-3과 같은 공용 이동·점프. 벽 방향 전환만 `C3CostRun`이 처리 | 공용 소비·HUD, 맵 시작·추락 뒤·공격 선택 앞에서 `PublishStageBalances`, 회복 과일에서 `RecoverMissing` | Unity 지형 + `C3CostRun`의 코스트·스위치·철퇴·화살·속성·추락 판정. 팀 체력 0은 공용 실패, 보스 체력 0은 공용 클리어 | `C3CostView` 초점 계산 + 공용 `Tracking`, 맵 시작 때만 전체 화면 |
 | **새 C-1** `CC_S01_SwordDungeon` | 공용 이동·점프. 벽 방향 전환도 공용 기본 동작 | 공용 소비·HUD, 던전에 들어갈 때 `PublishStageBalances`, 회복 과일에서 `CollectOnce` | Unity 지형 + `C1SwordStageController`의 대사·스위치·가시·추락·검·문 판정 | `C1SwordView` 초점 계산 + 공용 `Tracking` |
 | **새 C-2** `CC_S02_BowCart` | 공용 이동·점프 + 수레 속도와 저절로 뜨는 레일 | 공용 소비·HUD, 점프권 0개로 시작, 회복에서 `CollectOnce`, 같은 색 과녁에서 `TryRecover` | Unity 레일 접촉 + `C2BowRun`의 과녁·돌·불·마주 오는 수레·붕괴·용암·도착 판정 | `C2BowView` 수레 카메라 |
+| **새 C-3** `CC_S03_StaffWolves` | 공용 이동·점프. 계단에서만 `Guide`로 길을 따라가고, 매달린 벽은 머리로 받아도 방향 전환 | 공용 소비·HUD, 점프권 4개로 시작, 불·얼음 발판에서 두 색씩 `RecoverMissing`(발판마다 4초 대기) | Unity 지형 + `C3StaffRun`의 늑대·속성·봉인·다리·무너지는 바닥·지팡이·도착 판정 | 공용 `Tracking` |
 
 B-3·B-4는 진행도 등록 시 씬 이름과 ID를 구분해야 합니다. Color Link는 씬 `CB_S03_ColorLink`에 ID `CB_S07_ColorLink`, Rotation Chamber는 씬 `CB_S04_RotationChamber`에 ID `CB_S03_RotationChamber`를 사용합니다. [StageCatalog.asset (line 55)](../Assets/4.Resources/StageCatalog.asset)
 
@@ -86,6 +87,7 @@ B-3·B-4는 진행도 등록 시 씬 이름과 ID를 구분해야 합니다. Col
 - **C-3B** — 점프 수치와 접지는 C-3과 같습니다. 공격 선택 때 코스트가 모자란 색은 `TryHandleSpacePress`에서 점프권을 쓰기 전에 거절합니다. 추락하면 `SetStageSectionPaused`로 이전 입력을 버리고 마지막 안전 지점에서 이어 갑니다.
 - **새 C-1** — 점프 수치와 접지는 프리팹 값 그대로입니다. 대화·낙하·귀환 동안의 입력은 `TryHandleSpacePress`에서 점프권을 쓰기 전에 버립니다. 문지기의 첫 대화는 한 번만 진행하고, 실패하거나 R을 누르면 던전 입구에서 점프권 4개로 다시 시작합니다. 무기 획득 스테이지의 입력·재시작·자리 이동은 `WeaponStageController`가 함께 맡고, 2·3인 임시 입력은 C-1과 같은 `ITwoPlayerJumpTest`를 씁니다. [WeaponStageController.cs](../Assets/2.Scripts/ChapterC/WeaponStageController.cs) · [C1SwordStageController.cs](../Assets/2.Scripts/ChapterC/Stage01Sword/C1SwordStageController.cs)
 - **새 C-2** — C-4와 같은 수레 규칙(승인 점프 사이 `0.11초`, 경사 접지, 속도 배율, 무소비 `Bounce(17.2)`)을 등반 없이 씁니다. 레일은 42 간격 조각 대신 레일마다 이어진 `EdgeCollider2D` 하나를 써서 이음매에서 튀지 않습니다. 첫 레일에 내리기 전 입력은 점프권을 쓰기 전에 버립니다. 과녁은 떠 있는 동안 같은 색 점프로 몸이 닿아야 맞고, 이어진 위협 하나를 없애며 쓴 점프권을 돌려줍니다. 중간 저장은 없습니다. [C2BowRun.cs](../Assets/2.Scripts/ChapterC/Stage02Bow/C2BowRun.cs) · [C2BowHazards.cs](../Assets/2.Scripts/ChapterC/Stage02Bow/C2BowHazards.cs)
+- **새 C-3** — 점프 수치와 접지는 프리팹 값 그대로입니다. 늑대의 달리기와 계단 추격은 C-2 늑대 순찰의 규칙을 복사해 쓰며 원본은 바꾸지 않았습니다. 속성은 마지막에 밟은 발판 것 하나만 두르고, 반대 속성의 늑대(5초 기절)나 봉인에 닿으면 사라집니다. 늑대는 병아리가 그 층에 들어설 때 움직이기 시작합니다. 빠르게 착지하면 한 틱 동안 바닥에 파묻히므로 추락은 바닥이 없는 자리에서만 판정합니다. 지팡이의 빛은 바닥부터 천장까지 이어져 지나치면 반드시 얻고, 지팡이 없이는 출구가 반응하지 않습니다. 중간 저장은 없습니다. [C3StaffRun.cs](../Assets/2.Scripts/ChapterC/Stage03Staff/C3StaffRun.cs) · [C3StaffWolves.cs](../Assets/2.Scripts/ChapterC/Stage03Staff/C3StaffWolves.cs)
 
 실행 코드에서 `Physics2D.Simulate()`나 별도 Unity 물리 씬을 사용하는 경로는 발견되지 않았습니다. 별도 플레이어 적분을 실행하는 곳은 A-4와 B-3입니다. A-3의 `Physics2D.SyncTransforms()`는 구간 이동 직후 Collider 위치를 동기화하는 호출입니다.
 

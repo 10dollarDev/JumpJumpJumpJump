@@ -111,6 +111,10 @@ MonoBehaviour:
       sceneName: CC_S02_BowCart
       displayName: "NEW C-2 · 수레와 활"
       thumbnail: {fileID: 21300000, guid: 9fe0cf1e873c47040a6b5957c7f22e6e, type: 3}
+    - id: CC_S03_StaffWolves
+      sceneName: CC_S03_StaffWolves
+      displayName: "NEW C-3 · 늑대와 지팡이"
+      thumbnail: {fileID: 21300000, guid: af91b8f6d84d7864b9325fad595d1ee3, type: 3}
   - chapterName: Chapter D
     defaultBgm: {fileID: 0}
     stages: []

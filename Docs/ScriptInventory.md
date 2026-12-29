@@ -310,6 +310,18 @@
 | [C3CostStageController.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostStageController.cs) | 추격, 맵 보기, 코스트 모으기, 공격 선택, 승리의 차례와 체력을 호스트에서 진행하고 동기화한다. |
 | [C3CostView.cs](../Assets/2.Scripts/ChapterC/Stage03Cost/C3CostView.cs) | 동기화된 상태로 맵·보스·공격·코스트 숫자·카드·체력을 그리고 카메라를 맞춘다. |
 
+### Stage03Staff · 늑대와 지팡이 (5)
+
+`Assets/2.Scripts/ChapterC/Stage03Staff`
+
+| 파일 | 역할 |
+|---|---|
+| [C3StaffLayout.cs](../Assets/2.Scripts/ChapterC/Stage03Staff/C3StaffLayout.cs) | 씬의 층·계단·늑대·속성 발판·벽·지팡이 위치를 읽어 코스를 구성한다. |
+| [C3StaffRun.cs](../Assets/2.Scripts/ChapterC/Stage03Staff/C3StaffRun.cs) | 속성 발판, 봉인, 다리, 무너지는 바닥, 계단, 지팡이와 출구를 호스트에서 판정한다. |
+| [C3StaffStageController.cs](../Assets/2.Scripts/ChapterC/Stage03Staff/C3StaffStageController.cs) | 늑대 유적의 한 번의 시도를 호스트에서 진행하고 상태와 효과음을 동기화한다. |
+| [C3StaffView.cs](../Assets/2.Scripts/ChapterC/Stage03Staff/C3StaffView.cs) | 동기화된 상태로 늑대·속성·발판·봉인·지팡이를 그리고 카메라를 맞춘다. |
+| [C3StaffWolves.cs](../Assets/2.Scripts/ChapterC/Stage03Staff/C3StaffWolves.cs) | 늑대의 달리기, 뛰어넘기, 계단 추격, 기절과 접촉을 계산한다. |
+
 ### Stage04 · 수레 탈출 (5)
 
 `Assets/2.Scripts/ChapterC/Stage04`
