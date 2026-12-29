@@ -11,8 +11,10 @@ namespace JumpJumpJumpJump.ChapterD
         [SerializeField, Range(2, 4)] private int players = 4;
         [SerializeField, Range(1, 100)] private int targetFloors = 20;
         [SerializeField, Min(1)] private float travelSpeed = 300;
+        [SerializeField, Min(1), Tooltip("마지막 층의 크레인 속도 배율. 첫 층부터 매 층 동일한 폭으로 증가합니다.")]
+        private float finalSpeedMultiplier = 1.5f;
         [SerializeField, Range(0, 80), Tooltip("1280 기준 좌우 퍼펙트 허용 거리. 남은 너비의 15% 이내로 제한합니다.")]
-        private float perfectTolerance = 30;
+        private float perfectTolerance = 15;
         [SerializeField] private TMP_Text floorLabel;
         [SerializeField] private TMP_Text perfectLabel;
         [SerializeField, Tooltip("1P A / 2P S / 3P K / 4P L. Off: shared Space.")]
@@ -76,7 +78,8 @@ namespace JumpJumpJumpJump.ChapterD
             Vector2 roof = Floors[Count];
             float width = roof.y - roof.x;
             float range = 1110 - width;
-            float distance = travelSpeed * elapsed;
+            float progress = Count / (float)Mathf.Max(1, targetFloors - 1);
+            float distance = travelSpeed * Mathf.Lerp(1f, finalSpeedMultiplier, progress) * elapsed;
             float offset = Mathf.PingPong(distance, range);
             float left = 85 + (Count % 2 == 0 ? offset : range - offset);
             Block = new Vector2(left, left + width);

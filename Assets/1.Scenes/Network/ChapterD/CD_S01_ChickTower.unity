@@ -398,7 +398,8 @@ MonoBehaviour:
   players: 4
   targetFloors: 20
   travelSpeed: 300
-  perfectTolerance: 30
+  finalSpeedMultiplier: 1.5
+  perfectTolerance: 15
   floorLabel: {fileID: 403}
   perfectLabel: {fileID: 413}
   separateKeys: 0
