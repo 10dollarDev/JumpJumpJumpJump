@@ -106,6 +106,10 @@ MonoBehaviour:
       sceneName: CD_S01_ChickTower
       displayName: D-1 · 병아리 사옥 짓기
       thumbnail: {fileID: 0}
+    - id: CD_S02_BlockCrew
+      sceneName: CD_S02_BlockCrew
+      displayName: D-2 · 병아리 블록 공사장
+      thumbnail: {fileID: 0}
   menuBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
   lobbyBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
   stageSelectionBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
