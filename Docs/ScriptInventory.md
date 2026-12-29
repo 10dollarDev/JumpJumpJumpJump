@@ -242,6 +242,7 @@
 | 파일 | 역할 |
 |---|---|
 | [CoursePhysics.cs](../Assets/2.Scripts/ChapterC/CoursePhysics.cs) | 캐릭터의 발 위치와 접촉 정보를 읽고 특수 이동 종료 및 재시작 시 물리 상태를 복원한다. 재시작 때 진행 객체와 동기화 프레임도 초기화한다. |
+| [WeaponStageController.cs](../Assets/2.Scripts/ChapterC/WeaponStageController.cs) | 무기를 얻는 새 C-1~C-3이 함께 쓰는 입력 허용, 재시작, 자리 이동과 2·3인 안내를 맡는다. |
 
 ### Stage01 · 던전 (5)
 
@@ -254,6 +255,16 @@
 | [C1DungeonRun.cs](../Assets/2.Scripts/ChapterC/Stage01/C1DungeonRun.cs) | 승인된 점프에 따른 대사 진행, 매·화살·색 버튼·골렘·반대말·바위·마지막 문 판정을 계산한다. |
 | [C1DungeonStageController.cs](../Assets/2.Scripts/ChapterC/Stage01/C1DungeonStageController.cs) | 던전 입력과 호스트 판정 결과를 동기화하고 NPC 대사·카메라·함정·회복 아이템을 갱신한다. |
 | [GoblinWalkAnimator.cs](../Assets/2.Scripts/ChapterC/Stage01/GoblinWalkAnimator.cs) | 고블린의 이동 방향과 보폭에 따라 걷기 스프라이트를 바꾼다. |
+
+### Stage01Sword · 문지기와 검 (3)
+
+`Assets/2.Scripts/ChapterC/Stage01Sword`
+
+| 파일 | 역할 |
+|---|---|
+| [C1SwordLayout.cs](../Assets/2.Scripts/ChapterC/Stage01Sword/C1SwordLayout.cs) | 문지기 앞과 던전의 배치, 스위치와 떨어지는 회복 과일·검의 위치를 계산한다. |
+| [C1SwordStageController.cs](../Assets/2.Scripts/ChapterC/Stage01Sword/C1SwordStageController.cs) | 대화, 낙하, 던전, 귀환, 입장의 차례와 가시·추락·스위치·검 획득을 호스트에서 판정하고 동기화한다. |
+| [C1SwordView.cs](../Assets/2.Scripts/ChapterC/Stage01Sword/C1SwordView.cs) | 동기화된 상태로 바닥 문·창살·새장·검·말풍선을 그리고 카메라를 맞춘다. |
 
 ### Stage02 · 늑대 추격 (3)
 

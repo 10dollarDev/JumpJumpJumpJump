@@ -68,6 +68,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterC/CC_S03_CostRaid.unity
     guid: a4c6f0aef4e4b7d4ba3d3a2e3eaaa1db
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterC/CC_S01_SwordDungeon.unity
+    guid: fe7ce325d15288a46b93fe7a9b728cc6
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

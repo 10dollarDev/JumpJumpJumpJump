@@ -103,6 +103,10 @@ MonoBehaviour:
       sceneName: CC_S03_CostRaid
       displayName: "C-3B · 보스 토벌 (코스트)"
       thumbnail: {fileID: 21300000, guid: c346ce0f9e384809926807587626d907, type: 3}
+    - id: CC_S01_SwordDungeon
+      sceneName: CC_S01_SwordDungeon
+      displayName: "새 C-1 · 문지기와 검"
+      thumbnail: {fileID: 0}
   - chapterName: Chapter D
     defaultBgm: {fileID: 0}
     stages: []

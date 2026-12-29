@@ -53,6 +53,7 @@
 | **C-3** `CC_S03_RisingLava` | 공용 이동·점프 + 부하 밟기 반동. 벽 방향 전환만 `C3RaidRun`이 처리 | 공용 소비·HUD, 맵 전환 때 `PublishStageBalances`, 회복 과일·속성 발판에서 `RecoverMissing` | Unity 지형 + `C3RaidRun`의 부하·화살·과녁·속성벽·독안개 판정. 팀 체력 0은 공용 실패, 세 번째 공격 성공은 공용 클리어 | `C3RaidView` 초점 계산 + 공용 `Tracking` |
 | **C-4** `CC_S04_BossChase` | 공용 이동·점프 + 수레 탑승·가속·레일 발사 | 공용 소비·HUD, 레일 조건에서 공용 회복 | Unity 레일 접촉 + `C4EscapeRun`의 용암·붕괴·추격·도착 판정 | `C4EscapeView` 수레 카메라 + 공용 Bounds |
 | **C-3B** `CC_S03_CostRaid` | C-3과 같은 공용 이동·점프. 벽 방향 전환만 `C3CostRun`이 처리 | 공용 소비·HUD, 맵 시작·추락 뒤·공격 선택 앞에서 `PublishStageBalances`, 회복 과일에서 `RecoverMissing` | Unity 지형 + `C3CostRun`의 코스트·스위치·철퇴·화살·속성·추락 판정. 팀 체력 0은 공용 실패, 보스 체력 0은 공용 클리어 | `C3CostView` 초점 계산 + 공용 `Tracking`, 맵 시작 때만 전체 화면 |
+| **새 C-1** `CC_S01_SwordDungeon` | 공용 이동·점프. 벽 방향 전환도 공용 기본 동작 | 공용 소비·HUD, 던전에 들어갈 때 `PublishStageBalances`, 회복 과일에서 `CollectOnce` | Unity 지형 + `C1SwordStageController`의 대사·스위치·가시·추락·검·문 판정 | `C1SwordView` 초점 계산 + 공용 `Tracking` |
 
 B-3·B-4는 진행도 등록 시 씬 이름과 ID를 구분해야 합니다. Color Link는 씬 `CB_S03_ColorLink`에 ID `CB_S07_ColorLink`, Rotation Chamber는 씬 `CB_S04_RotationChamber`에 ID `CB_S03_RotationChamber`를 사용합니다. [StageCatalog.asset (line 55)](../Assets/4.Resources/StageCatalog.asset)
 
@@ -82,6 +83,7 @@ B-3·B-4는 진행도 등록 시 씬 이름과 ID를 구분해야 합니다. Col
 - **C-3** — `AllowUphillContact`를 켜 발판 모서리에 걸쳐 착지한 순간에도 점프를 받습니다. `CourseControlsDirection`을 켜고, 활성 접점이 있는 막힌 벽에서만 `Travel`로 돌아섭니다. 공용 기본 동작은 통과 중인 얇은 발판의 옆면에서도 방향을 바꾸기 때문입니다. 부하 밟기는 `Bounce`를 쓰고 점프권을 소비하지 않습니다. 맵을 옮기거나 다시 시작할 때 `SetStageSectionPaused`로 이전 입력을 버린 뒤 `Place`합니다. 이동·점프 수치는 프리팹 값 그대로입니다. [C3RaidStageController.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidStageController.cs) · [C3RaidRun.cs](../Assets/2.Scripts/ChapterC/Stage03/C3RaidRun.cs)
 - **C-4** — 승인 점프 사이에 `0.11초` 제한을 두고, 수레 탑승 후 추격이 시작되기 전에는 입력 점프를 막습니다. 탑승 시 `Place`, 이후 경사 접지와 속도 배율을 적용합니다. 레일 지지와 천장·옆면 접촉은 `CoursePhysics.Support`로 읽으며, 발사 레일은 점프권 없이 `Bounce(17.2)`를 실행합니다. [C4EscapeRun.cs (line 130)](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeRun.cs)
 - **C-3B** — 점프 수치와 접지는 C-3과 같습니다. 공격 선택 때 코스트가 모자란 색은 `TryHandleSpacePress`에서 점프권을 쓰기 전에 거절합니다. 추락하면 `SetStageSectionPaused`로 이전 입력을 버리고 마지막 안전 지점에서 이어 갑니다.
+- **새 C-1** — 점프 수치와 접지는 프리팹 값 그대로입니다. 대화·낙하·귀환 동안의 입력은 `TryHandleSpacePress`에서 점프권을 쓰기 전에 버립니다. 문지기의 첫 대화는 한 번만 진행하고, 실패하거나 R을 누르면 던전 입구에서 점프권 4개로 다시 시작합니다. 무기 획득 스테이지의 입력·재시작·자리 이동은 `WeaponStageController`가 함께 맡고, 2·3인 임시 입력은 C-1과 같은 `ITwoPlayerJumpTest`를 씁니다. [WeaponStageController.cs](../Assets/2.Scripts/ChapterC/WeaponStageController.cs) · [C1SwordStageController.cs](../Assets/2.Scripts/ChapterC/Stage01Sword/C1SwordStageController.cs)
 
 실행 코드에서 `Physics2D.Simulate()`나 별도 Unity 물리 씬을 사용하는 경로는 발견되지 않았습니다. 별도 플레이어 적분을 실행하는 곳은 A-4와 B-3입니다. A-3의 `Physics2D.SyncTransforms()`는 구간 이동 직후 Collider 위치를 동기화하는 호출입니다.
 
