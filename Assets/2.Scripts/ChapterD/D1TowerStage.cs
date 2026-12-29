@@ -10,7 +10,7 @@ namespace JumpJumpJumpJump.ChapterD
     {
         [SerializeField, Range(2, 4)] private int players = 4;
         [SerializeField, Range(1, 100)] private int targetFloors = 20;
-        [SerializeField, Min(1)] private float travelSpeed = 300;
+        [SerializeField, Min(1)] private float travelSpeed = 600;
         [SerializeField, Min(1), Tooltip("마지막 층의 크레인 속도 배율. 고층으로 갈수록 증가폭이 커집니다.")]
         private float finalSpeedMultiplier = 2.5f;
         [SerializeField, Range(0, 80), Tooltip("1280 기준 좌우 퍼펙트 허용 거리. 남은 너비의 15% 이내로 제한합니다.")]

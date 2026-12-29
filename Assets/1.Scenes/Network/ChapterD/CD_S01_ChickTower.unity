@@ -397,7 +397,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterD.D1TowerStage
   players: 4
   targetFloors: 20
-  travelSpeed: 300
+  travelSpeed: 600
   finalSpeedMultiplier: 2.5
   perfectTolerance: 15
   floorLabel: {fileID: 403}
