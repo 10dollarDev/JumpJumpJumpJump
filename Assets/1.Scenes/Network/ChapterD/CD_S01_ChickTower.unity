@@ -447,6 +447,69 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f6c711d574d414b8eac7f96c5bb9a76, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::JumpPermissionHud
+--- !u!1001 &301
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_InScenePlaced
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: GlobalObjectIdHash
+      value: 3361625189
+      objectReference: {fileID: 0}
+    - target: {fileID: 3493293612899871885, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: InScenePlacedSourceGlobalObjectIdHash
+      value: 1806117957
+      objectReference: {fileID: 0}
+    - target: {fileID: 2609568650522104725, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4157496353478784775, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_GravityScale
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      propertyPath: m_Name
+      value: D1 SharedCharacter
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 304}
+  m_SourcePrefab: {fileID: 100100000, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+--- !u!4 &302 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4367911870615306084, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+  m_PrefabInstance: {fileID: 301}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &303 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8504198511198748329, guid: fac03695709b63f4b821308ca98e17a3, type: 3}
+  m_PrefabInstance: {fileID: 301}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &304
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 303}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99924833ac554ef4b237d98a8c819d61, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterD.D1TowerNetwork
+  tower: {fileID: 104}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -454,3 +517,4 @@ SceneRoots:
   - {fileID: 421201514474930709}
   - {fileID: 7190786764238734076}
   - {fileID: 202}
+  - {fileID: 302}

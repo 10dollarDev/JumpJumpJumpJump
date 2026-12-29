@@ -179,7 +179,7 @@ namespace JumpJumpJumpJump.ChapterD
             origin = bounds.center + new Vector2(-640, 360) * scale;
             var stage = GetComponent<D1TowerStage>();
             bool preview = !stage || stage.Floors.Count == 0;
-            float time = Application.isPlaying ? Time.time : 0;
+            float time = preview ? 0 : stage.AnimationTime;
             Background(preview ? 0 : stage.Progress, time);
             int count = preview ? 0 : stage.Count;
             float height = preview ? 0 : stage.Height;

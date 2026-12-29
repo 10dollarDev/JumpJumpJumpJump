@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -20,14 +21,26 @@ namespace JumpJumpJumpJump.ChapterD
         internal Vector2 Block { get; private set; }
         internal Vector2 Offcut { get; private set; }
         internal float Elapsed { get; private set; }
+        internal float AnimationTime { get; private set; }
         internal int Count => Floors.Count - 1;
         internal float Height => State == Phase.Rising ? Count - 1 + Mathf.SmoothStep(0, 1, Elapsed / .52f) : Count;
         internal float Progress => Mathf.Clamp01(Height / targetFloors);
         private int Turn => Count % players;
-        private float distance;
+        internal int Players => players;
+        internal bool Online => NetworkManager.Singleton && NetworkManager.Singleton.IsListening;
         private static readonly Key[] Keys = { Key.A, Key.S, Key.K, Key.L };
 
-        private void Start() => Restart();
+        private void Start()
+        {
+            if (!Online) Restart();
+            else if (Floors.Count == 0) hud.ShowTurn(players, -1);
+        }
+
+        internal void RestartOnline(int count)
+        {
+            players = count;
+            Restart();
+        }
 
         private void Restart()
         {
@@ -38,7 +51,6 @@ namespace JumpJumpJumpJump.ChapterD
 
         private void Prepare()
         {
-            distance = 0;
             Move(0);
             Change(Phase.Moving);
         }
@@ -50,12 +62,12 @@ namespace JumpJumpJumpJump.ChapterD
             hud.ShowTurn(players, next == Phase.Moving ? Turn : -1);
         }
 
-        private void Move(float dt)
+        private void Move(float elapsed)
         {
             Vector2 roof = Floors[Count];
             float width = roof.y - roof.x;
             float range = 1110 - width;
-            distance = (distance + travelSpeed * dt) % (2 * range);
+            float distance = travelSpeed * elapsed;
             float offset = Mathf.PingPong(distance, range);
             float left = 85 + (Count % 2 == 0 ? offset : range - offset);
             Block = new Vector2(left, left + width);
@@ -68,21 +80,40 @@ namespace JumpJumpJumpJump.ChapterD
             return overlap.y > overlap.x;
         }
 
-        private void Update()
+        internal bool TryDrop(int slot)
         {
-            Keyboard keyboard = Keyboard.current;
-            float dt = Time.deltaTime;
-            Elapsed += dt;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) Restart();
-            else switch (State)
+            if (State != Phase.Moving || slot != Turn) return false;
+            Change(Phase.Falling);
+            return true;
+        }
+
+        internal void Pose(float elapsed)
+        {
+            AnimationTime += Mathf.Max(0, elapsed - Elapsed);
+            Elapsed = Mathf.Max(0, elapsed);
+            if (State == Phase.Moving) Move(Elapsed);
+            art.SetVerticesDirty();
+        }
+
+        internal void Restore(D1TowerNetwork.Frame frame)
+        {
+            players = frame.Players;
+            Floors.Clear();
+            // Only the last five storeys can appear in the camera.
+            for (int i = 0; i < frame.Count + 1 - frame.Visible.Length; i++) Floors.Add(default);
+            for (int i = 0; i < frame.Visible.Length; i++) Floors.Add(frame.Visible[i]);
+            Block = frame.Block;
+            Offcut = frame.Offcut;
+            Change(frame.State);
+            art.SetVerticesDirty();
+        }
+
+        internal void Advance(float elapsed)
+        {
+            Pose(elapsed);
+            switch (State)
             {
-                case Phase.Moving:
-                    if (keyboard != null && keyboard[separateKeys ? Keys[Turn] : Key.Space].wasPressedThisFrame)
-                        Change(Phase.Falling);
-                    else Move(dt);
-                    break;
-                case Phase.Falling:
-                    if (Elapsed < .34f) break;
+                case Phase.Falling when Elapsed >= .34f:
                     if (!Intersect(Floors[Count], Block, out var overlap, out var cut))
                     {
                         Change(Phase.Missed);
@@ -92,19 +123,24 @@ namespace JumpJumpJumpJump.ChapterD
                     Offcut = cut;
                     Change(Phase.Rising);
                     break;
-                case Phase.Rising:
-                    if (Elapsed < .52f) break;
+                case Phase.Rising when Elapsed >= .52f:
                     if (Count >= targetFloors) Change(Phase.Cleared);
                     else Prepare();
                     break;
-                case Phase.Missed:
-                    if (Elapsed >= 1.05f) Restart();
-                    break;
-                case Phase.Cleared:
-                    if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) Restart();
-                    break;
             }
-            art.SetVerticesDirty();
+        }
+
+        private void Update()
+        {
+            if (Online) return;
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && (keyboard.rKey.wasPressedThisFrame ||
+                (State == Phase.Cleared && keyboard.spaceKey.wasPressedThisFrame)))
+                Restart();
+            else if (State == Phase.Missed && Elapsed >= 1.05f) Restart();
+            else if (keyboard != null && keyboard[separateKeys ? Keys[Turn] : Key.Space].wasPressedThisFrame && TryDrop(Turn))
+                art.SetVerticesDirty();
+            else Advance(Elapsed + Time.deltaTime);
         }
     }
 }
