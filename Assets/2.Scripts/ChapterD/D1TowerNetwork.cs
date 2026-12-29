@@ -15,7 +15,7 @@ namespace JumpJumpJumpJump.ChapterD
         internal struct Frame : INetworkSerializable, IEquatable<Frame>
         {
             public uint Revision;
-            public int Players, Count;
+            public int Players, Count, Target;
             public Phase State;
             public double StartTime;
             public Vector2 Block, Offcut;
@@ -27,6 +27,7 @@ namespace JumpJumpJumpJump.ChapterD
                 s.SerializeValue(ref Revision);
                 s.SerializeValue(ref Players);
                 s.SerializeValue(ref Count);
+                s.SerializeValue(ref Target);
                 s.SerializeValue(ref State);
                 s.SerializeValue(ref StartTime);
                 s.SerializeValue(ref Block);
@@ -88,7 +89,7 @@ namespace JumpJumpJumpJump.ChapterD
             startTime = start;
             Frame frame = new()
             {
-                Revision = ++revision, Players = tower.Players, Count = tower.Count,
+                Revision = ++revision, Players = tower.Players, Count = tower.Count, Target = tower.Target,
                 State = tower.State, StartTime = start, Block = tower.Block, Offcut = tower.Offcut
             };
             for (int i = Mathf.Max(0, tower.Count - 4); i <= tower.Count; i++)

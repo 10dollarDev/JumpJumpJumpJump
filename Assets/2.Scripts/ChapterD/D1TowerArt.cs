@@ -12,7 +12,7 @@ namespace JumpJumpJumpJump.ChapterD
         private float scale;
         private Vector2 origin;
         private const int Ink = 0x53352b, Gold = 0xffcb42, Ivory = 0xfff8df;
-        private const float RoofY = 506, FloorH = 80, HangY = 184;
+        private const float RoofY = 506, FloorH = 80, CraneOffset = 66, HangY = 184 + CraneOffset;
         private static readonly int[] SkyTop = { 0x64caff, 0x55b7f7, 0x6374cf, 0x20255f, 0x090e32 };
         private static readonly int[] SkyBottom = { 0xfff6cf, 0xc8f5ff, 0xffba96, 0x9785df, 0x364597 };
 
@@ -56,7 +56,7 @@ namespace JumpJumpJumpJump.ChapterD
             int i = mesh.currentVertCount;
             var c = Tint(Ink);
             Vertex(x - 2, 104, c); Vertex(x + 2, 104, c);
-            Vertex(end + 2, HangY, c); Vertex(end - 2, HangY, c);
+            Vertex(end + 2, HangY - CraneOffset, c); Vertex(end - 2, HangY - CraneOffset, c);
             mesh.AddTriangle(i, i + 1, i + 2);
             mesh.AddTriangle(i, i + 2, i + 3);
         }
@@ -170,6 +170,27 @@ namespace JumpJumpJumpJump.ChapterD
             Box(x + 27, 74, 23, 14, 0xe9524b, 3);
         }
 
+        private void Badge(float x, float y, int color)
+        {
+            Circle(x - 94, y, 31, color, 5);
+            Circle(x + 94, y, 31, color, 5);
+            Box(x - 94, y - 36, 188, 72, Ink);
+            Box(x - 94, y - 31, 188, 62, color);
+        }
+
+        private void DrawCounter(Rect bounds, bool perfect)
+        {
+            // Match the scene's top-left and center TMP anchors in canvas units.
+            origin = new Vector2(bounds.xMin, bounds.yMax);
+            scale = 1;
+            Badge(152, 49, Ivory);
+            Box(50, 28, 34, 42, Gold, 3);
+            for (int row = 0; row < 3; row++)
+                Box(55, 33 + row * 12, 24, 7, 0x478692);
+            Box(44, 70, 46, 5, Ink);
+            if (perfect) Badge(bounds.width / 2, bounds.height / 2, Gold);
+        }
+
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
@@ -198,9 +219,12 @@ namespace JumpJumpJumpJump.ChapterD
                 Circle(x + 36, RoofY - 83, 12, Ivory, 2);
                 for (int j = 0; j < 96; j++)
                     Box(j * 461 % 1280, (j * 277 + t * 135) % 720, 7, 12, j % 2 == 0 ? Gold : 0xff85b3);
+                DrawCounter(bounds, false);
                 return;
             }
+            origin.y -= CraneOffset * scale;
             Crane(block, phase, t);
+            origin.y += CraneOffset * scale;
             if (phase == Phase.Rising)
             {
                 var cut = stage.Offcut;
@@ -213,6 +237,7 @@ namespace JumpJumpJumpJump.ChapterD
                     phase == Phase.Falling ? Mathf.Lerp(HangY, RoofY - FloorH, t * t / (.34f * .34f)) : HangY;
                 Floor(block, y);
             }
+            DrawCounter(bounds, !preview && stage.Perfect);
         }
     }
 }

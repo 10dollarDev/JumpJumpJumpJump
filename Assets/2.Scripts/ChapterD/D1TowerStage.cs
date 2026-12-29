@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using TMPro;
 
 namespace JumpJumpJumpJump.ChapterD
 {
@@ -10,6 +11,10 @@ namespace JumpJumpJumpJump.ChapterD
         [SerializeField, Range(2, 4)] private int players = 4;
         [SerializeField, Range(1, 100)] private int targetFloors = 20;
         [SerializeField, Min(1)] private float travelSpeed = 300;
+        [SerializeField, Range(0, 80), Tooltip("1280 기준 좌우 퍼펙트 허용 거리. 남은 너비의 15% 이내로 제한합니다.")]
+        private float perfectTolerance = 30;
+        [SerializeField] private TMP_Text floorLabel;
+        [SerializeField] private TMP_Text perfectLabel;
         [SerializeField, Tooltip("1P A / 2P S / 3P K / 4P L. Off: shared Space.")]
         private bool separateKeys;
         [SerializeField] private JumpPermissionHud hud;
@@ -23,6 +28,8 @@ namespace JumpJumpJumpJump.ChapterD
         internal float Elapsed { get; private set; }
         internal float AnimationTime { get; private set; }
         internal int Count => Floors.Count - 1;
+        internal int Target => targetFloors;
+        internal bool Perfect => State == Phase.Rising && Offcut.x == Offcut.y;
         internal float Height => State == Phase.Rising ? Count - 1 + Mathf.SmoothStep(0, 1, Elapsed / .52f) : Count;
         internal float Progress => Mathf.Clamp01(Height / targetFloors);
         private int Turn => Count % players;
@@ -59,6 +66,8 @@ namespace JumpJumpJumpJump.ChapterD
         {
             State = next;
             Elapsed = 0;
+            floorLabel.SetText("{0} / {1}", Count, targetFloors);
+            perfectLabel.enabled = Perfect;
             hud.ShowTurn(players, next == Phase.Moving ? Turn : -1);
         }
 
@@ -98,6 +107,7 @@ namespace JumpJumpJumpJump.ChapterD
         internal void Restore(D1TowerNetwork.Frame frame)
         {
             players = frame.Players;
+            targetFloors = frame.Target;
             Floors.Clear();
             // Only the last five storeys can appear in the camera.
             for (int i = 0; i < frame.Count + 1 - frame.Visible.Length; i++) Floors.Add(default);
@@ -118,6 +128,14 @@ namespace JumpJumpJumpJump.ChapterD
                     {
                         Change(Phase.Missed);
                         break;
+                    }
+                    // The host resolves the snap once. A zero-length offcut also signals a perfect landing to peers.
+                    Vector2 roof = Floors[Count];
+                    float tolerance = Mathf.Min(perfectTolerance, (roof.y - roof.x) * .15f);
+                    if (Mathf.Abs(Block.x - roof.x) <= tolerance)
+                    {
+                        overlap = roof;
+                        cut = Vector2.zero;
                     }
                     Floors.Add(overlap);
                     Offcut = cut;
