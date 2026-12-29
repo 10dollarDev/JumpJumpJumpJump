@@ -105,8 +105,12 @@ MonoBehaviour:
       thumbnail: {fileID: 21300000, guid: c346ce0f9e384809926807587626d907, type: 3}
     - id: CC_S01_SwordDungeon
       sceneName: CC_S01_SwordDungeon
-      displayName: "새 C-1 · 문지기와 검"
-      thumbnail: {fileID: 0}
+      displayName: "NEW C-1 · 문지기와 검"
+      thumbnail: {fileID: 21300000, guid: ea77dc47b89b92e4a96a7878fc197916, type: 3}
+    - id: CC_S02_BowCart
+      sceneName: CC_S02_BowCart
+      displayName: "NEW C-2 · 수레와 활"
+      thumbnail: {fileID: 21300000, guid: 9fe0cf1e873c47040a6b5957c7f22e6e, type: 3}
   - chapterName: Chapter D
     defaultBgm: {fileID: 0}
     stages: []

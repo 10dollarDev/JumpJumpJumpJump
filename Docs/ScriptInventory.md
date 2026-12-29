@@ -276,6 +276,18 @@
 | [C2RedesignedRun.cs](../Assets/2.Scripts/ChapterC/Stage02/C2RedesignedRun.cs) | 계단 선택과 층 전환, 늑대 추격·순찰·추월, 발판 붕괴와 접촉 사망을 계산한다. |
 | [C2RedesignedStageController.cs](../Assets/2.Scripts/ChapterC/Stage02/C2RedesignedStageController.cs) | 호스트의 미로 진행 결과를 동기화하고 플레이어·늑대·회복 아이템·카메라를 갱신한다. |
 
+### Stage02Bow · 수레와 활 (5)
+
+`Assets/2.Scripts/ChapterC/Stage02Bow`
+
+| 파일 | 역할 |
+|---|---|
+| [C2BowHazards.cs](../Assets/2.Scripts/ChapterC/Stage02Bow/C2BowHazards.cs) | 뒤에서 무너지는 천장, 돌, 불덩이, 마주 오는 수레의 움직임과 충돌을 계산한다. |
+| [C2BowLayout.cs](../Assets/2.Scripts/ChapterC/Stage02Bow/C2BowLayout.cs) | 씬의 레일·천장·돌·함정·과녁·회복 위치를 읽어 코스를 구성한다. |
+| [C2BowRun.cs](../Assets/2.Scripts/ChapterC/Stage02Bow/C2BowRun.cs) | 수레 가감속과 저절로 뜨는 레일, 색 과녁, 회복, 도착을 호스트에서 판정한다. |
+| [C2BowStageController.cs](../Assets/2.Scripts/ChapterC/Stage02Bow/C2BowStageController.cs) | 점프권 0개로 시작하는 수레 주행을 호스트에서 진행하고 상태와 효과음을 동기화한다. |
+| [C2BowView.cs](../Assets/2.Scripts/ChapterC/Stage02Bow/C2BowView.cs) | 동기화된 상태로 수레·활·과녁·함정·무너지는 광산을 그리고 카메라를 맞춘다. |
+
 ### Stage03 · 보스 토벌 (4)
 
 `Assets/2.Scripts/ChapterC/Stage03`

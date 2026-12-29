@@ -91,6 +91,7 @@ namespace JumpJumpJumpJump.ChapterC
         }
 
         private protected static JumpBalances FullBalances => JumpPermissionManager.GetStartingBalances(4);
+        private protected static JumpBalances NoBalances => new() { PlayerCount = 4 };
 
         private void FixedUpdate()
         {
