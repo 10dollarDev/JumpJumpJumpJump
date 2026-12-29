@@ -59,8 +59,9 @@ namespace JumpJumpJumpJump.Networking
 
         public override string JoinInputHint => UsesDirectIp ? "Host IPv4:port" : "Room code";
         public override bool UsesRoomCode => !UsesDirectIp;
-        public override bool CanInviteFriends => UsesRoomCode && State == RoomState.Hosting && IsLocalHost
-            && admittedClients.Count < MaxPlayers && steamLobby?.IsOpen == true;
+        public override bool CanInviteFriends => UsesRoomCode && steamLobby?.IsInLobby == true &&
+            (State == RoomState.Hosting && IsLocalHost && steamLobby.IsOpen && admittedClients.Count < MaxPlayers
+             || State == RoomState.Joined && Players.Count < MaxPlayers);
         protected override string IdleStatus => UsesDirectIp ? base.IdleStatus
             : "Create a room or enter a room code to join.";
 
@@ -119,6 +120,12 @@ namespace JumpJumpJumpJump.Networking
             manager.OnTransportFailure += OnTransportFailure;
             manager.OnClientStopped += OnStopped;
             manager.OnServerStopped += OnStopped;
+            Changed += SyncGuestJoin;
+        }
+
+        private void SyncGuestJoin()
+        {
+            steamLobby?.UpdateGuestJoin(State == RoomState.Joined && Players.Count < MaxPlayers);
         }
 
         private void Start()
@@ -160,12 +167,13 @@ namespace JumpJumpJumpJump.Networking
         public override bool TryOpenInviteDialog(out string error)
         {
             if (!CanInviteFriends) return base.TryOpenInviteDialog(out error);
-            if (!SteamUtils.IsOverlayEnabled())
+            if (!steamLobby.CanSendInvites)
             {
-                error = "Steam Overlay is unavailable. Enable it in Steam or share the room code.";
+                error = "Check your Steam connection or share the room code.";
                 return false;
             }
-            steamLobby.OpenInviteDialog();
+            // Steam can report an enabled overlay even when its invite page fails to render.
+            SteamFriendInvitePanel.Open(this, steamLobby);
             error = null;
             return true;
         }
@@ -229,7 +237,7 @@ namespace JumpJumpJumpJump.Networking
                 {
                     connectionInfo = await steamLobby.CreateAsync(localSteamId, MaxPlayers);
                     if (destroyed || version != roomVersion) return;
-                    if (connectionError != null || !manager.IsListening || !steamLobby.SetJoinable(true))
+                    if (connectionError != null || !manager.IsListening || !steamLobby.SetJoinable(true, admittedClients.Count < MaxPlayers))
                         throw new SteamRoomLobby.RequestException("Unable to open the Steam room. Please try again.");
                 }
                 SetState(isHost ? RoomState.Hosting : RoomState.Joined,
@@ -426,7 +434,11 @@ namespace JumpJumpJumpJump.Networking
             response.Reason = response.Approved ? string.Empty : !eligible && accepting
                 ? "Join this room with its room code or a Steam invite."
                 : "The room is full, closing, or the game has already started.";
-            if (response.Approved && admittedClients.Add(clientId)) NotifyChanged();
+            if (response.Approved && admittedClients.Add(clientId))
+            {
+                if (admittedClients.Count == MaxPlayers) steamLobby?.UpdateFriendJoin(false);
+                NotifyChanged();
+            }
         }
 
         // 로비에서 시작하거나 게임에서 나올 때 참가자 전원을 선택 씬으로 이동시킵니다.
@@ -506,7 +518,7 @@ namespace JumpJumpJumpJump.Networking
             }
             // 로딩 요청이 거절되면 방과 현재 스테이지의 준비 상태를 함께 복원합니다.
             SetActiveStage(previousStageId);
-            if (previousState == RoomState.Hosting) steamLobby?.SetJoinable(true);
+            if (previousState == RoomState.Hosting) steamLobby?.SetJoinable(true, admittedClients.Count < MaxPlayers);
             SetState(previousState, failure, ConnectionInfo, previousReady, playErrorSound: true);
             return false;
         }
@@ -567,7 +579,7 @@ namespace JumpJumpJumpJump.Networking
                         _ = CloseAfterLobbyTimeoutAsync();
                         return;
                     }
-                    bool roomOpened = !manager.IsHost || steamLobby == null || steamLobby.SetJoinable(true);
+                    bool roomOpened = !manager.IsHost || steamLobby == null || steamLobby.SetJoinable(true, admittedClients.Count < MaxPlayers);
                     SetState(manager.IsHost ? RoomState.Hosting : RoomState.Joined, roomOpened
                         ? "Returned to the lobby. Waiting for players..." : "Could not reopen the Steam room to new players.",
                         ConnectionInfo, playErrorSound: !roomOpened);
@@ -841,7 +853,12 @@ namespace JumpJumpJumpJump.Networking
             bool released = admittedClients.Remove(clientId);
             // 일반 참가자의 퇴장은 호스트 방을 유지하고 해당 자리만 반환합니다.
             if (stopping || destroyed) return;
-            if (released) NotifyChanged();
+            if (released)
+            {
+                if (State == RoomState.Hosting && admittedClients.Count == MaxPlayers - 1)
+                    steamLobby?.UpdateFriendJoin(true);
+                NotifyChanged();
+            }
             if (clientId != manager.LocalClientId) return;
             connectionError = string.IsNullOrWhiteSpace(manager.DisconnectReason)
                 ? "The host closed the room or the connection was lost." : manager.DisconnectReason;
@@ -893,6 +910,7 @@ namespace JumpJumpJumpJump.Networking
         private void OnDestroy()
         {
             destroyed = true;
+            Changed -= SyncGuestJoin;
             roomVersion++;
             ClearMenuPause();
 #if JJJJ_DIRECT_TEST

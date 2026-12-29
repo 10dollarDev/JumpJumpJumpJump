@@ -208,7 +208,8 @@ namespace JumpJumpJumpJump.Networking
             if (copyLabel) copyLabel.text = useCode ? "Copy Code" : "Copy";
             if (inviteFriendsButton)
             {
-                inviteFriendsButton.gameObject.SetActive(useCode && connection.State == RoomState.Hosting && connection.IsLocalHost);
+                inviteFriendsButton.gameObject.SetActive(useCode &&
+                    (connection.State == RoomState.Hosting || connection.State == RoomState.Joined));
                 inviteFriendsButton.interactable = connection && connection.CanInviteFriends;
             }
             if (startButton)
