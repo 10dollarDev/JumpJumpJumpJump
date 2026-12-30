@@ -220,13 +220,17 @@ namespace JumpJumpJumpJump.ChapterC
 
         private static bool UnderUpper(Floor f, Runner w)
             => f.Upper.Exists && w.X >= f.Upper.Left - WolfHalf && w.X <= f.Upper.Right + WolfHalf;
+        // 늑대 앞에 있는 자리의 가까운 끝까지 남은 거리입니다. 이미 지나갔으면 음수입니다.
+        private static double Ahead(Runner w, Area area) => ((w.Direction > 0 ? area.Left : area.Right) - w.X) * w.Direction;
         private void WolfJump(Runner w, Floor f)
         {
             if (w.Element != Element.Ice || !w.Grounded || Math.Abs(w.Y - f.Y) > .1 || UnderUpper(f, w)) return;
             double obstacle = f.Crate.Exists ? (f.Crate.Center - w.X) * w.Direction : 0;
-            Area hazard = f.Spikes.Exists ? f.Spikes : f.Bridge.Exists && !Has(Bridges, f.Index) ? f.Bridge
-                : Has(Broken, f.Index) ? f.Collapse : default;
-            double distance = ((w.Direction > 0 ? hazard.Left : hazard.Right) - w.X) * w.Direction;
+            Area hazard = default;
+            foreach (Area spikes in f.Spikes)
+                if (Ahead(w, spikes) > 0 && (!hazard.Exists || Ahead(w, spikes) < Ahead(w, hazard))) hazard = spikes;
+            if (!hazard.Exists) hazard = f.Bridge.Exists && !Has(Bridges, f.Index) ? f.Bridge : Has(Broken, f.Index) ? f.Collapse : default;
+            double distance = Ahead(w, hazard);
             Runner ahead = null;
             double closest = double.PositiveInfinity;
             if (!w.Passing)
@@ -289,7 +293,8 @@ namespace JumpJumpJumpJump.ChapterC
             }
             foreach (Solid solid in f.Solids)
                 if (SideOverlap(solid, a, height)) Check(solid.Area);
-            if (Blocks(f, a, f.Spikes)) Check(f.Spikes);
+            foreach (Area spikes in f.Spikes)
+                if (Blocks(f, a, spikes)) Check(spikes);
             if (Blocks(f, a, f.Bridge) && !Has(Bridges, f.Index)) Check(f.Bridge);
             if (Blocks(f, a, f.Collapse) && Has(Broken, f.Index) && f.Index == a.Last) Check(f.Collapse);
             if (!double.IsPositiveInfinity(hit)) { next = hit; a.Direction = -direction; a.Passing = false; }
@@ -319,7 +324,8 @@ namespace JumpJumpJumpJump.ChapterC
             }
             foreach (Solid s in f.Solids)
                 if (SideOverlap(s, w, WolfHeight)) Limit(s.Area);
-            if (Blocks(f, w, f.Spikes)) Limit(f.Spikes);
+            foreach (Area spikes in f.Spikes)
+                if (Blocks(f, w, spikes)) Limit(spikes);
             if (Blocks(f, w, f.Bridge) && !Has(Bridges, f.Index)) Limit(f.Bridge);
             if (Blocks(f, w, f.Collapse) && Has(Broken, f.Index) && f.Index == w.Last) Limit(f.Collapse);
             return left <= right ? (left, right) : (w.X, w.X);

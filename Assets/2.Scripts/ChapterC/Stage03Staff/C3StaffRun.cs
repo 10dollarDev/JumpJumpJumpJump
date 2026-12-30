@@ -37,13 +37,14 @@ namespace JumpJumpJumpJump.ChapterC
         {
             internal readonly int Index;
             internal readonly double Left, Right, Y, Ceiling;
-            internal readonly Area Spikes, Bridge, Collapse, Upper, Crate;
+            internal readonly Area Bridge, Collapse, Upper, Crate;
+            internal readonly Area[] Spikes;
             internal readonly Solid[] Solids;
             internal Stair[] Down;
             internal Stair Return;
 
             internal Floor(int index, double left, double right, double y, double ceiling,
-                Area spikes, Area bridge, Area collapse, Solid[] solids)
+                Area[] spikes, Area bridge, Area collapse, Solid[] solids)
             {
                 Index = index; Left = left; Right = right; Y = y; Ceiling = ceiling;
                 Spikes = spikes; Bridge = bridge; Collapse = collapse; Solids = solids;
@@ -212,7 +213,7 @@ namespace JumpJumpJumpJump.ChapterC
             // 빠르게 착지하면 한 틱 동안 바닥에 조금 파묻히므로, 바닥이 없는 자리에서만 떨어진 것으로 봅니다.
             if (Player.Y > f.Y + 9 && !GroundExists(f, Player.X) || Player.Y > f.Y + 90)
                 Result = Has(Broken, f.Index) && f.Collapse.Contains(Player.X) ? Outcome.Fall : Outcome.Spikes;
-            if (f.Spikes.Overlaps(Player.X, PlayerHalf) && Player.Y > f.Y - 21) Result = Outcome.Spikes;
+            if (Player.Y > f.Y - 21 && Array.Exists(f.Spikes, s => s.Overlaps(Player.X, PlayerHalf))) Result = Outcome.Spikes;
         }
 
         // 발판을 밟으면 속성을 두르고, 그 발판이 맡은 두 색의 점프권을 채웁니다.

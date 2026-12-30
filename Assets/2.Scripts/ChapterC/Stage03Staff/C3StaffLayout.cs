@@ -16,7 +16,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         [Serializable] public sealed class FloorLink
         {
-            public BoxCollider2D leftWall, rightWall, slab, ceiling, spikes, bridge, collapse;
+            public BoxCollider2D leftWall, rightWall, slab, ceiling, bridge, collapse;
+            public BoxCollider2D[] spikes = Array.Empty<BoxCollider2D>();
             public GameObject bridgeArt, bridgeSpikes, collapseArt;
             public SolidLink[] solids = Array.Empty<SolidLink>();
         }
@@ -93,7 +94,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 var f = floors[i];
                 rooms[i] = new C3StaffRun.Floor(i, AreaOf(f.leftWall).Right, AreaOf(f.rightWall).Left, AreaOf(f.slab).Top,
-                    AreaOf(f.ceiling).Top, AreaOf(f.spikes), AreaOf(f.bridge), AreaOf(f.collapse),
+                    AreaOf(f.ceiling).Top, Array.ConvertAll(f.spikes, AreaOf), AreaOf(f.bridge), AreaOf(f.collapse),
                     Array.ConvertAll(f.solids, s => new C3StaffRun.Solid(s.kind, AreaOf(s.collider))));
             }
             var paths = new C3StaffRun.Stair[stairs.Length];
