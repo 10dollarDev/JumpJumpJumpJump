@@ -79,14 +79,18 @@ namespace JumpJumpJumpJump.ChapterC
                 if (Overlaps(feet, at.x - .4f, at.y - .4f, at.x + .4f, at.y + .4f)) return true;
             }
             if (current.zone < 0) return false;
-            int count = C3CostLayout.Arrows(map.lanes[current.zone], (current.clock - current.zoneClock) * C3CostLayout.Tick, arrowTips);
-            for (int i = 0; i < count; i++)
-                if (Overlaps(feet, arrowTips[i].x, arrowTips[i].y - .1f, arrowTips[i].x + C3CostLayout.ArrowLength, arrowTips[i].y + .1f))
-                    return true;
+            foreach (var lane in map.lanes)
+            {
+                if (lane.zone != map.lanes[current.zone].zone) continue;
+                int count = C3CostLayout.Arrows(lane, (current.clock - current.zoneClock) * C3CostLayout.Tick, arrowTips);
+                for (int i = 0; i < count; i++)
+                    if (Overlaps(feet, arrowTips[i].x, arrowTips[i].y - .1f, arrowTips[i].x + C3CostLayout.ArrowLength, arrowTips[i].y + .1f))
+                        return true;
+            }
             return false;
         }
 
-        // 화살은 병아리가 있는 층에만 옵니다. 층이 바뀌거나 팀 점프권이 없으면 조준부터 다시 시작합니다.
+        // 같은 영역을 쓰는 화살 줄은 함께 움직입니다. 화살은 병아리가 있는 층에만 옵니다. 층이 바뀌거나 팀 점프권이 없으면 조준부터 다시 시작합니다.
         private void UpdateArrowZone(C3CostLayout map, Vector2 feet)
         {
             int zone = -1;

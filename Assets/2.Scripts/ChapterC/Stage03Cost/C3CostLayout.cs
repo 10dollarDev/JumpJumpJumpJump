@@ -62,7 +62,7 @@ namespace JumpJumpJumpJump.ChapterC
         [Serializable]
         public sealed class ArrowLane
         {
-            public Rect zone;
+            [Tooltip("영역이 똑같은 줄은 함께 쏨 (낮은 줄과 높은 줄)")] public Rect zone;
             public float height, startX, endX, speed, interval;
         }
 

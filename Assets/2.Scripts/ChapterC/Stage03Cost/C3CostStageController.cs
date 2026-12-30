@@ -12,11 +12,12 @@ namespace JumpJumpJumpJump.ChapterC
     {
         public C3CostMode mode;
         public byte map, health, bossHealth, attribute, weapon, shut;
+        public byte turnsLeft, dropped; // 보스에게 남은 턴, 방금 죽으면서 잃은 코스트 수입니다.
         public sbyte lastColor, zone, wrongSlot;
         public bool airborne, left;
         public bool opening; // 맵에 들어가기 전, 주먹으로 시작하는 첫 턴입니다.
         public int tick, clock, attempt, wrongUntil, guardUntil;
-        public int coins, spentRefills;
+        public int coins, lostCoins, spentRefills; // 잃은 코스트도 coins에 남아 다시 나오지 않습니다.
         public int zoneClock, firstFoothold, secondFoothold;
         public int firstLever, secondLever, thirdLever;
 
@@ -25,7 +26,7 @@ namespace JumpJumpJumpJump.ChapterC
             get
             {
                 int count = 0;
-                for (int rest = coins; rest != 0; rest &= rest - 1) count++;
+                for (int rest = coins & ~lostCoins; rest != 0; rest &= rest - 1) count++;
                 return count;
             }
         }
@@ -48,7 +49,7 @@ namespace JumpJumpJumpJump.ChapterC
     [RequireComponent(typeof(SharedCharacterNetworkController))]
     public sealed partial class C3CostStageController : NetworkBehaviour, IStageRoleRules, IStageRules, ITwoPlayerJumpTest
     {
-        internal const int MaxHealth = 4, BossHealth = 36;
+        internal const int MaxHealth = 4, BossHealth = 36, TurnLimit = 4;
         internal const int SurveyTicks = 150, ZoomTicks = 45, HurtTicks = 45;
         internal const int ChooseDelay = 25, HitTick = 70, FleeTick = 100, StrikeTicks = 145, VictoryTicks = 130;
         private const int GuardTicks = 50;
@@ -156,7 +157,7 @@ namespace JumpJumpJumpJump.ChapterC
             current = new C3CostFrame
             {
                 health = MaxHealth, bossHealth = BossHealth, attempt = current.attempt + 1, lastColor = -1, zone = -1, wrongSlot = -1,
-                opening = true
+                opening = true, turnsLeft = TurnLimit
             };
             chosen = false;
             unseenMaps = 0;
@@ -180,6 +181,7 @@ namespace JumpJumpJumpJump.ChapterC
             current = new C3CostFrame
             {
                 mode = C3CostMode.Survey, map = (byte)NextMap(first), health = current.health, bossHealth = current.bossHealth,
+                turnsLeft = current.turnsLeft,
                 attempt = current.attempt + 1, lastColor = -1, zone = -1, wrongSlot = -1
             };
             var map = maps[current.map];
@@ -198,6 +200,8 @@ namespace JumpJumpJumpJump.ChapterC
         private void Mistake(string sound)
         {
             current.health--;
+            current.dropped = (byte)current.Cost;
+            current.lostCoins = current.coins;
             if (current.health == 0)
             {
                 character.TryFailStage(sound);
@@ -208,7 +212,7 @@ namespace JumpJumpJumpJump.ChapterC
             holdFeet = actor.Feet;
         }
 
-        // 모은 코스트와 지나온 길은 그대로 두고 마지막으로 밟은 안전한 자리에서 이어 갑니다.
+        // 지나온 길은 그대로 두고 마지막으로 밟은 안전한 자리에서 이어 갑니다. 모은 코스트는 이미 잃었습니다.
         private void Continue()
         {
             var map = maps[current.map];
@@ -280,6 +284,7 @@ namespace JumpJumpJumpJump.ChapterC
             if (current.tick == HitTick)
             {
                 current.bossHealth = (byte)Mathf.Max(0, current.bossHealth - Damage[current.weapon]);
+                if (!current.opening) current.turnsLeft--; // 주먹으로 시작하는 첫 턴은 세지 않습니다.
                 actor.Permissions.PlayApprovedEffect(SoundIds.BossHit);
             }
             if (current.tick <= HitTick) return;
@@ -289,7 +294,9 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
             if (current.tick == FleeTick) actor.Permissions.PlayApprovedEffect(SoundIds.Departure);
-            if (current.tick >= StrikeTicks) BeginMap(current.opening);
+            if (current.tick < StrikeTicks) return;
+            if (current.turnsLeft == 0) character.TryFailStage();
+            else BeginMap(current.opening);
         }
 
         private void LateUpdate()

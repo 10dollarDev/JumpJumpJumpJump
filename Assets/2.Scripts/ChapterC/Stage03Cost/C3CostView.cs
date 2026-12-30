@@ -19,7 +19,8 @@ namespace JumpJumpJumpJump.ChapterC
         [Header("월드")]
         public Camera stageCamera;
         public Transform arena, arenaBoss;
-        public SpriteRenderer boss, aura, aimLine;
+        public SpriteRenderer boss, aura;
+        [Tooltip("한 층에서 함께 쏘는 화살 줄의 조준선")] public SpriteRenderer[] aimLines;
         [Tooltip("보스 체력 막대. 왼쪽 끝을 기준으로 줄어듦")] public Transform bossBar, bossBarFill;
         public SpriteRenderer[] arrows;
         [Tooltip("검, 활, 지팡이, 주먹 순서")] public Transform[] strikes;
@@ -28,6 +29,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         [Header("화면")]
         public Text health;
+        [Tooltip("보스 체력 막대 옆에 보이는 남은 턴")] public Text turns;
         public GameObject costPanel;
         public Text cost;
         public Card[] cards;
@@ -38,6 +40,7 @@ namespace JumpJumpJumpJump.ChapterC
         private const int Staff = 2;
         internal const float ButtonUp = .13f, ButtonDown = .07f;
         private static readonly string[] Names = { "검", "활", "지팡이", "주먹" };
+        private static readonly Color TurnTint = new(1, .95f, .77f), LastTurnTint = new(1, .45f, .5f);
         private static readonly Color Fire = new(1f, .48f, .24f), Ice = new(.47f, .83f, 1f);
 
         private C3CostStageController stage;
@@ -61,7 +64,7 @@ namespace JumpJumpJumpJump.ChapterC
             cardScale = cards[0].root.localScale;
             var font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Noto Sans CJK KR", "Arial" }, 34);
             if (!font) return;
-            health.font = cost.font = banner.font = font;
+            health.font = turns.font = cost.font = banner.font = font;
             foreach (var card in cards) card.title.font = card.note.font = font;
         }
 
@@ -98,6 +101,8 @@ namespace JumpJumpJumpJump.ChapterC
             DrawChick(frame, phase);
             DrawScreen(frame, phase);
             Follow(map, frame, arenaScene, cut);
+            // 카메라가 자리를 잡은 뒤 보스 체력 막대 바로 위에 놓습니다.
+            if (turns.enabled) turns.rectTransform.position = (Vector2)stageCamera.WorldToScreenPoint(bossBar.position + Vector3.up * .45f);
         }
 
         private void DrawMap(C3CostLayout map, in C3CostFrame frame)
@@ -168,23 +173,23 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void DrawArrows(C3CostLayout map, in C3CostFrame frame)
         {
-            int count = 0;
+            int lines = 0, used = 0;
             bool active = frame.mode == C3CostMode.Map && frame.zone >= 0 && frame.zone < map.lanes.Length;
-            aimLine.enabled = active;
-            if (active)
+            for (int l = 0; active && l < map.lanes.Length && lines < aimLines.Length; l++)
             {
-                var lane = map.lanes[frame.zone];
+                var lane = map.lanes[l];
+                if (lane.zone != map.lanes[frame.zone].zone) continue;
                 float elapsed = (shownClock - frame.zoneClock) * C3CostLayout.Tick;
-                count = C3CostLayout.Arrows(lane, elapsed, tips);
-                aimLine.transform.position = map.transform.position + new Vector3((lane.startX + lane.endX) * .5f, lane.height, 0);
-                aimLine.size = new Vector2(lane.startX - lane.endX, .05f);
-                aimLine.color = new Color(1, .31f, .48f, elapsed < C3CostLayout.ArrowDelay ? .45f + .4f * Mathf.PingPong(elapsed * 5, 1) : .28f);
+                var line = aimLines[lines++];
+                line.transform.position = map.transform.position + new Vector3((lane.startX + lane.endX) * .5f, lane.height, 0);
+                line.size = new Vector2(lane.startX - lane.endX, .05f);
+                line.color = new Color(1, .31f, .48f, elapsed < C3CostLayout.ArrowDelay ? .45f + .4f * Mathf.PingPong(elapsed * 5, 1) : .28f);
+                int count = C3CostLayout.Arrows(lane, elapsed, tips);
+                for (int i = 0; i < count && used < arrows.Length; i++, used++)
+                    arrows[used].transform.position = map.transform.position + (Vector3)tips[i] + Vector3.right * (C3CostLayout.ArrowLength * .5f);
             }
-            for (int i = 0; i < arrows.Length; i++)
-            {
-                arrows[i].enabled = i < count;
-                if (i < count) arrows[i].transform.position = map.transform.position + (Vector3)tips[i] + Vector3.right * (C3CostLayout.ArrowLength * .5f);
-            }
+            for (int i = 0; i < aimLines.Length; i++) aimLines[i].enabled = i < lines;
+            for (int i = 0; i < arrows.Length; i++) arrows[i].enabled = i < used;
         }
 
         private void DrawBoss(C3CostLayout map, in C3CostFrame frame, bool arenaScene)
@@ -219,8 +224,11 @@ namespace JumpJumpJumpJump.ChapterC
 
             bool bar = frame.mode is C3CostMode.Choose or C3CostMode.Strike && run <= 0;
             bossBar.gameObject.SetActive(bar);
+            turns.enabled = bar && !frame.opening;
             if (!bar) return;
             bossBar.position = home + Vector3.up * 4.5f;
+            turns.text = $"남은 턴 {frame.turnsLeft}";
+            turns.color = frame.turnsLeft > 1 ? TurnTint : LastTurnTint;
             float left = frame.bossHealth / (float)C3CostStageController.BossHealth, before = bossBarFill.localScale.x;
             bossBarFill.localScale = new Vector3(frame.mode == C3CostMode.Choose ? left : Mathf.MoveTowards(before, left, Time.deltaTime * 1.5f), 1, 1);
         }
@@ -277,14 +285,16 @@ namespace JumpJumpJumpJump.ChapterC
                 cards[i].root.localRotation = Quaternion.Euler(0, 0, wrong ? Mathf.Sin(Time.time * 60) * 3 : 0);
             }
 
-            banner.text = phase == SharedGamePhase.Retrying ? frame.health == 0 ? "체력이 모두 사라졌다! 처음부터 다시" : "처음부터 다시"
+            banner.text = phase == SharedGamePhase.Retrying ? frame.health == 0 ? "체력이 모두 사라졌다! 처음부터 다시"
+                    : frame.turnsLeft == 0 ? $"{C3CostStageController.TurnLimit}턴 안에 쓰러뜨려야 한다! 처음부터 다시" : "처음부터 다시"
                 : frame.mode switch
                 {
-                    C3CostMode.Survey when shown < C3CostStageController.SurveyTicks - C3CostStageController.ZoomTicks => "코스트를 모아 보스를 공격하자!",
-                    C3CostMode.Hurt => "체력 -1",
+                    C3CostMode.Survey when shown < C3CostStageController.SurveyTicks - C3CostStageController.ZoomTicks => $"코스트를 모아 보스를 공격하자! 남은 턴 {frame.turnsLeft}",
+                    C3CostMode.Hurt => frame.dropped > 0 ? $"체력 -1, 모은 코스트 {frame.dropped}개를 잃었다!" : "체력 -1",
                     C3CostMode.Choose => frame.wrongUntil > frame.tick ? "코스트가 부족하다!"
-                        : frame.opening ? "코스트가 없다! 초록 점프로 주먹부터 날려 보자" : "공격을 고르자! 자기 색의 점프로 선택",
+                        : frame.opening ? "코스트가 없다! 초록 점프로 주먹부터 날려 보자" : "자기 색 점프로 공격을 고르자!",
                     C3CostMode.Strike when frame.opening && shown >= C3CostStageController.FleeTick => "보스가 도망간다! 쫓아가자",
+                    C3CostMode.Strike when frame.turnsLeft == 0 && frame.bossHealth > 0 && shown >= C3CostStageController.FleeTick => "보스를 놓쳤다!",
                     C3CostMode.Victory or C3CostMode.Done => "보스를 쓰러뜨렸다!",
                     _ => ""
                 };
