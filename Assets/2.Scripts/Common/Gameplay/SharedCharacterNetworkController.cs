@@ -370,7 +370,7 @@ namespace JumpJumpJumpJump.Networking
         {
             if (!IsServer || !IsSpawned) return;
             AdvanceInputWindow();
-            inputGate.ClearPressed();
+            Colors.ClearPressed();
         }
 
         // 권한 회복·재시작 전에 보낸 지연 입력을 무효화합니다.
