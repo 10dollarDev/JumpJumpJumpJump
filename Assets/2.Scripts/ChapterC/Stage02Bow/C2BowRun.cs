@@ -11,7 +11,6 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal const int Spacing = 42;
         private const int CartHalf = 23, CartHeight = 58, TargetRadius = 22, RefillRadius = 19;
-        private const float LaunchSpeed = 17.2f;
         // 뜬 직후의 접촉 때문에 한 번 더 뛰지 않게 기존 수레와 같은 간격을 둡니다.
         private const double JumpGap = .11;
         private static double Step => UnityEngine.Time.fixedDeltaTime;
@@ -19,13 +18,16 @@ namespace JumpJumpJumpJump.ChapterC
         internal sealed class Rail
         {
             internal readonly Vector2[] Points;
-            internal readonly int Next;
-            internal readonly bool Upper, Launch;
+            internal readonly bool Upper;
+            internal readonly float Launch, LaunchPace;
+            private readonly int on, off;
             internal double Left => Points[0].x;
             internal double Right => Points[^1].x;
 
-            internal Rail(Vector2[] points, int next, bool upper, bool launch)
-                => (Points, Next, Upper, Launch) = (points, next, upper, launch);
+            internal Rail(Vector2[] points, bool upper, float launch, float launchPace, int on, int off)
+                => (Points, Upper, Launch, LaunchPace, this.on, this.off) = (points, upper, launch, launchPace, on, off);
+
+            internal bool Open(int hits) => C2BowLayout.Open(on, off, hits);
 
             internal double Height(double x)
             {
@@ -53,10 +55,10 @@ namespace JumpJumpJumpJump.ChapterC
         {
             internal double StartX, Finish, LavaBase;
             internal Rail[] Rails;
-            internal (int track, float left, float right, float clearance, float taper)[] Roofs;
+            internal (int track, float left, float right, float clearance, float taper, int on)[] Roofs;
             internal (int track, float x, float radius)[] Blocks;
             internal Trap[] Traps;
-            internal (Vector2 at, int color, int block, int trap)[] Targets;
+            internal (Vector2 at, int color)[] Targets;
             internal Vector2[] Refills;
             internal C2BowLayout Layout;
 
@@ -76,7 +78,8 @@ namespace JumpJumpJumpJump.ChapterC
                 return before.Height(x);
             }
 
-            internal double Ceiling(double x)
+            // 과녁으로 생기는 천장은 맞힌 과녁을 넘겨야 셈에 들어갑니다.
+            internal double Ceiling(double x, int hits = 0)
             {
                 double y = Route(x) - 390 + Sin(x / 170) * 9 + Sin(x / 61) * 5;
                 foreach (Rail r in Rails)
@@ -87,6 +90,7 @@ namespace JumpJumpJumpJump.ChapterC
                 }
                 foreach (var roof in Roofs)
                 {
+                    if (!C2BowLayout.Open(roof.on, -1, hits)) continue;
                     double outside = Max(0, Max(roof.left - x, x - roof.right));
                     if (outside > roof.taper) continue;
                     double t = roof.taper == 0 ? 1 : 1 - outside / roof.taper;
@@ -139,7 +143,7 @@ namespace JumpJumpJumpJump.ChapterC
             walkSpeed = physics.Move.MoveSpeed / Unit;
             X = CameraX = map.StartX;
             Y = map.Rails[0].Height(X) - 1;
-            Speed = 315;
+            Speed = map.Layout.minimum;
             Lava = map.LavaBase;
             due = new double[map.Traps.Length];
         }
@@ -206,21 +210,21 @@ namespace JumpJumpJumpJump.ChapterC
             if (Grounded)
             {
                 Rail r = Map.Rails[RailIndex];
-                if (!r.Launch) launched = false;
+                if (r.Launch == 0) launched = false;
                 double target = Clamp(layout.cruise + r.Slope(X) * layout.slopeInfluence, layout.minimum, layout.maximum);
                 Speed = Clamp(Speed + (target - Speed) * (layout.slopeResponse * Step), layout.minimum, layout.maximum);
                 if (!Pursued && RailIndex == 1)
                 {
                     Pursued = true;
-                    CollapseX = X - 500;
+                    CollapseX = X - 500 * Pace;
                     lastStone = (Floor(CollapseX / Spacing) - 5.5) * Spacing;
                 }
-                if (r.Launch && !launched && X + CartHalf >= r.Right)
+                if (r.Launch > 0 && !launched && X + CartHalf >= r.Right)
                 {
                     // 스프링은 저절로 튀고 점프권을 쓰지 않습니다.
                     launched = true;
-                    actor.Jump.Bounce(LaunchSpeed);
-                    Speed = Max(620, Speed);
+                    actor.Jump.Bounce(r.Launch);
+                    Speed = Max(r.LaunchPace, Speed);
                     Launches++;
                     Grounded = false;
                     RailIndex = -1;
@@ -232,7 +236,7 @@ namespace JumpJumpJumpJump.ChapterC
             actor.Travel(1, (Speed + catchup) / walkSpeed);
         }
 
-        // 떠 있는 동안 같은 색 점프로 몸이 닿아야 맞습니다. 맞히면 이어진 위협을 없애고 쓴 점프권을 돌려줍니다.
+        // 떠 있는 동안 같은 색 점프로 몸이 닿아야 맞습니다. 맞히면 앞길이 바뀌고 네 명의 점프권이 1개로 찹니다.
         private void HitTargets()
         {
             if (Grounded) return;
@@ -240,35 +244,21 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 var target = Map.Targets[i];
                 if ((Hits >> i & 1) != 0 || target.color >= 0 && target.color != flightColor) continue;
-                if (target.trap >= 0 && (Broken >> target.trap & 1) != 0) continue;
                 if (!Touches(target.at.x, target.at.y, TargetRadius)) continue;
                 Hits |= 1 << i;
                 HitTick = Tick;
                 HitIndex = i;
-                if (target.trap >= 0) Moving.RemoveAll(h => h.Index == target.trap);
-                if (target.color >= 0) actor.Permissions.TryRecover(false, (JumpPlayerColor)target.color);
+                layout.OpenRoads(Hits);
+                if (target.color >= 0) actor.Permissions.RecoverMissing(-1);
             }
-        }
-
-        private bool ShotTrap(int trap)
-        {
-            for (int i = 0; i < Map.Targets.Length; i++)
-                if (Map.Targets[i].trap == trap && (Hits >> i & 1) != 0) return true;
-            return false;
-        }
-
-        private bool ShotBlock(int block)
-        {
-            for (int i = 0; i < Map.Targets.Length; i++)
-                if (Map.Targets[i].block == block && (Hits >> i & 1) != 0) return true;
-            return false;
         }
 
         private void Collect()
         {
             for (int i = 0; i < Map.Refills.Length; i++)
             {
-                if (Grounded && RailIndex != layout.refillTracks[i]) continue;
+                int track = layout.refillTracks[i];
+                if (Grounded && RailIndex != track || !Map.Rails[track].Open(Hits)) continue;
                 bool touching = JumpPermissionPickup.OverlapsBox(X, Y, CartHalf, CartHeight, Map.Refills[i], RefillRadius, RefillRadius);
                 JumpPermissionPickup.CollectOnce(actor.Permissions, ref Collected, i, touching, null);
             }

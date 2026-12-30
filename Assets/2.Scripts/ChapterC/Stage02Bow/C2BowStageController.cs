@@ -10,7 +10,7 @@ namespace JumpJumpJumpJump.ChapterC
 {
     internal struct C2BowFrame : INetworkSerializable, IEquatable<C2BowFrame>
     {
-        public int tick, attempt, broken, spawned, triggered, hits, hitTick, hitIndex;
+        public int tick, attempt, spawned, triggered, hits, hitTick, hitIndex;
         public ulong refills;
         public float x, y, cameraX, front, lava, angle;
         public bool pursued, grounded;
@@ -25,7 +25,6 @@ namespace JumpJumpJumpJump.ChapterC
         {
             s.SerializeValue(ref tick);
             s.SerializeValue(ref attempt);
-            s.SerializeValue(ref broken);
             s.SerializeValue(ref spawned);
             s.SerializeValue(ref triggered);
             s.SerializeValue(ref hits);
@@ -73,7 +72,7 @@ namespace JumpJumpJumpJump.ChapterC
         public bool Equals(C2BowFrame other) => tick == other.tick && attempt == other.attempt && result == other.result;
     }
 
-    // 점프권 없이 수레에 타서 활을 얻고, 색 과녁을 맞히며 무너지는 광산을 빠져나갑니다.
+    // 점프권 없이 수레에 타서 활을 얻고, 색 과녁을 맞혀 길을 바꾸며 무너지는 광산을 빠져나갑니다.
     [DefaultExecutionOrder(100)]
     public sealed class C2BowStageController : WeaponStageController
     {
@@ -110,10 +109,10 @@ namespace JumpJumpJumpJump.ChapterC
         private protected override void Run()
         {
             if (run == null || run.Result != Outcome.Running) return;
-            int triggered = run.Triggered, strikes = run.Strikes, launches = run.Launches, hits = run.Hits;
+            int triggered = run.Triggered, launches = run.Launches, hits = run.Hits;
             run.Advance();
             if (triggered != run.Triggered) actor.Permissions.PlayApprovedEffect(SoundIds.Warning);
-            if (strikes != run.Strikes || hits != run.Hits || run.LastBump == run.Tick)
+            if (hits != run.Hits || run.LastBump == run.Tick)
                 actor.Permissions.PlayApprovedEffect(SoundIds.Collision);
             if (launches != run.Launches) actor.Permissions.PlayApprovedEffect(SoundIds.Spring);
             state.Value = Snapshot();
@@ -129,7 +128,7 @@ namespace JumpJumpJumpJump.ChapterC
         {
             var f = new C2BowFrame
             {
-                tick = run.Tick, attempt = attempt, broken = run.Broken, spawned = run.Spawned, triggered = run.Triggered,
+                tick = run.Tick, attempt = attempt, spawned = run.Spawned, triggered = run.Triggered,
                 hits = run.Hits, hitTick = run.HitTick, hitIndex = run.HitIndex, refills = run.Collected,
                 x = (float)run.X, y = (float)run.Y, cameraX = (float)run.CameraX, front = (float)run.CollapseX,
                 lava = (float)run.Lava, angle = (float)run.Angle * Mathf.Rad2Deg, pursued = run.Pursued,

@@ -4,23 +4,22 @@ using static JumpJumpJumpJump.ChapterC.C2BowLayout;
 
 namespace JumpJumpJumpJump.ChapterC
 {
-    // 무너지는 천장, 돌, 불덩이와 마주 오는 수레입니다.
+    // 무너지는 천장, 돌, 불덩이와 마주 오는 수레입니다. 아직 없는 길의 위협은 나타나지 않습니다.
     internal sealed partial class C2BowRun
     {
         internal readonly struct Trap
         {
             internal readonly Danger Kind;
             internal readonly int Track;
-            internal readonly double Cue, X, Y, Delay, Speed, Left, Right;
-            internal Trap(Danger kind, int track, double cue, double x, double y, double delay, double speed, double left, double right)
-                => (Kind, Track, Cue, X, Y, Delay, Speed, Left, Right) = (kind, track, cue, x, y, delay, speed, left, right);
+            internal readonly double Cue, X, Y, Delay, Speed;
+            internal Trap(Danger kind, int track, double cue, double x, double y, double delay, double speed)
+                => (Kind, Track, Cue, X, Y, Delay, Speed) = (kind, track, cue, x, y, delay, speed);
         }
 
         internal sealed class Hazard
         {
             internal int Index, Track;
             internal double X, Y, Vy, Angle, Age;
-            internal bool Landed;
         }
 
         internal struct Fragment
@@ -32,28 +31,28 @@ namespace JumpJumpJumpJump.ChapterC
         internal readonly List<Hazard> Moving = new(4);
         internal readonly List<Fragment> Debris = new(95);
         private readonly List<Fragment> splinters = new(6);
-        // 시작한 함정, 나타난 함정, 끊긴 레일의 비트입니다.
+        // 시작한 함정과 나타난 함정의 비트입니다.
         internal int Triggered { get; private set; }
         internal int Spawned { get; private set; }
-        internal int Broken { get; private set; }
-        internal int Strikes { get; private set; }
         private readonly double[] due;
         private double lastStone;
         private uint seed = 41722;
 
         // 화면 밖에서만 빨라지고, 보이는 동안에는 일정한 속도로 무너집니다.
-        internal const double Behind = 595, ViewWidth = 35.2 / Unit;
+        internal const float CameraSize = 5.5f;
+        internal const double Behind = 80.68 * CameraSize, ViewWidth = 4.773 * CameraSize / Unit;
+        // 추격은 수레의 기본 속도에 맞춰 함께 느려집니다. 560은 처음 추격을 맞춘 속도입니다.
+        private double Pace => layout.cruise / 560;
         internal double CameraLeft => Min(CameraX - Behind, Map.Finish + 170 - ViewWidth);
 
         private double ChaseSpeed()
         {
-            double hidden = CameraLeft - CollapseX - 215;
-            const double visible = 530;
+            double hidden = CameraLeft - CollapseX - 215 * Pace, visible = 530 * Pace;
             if (hidden <= 0) return visible;
             double current = RailIndex >= 0 ? Map.Rails[RailIndex].Slope(X) : (Map.Route(X + 80) - Map.Route(X - 80)) / 160;
             double upcoming = Min((Map.Route(X + 430) - Map.Route(X + 100)) / 330, (Map.Route(X + 820) - Map.Route(X + 430)) / 390);
             int target = current < -.12 || upcoming < -.12 ? 500 : current > .13 ? 1100 : 940;
-            double catchup = Clamp(Speed + (X - CollapseX - target) * 1.5, 270, 1030);
+            double catchup = Clamp(Speed + (X - CollapseX - target * Pace) * 1.5, 270 * Pace, 1030 * Pace);
             return Mix(visible, catchup, Clamp(hidden / 85, 0, 1));
         }
 
@@ -119,11 +118,10 @@ namespace JumpJumpJumpJump.ChapterC
 
         private bool TouchesBlock()
         {
-            for (int b = 0; b < Map.Blocks.Length; b++)
+            foreach (var block in Map.Blocks)
             {
-                var block = Map.Blocks[b];
-                if (Abs(X - block.x) > CartHalf + 47 || ShotBlock(b)) continue;
                 Rail r = Map.Rails[block.track];
+                if (Abs(X - block.x) > CartHalf + 47 || !r.Open(Hits)) continue;
                 for (int i = -1; i <= 1; i++)
                 {
                     double x = block.x + i * 19, size = block.radius * (i < 0 ? .66 : i == 0 ? 1 : .69);
@@ -139,7 +137,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 Trap t = Map.Traps[i];
                 int bit = 1 << i;
-                if (ShotTrap(i)) continue;
+                if (!Map.Rails[t.Track].Open(Hits)) continue;
                 if ((Triggered & bit) == 0 && X >= t.Cue)
                 {
                     Triggered |= bit;
@@ -166,10 +164,6 @@ namespace JumpJumpJumpJump.ChapterC
             var h = new Hazard { Index = i, Track = t.Track, X = t.X };
             switch (t.Kind)
             {
-                case Danger.FallingRock:
-                    h.Y = Map.Ceiling(h.X) + 16;
-                    h.Vy = 480;
-                    break;
                 case Danger.Fire:
                     h.Y = Lava - 17;
                     h.Vy = -Sqrt(2000 * Max(25, h.Y - t.Y));
@@ -195,38 +189,13 @@ namespace JumpJumpJumpJump.ChapterC
                     alive = h.X >= rail.Left && h.X > CollapseX;
                     hit = alive && Rectangle(h.X, h.Y, 24, 34);
                     return alive;
-                case Danger.Fire:
+                default:
                     h.Age += Step;
                     h.Vy += 1000 * Step;
                     h.Y += h.Vy * Step;
                     alive = h.Age < 3.2 && !(h.Vy > 0 && h.Y + 17 >= Lava);
                     hit = alive && Touches(h.X, h.Y, 17);
                     return alive;
-                default:
-                    h.Vy = Min(900, h.Vy + 1250 * Step);
-                    h.Y += h.Vy * Step;
-                    h.Angle -= Step * 2;
-                    if (!h.Landed && h.Y + 25 >= rail.Height(h.X))
-                    {
-                        h.Landed = true;
-                        BreakTrack(h.Index, trap);
-                    }
-                    alive = h.Y - 25 < Lava;
-                    hit = alive && Touches(h.X, h.Y, 25);
-                    return alive;
-            }
-        }
-
-        private void BreakTrack(int i, in Trap gap)
-        {
-            Broken |= 1 << i;
-            Strikes++;
-            layout.traps[i].gap.enabled = false;
-            for (double px = gap.Left + 9; px < gap.Right; px += 18)
-            {
-                double y = Map.Rails[gap.Track].Height(px);
-                Debris.Add(new Fragment { X = px, Y = y, Size = 9, Vy = -90 - (px - gap.Left) % 47 });
-                Debris.Add(new Fragment { X = px + 6, Y = y + 12, Size = 13, Vy = 65 + (gap.Right - px) % 85 });
             }
         }
     }

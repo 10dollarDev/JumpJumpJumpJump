@@ -13,13 +13,13 @@ namespace JumpJumpJumpJump.ChapterC
         public Camera stageCamera;
         public Sprite[] chickRun;
         public Sprite chickJump;
-        [Tooltip("위에서 떨어져 병아리가 들고 다니는 활")] public SpriteRenderer bow;
-        [Tooltip("과녁을 맞히면 이어진 위협으로 날아가는 화살")] public SpriteRenderer arrow;
+        [Tooltip("길 위에 있다가 병아리가 들고 다니는 활")] public SpriteRenderer bow;
+        [Tooltip("과녁을 맞히면 바뀌는 길로 날아가는 화살")] public SpriteRenderer arrow;
 
         [Header("화면")]
         public Text banner;
 
-        private const float CameraSize = 7.375f, BowDrop = .35f, BowCaught = 1.05f, ArrowFlight = .22f, Tick = .02f;
+        private const float CameraSize = C2BowRun.CameraSize, BannerSeconds = 1.5f, ArrowFlight = .22f, Tick = .02f;
 
         private C2BowLayout layout;
         private C2BowRun.Course course;
@@ -27,13 +27,13 @@ namespace JumpJumpJumpJump.ChapterC
         private Sprite idle, stone, scrap;
         private float depth;
         private Vector2[] tileCenters;
-        private int[] tileKeys, tileGaps;
+        private int[] tileKeys, tileTracks;
         private readonly bool[] missing = new bool[32768];
 
         private (Vector3 at, Quaternion turn)[] waiting;
 
         private int shownAttempt = -1, shownDebris;
-        private float x, y, angle, look, front, cameraX, clock;
+        private float x, y, angle, look, ground, front, cameraX, clock, caughtAt;
 
         internal void Bind(C2BowRun.Course map, SpriteRenderer actor)
         {
@@ -50,15 +50,12 @@ namespace JumpJumpJumpJump.ChapterC
             waiting = Array.ConvertAll(layout.traps, t => (t.art.transform.position, t.art.transform.rotation));
             tileCenters = Array.ConvertAll(layout.railTiles, layout.Draft);
             tileKeys = new int[tileCenters.Length];
-            tileGaps = new int[tileCenters.Length];
+            tileTracks = new int[tileCenters.Length];
             for (int i = 0; i < tileKeys.Length; i++)
             {
                 int track = Array.FindIndex(layout.tracks, t => t.root == layout.railTiles[i].parent);
-                double middle = tileCenters[i].x;
-                tileKeys[i] = C2BowRun.Tile(track, middle);
-                for (int j = 0; j < map.Traps.Length; j++)
-                    if (map.Traps[j].Track == track && middle > map.Traps[j].Left && middle < map.Traps[j].Right)
-                        tileGaps[i] |= 1 << j;
+                tileTracks[i] = track;
+                tileKeys[i] = C2BowRun.Tile(track, tileCenters[i].x);
             }
         }
 
@@ -80,23 +77,29 @@ namespace JumpJumpJumpJump.ChapterC
             float tilt = f.grounded ? f.angle : Mathf.Clamp(f.angle, -16, 16);
             angle = snap ? tilt : Mathf.LerpAngle(angle, tilt, 1 - Mathf.Exp(-17 * dt));
 
-            PlaceCamera(dt, snap);
+            PlaceCamera(f.grounded, dt, snap);
             DrawCart(f);
             DrawBow(f);
-            DrawTargets(f);
-            DrawTrack(f);
+            // 새 길은 화살이 닿는 순간에 보입니다.
+            int roads = f.hits;
+            if (f.hitIndex >= 0 && (clock - f.hitTick) * Tick < ArrowFlight) roads &= ~(1 << f.hitIndex);
+            DrawTargets(f, roads);
+            DrawTrack(f, roads);
             DrawHazards(f);
             DrawDebris(f);
         }
 
         // 수레를 화면 왼쪽에 두고, 앞 레일의 높낮이에 맞춰 조금 위아래를 봅니다.
-        private void PlaceCamera(float dt, bool snap)
+        // 떠 있는 동안에는 절반만 따라 올라가 내려앉을 레일이 화면 아래로 사라지지 않게 합니다.
+        private void PlaceCamera(bool grounded, float dt, bool snap)
         {
             stageCamera.orthographicSize = CameraSize;
             float height = CameraSize * 2 / Unit, width = height * stageCamera.aspect;
             float ahead = Mathf.Clamp((float)(course.Route(x + 155) - course.Route(x)) * .32f, -42, 42);
             look = snap ? ahead : Mathf.Lerp(look, ahead, 1 - Mathf.Exp(-19 * dt));
-            Vector3 at = layout.World(Mathf.Min(cameraX + width * .09f, (float)course.Finish + 170 - width / 2), y - height * .04f + look);
+            if (snap) ground = y;
+            else if (grounded || y > ground) ground = Mathf.Lerp(ground, y, 1 - Mathf.Exp(-12 * dt));
+            Vector3 at = layout.World(Mathf.Min(cameraX + width * .09f, (float)course.Finish + 170 - width / 2), (y + ground) / 2 - height * .04f + look);
             at.z = depth;
             stageCamera.transform.position = at;
         }
@@ -115,42 +118,45 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void DrawBow(in C2BowFrame f)
         {
-            float t = clock * Tick, fall = Mathf.InverseLerp(BowDrop, BowCaught, t);
+            // 수레가 저절로 날아가는 길 위에 있어 지나치면 반드시 얻습니다.
+            bool caught = f.attempt > 0 && x >= layout.Draft(layout.bow).x;
+            if (!caught) caughtAt = clock;
             Quaternion tilt = Quaternion.Euler(0, 0, angle);
             Vector3 hand = layout.minecart.position + tilt * new Vector3(20 * Unit, 42 * Unit, 0);
-            bow.enabled = f.attempt > 0 && t >= BowDrop;
-            bow.transform.SetPositionAndRotation(hand + Vector3.up * ((1 - fall * fall) * 7), tilt);
-            banner.text = t >= BowCaught && t < BowCaught + 1.5f ? "활을 얻었다!" : "";
+            bow.enabled = true;
+            if (caught) bow.transform.SetPositionAndRotation(hand, tilt);
+            else bow.transform.SetPositionAndRotation(layout.bow.position + Vector3.up * (Mathf.Sin(clock * .1f) * .08f), Quaternion.identity);
+            banner.text = caught && (clock - caughtAt) * Tick < BannerSeconds ? "활을 얻었다!" : "";
 
             arrow.enabled = false;
             if (f.hitIndex < 0) return;
             var target = layout.targets[f.hitIndex];
             float flown = (clock - f.hitTick) * Tick / ArrowFlight;
-            Vector3 goal = target.block >= 0 ? layout.blocks[target.block].anchor.position + Vector3.up * (22 * Unit)
-                : layout.traps[target.trap].art.transform.position;
             if (flown < 0 || flown >= 1) return;
             arrow.enabled = true;
-            Vector3 way = goal - target.body.position;
+            Vector3 way = target.goal.position - target.body.position;
             arrow.transform.SetPositionAndRotation(target.body.position + way * flown,
                 Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg));
         }
 
-        private void DrawTargets(in C2BowFrame f)
+        private void DrawTargets(in C2BowFrame f, int roads)
         {
             for (int i = 0; i < layout.targets.Length; i++)
             {
                 var target = layout.targets[i];
-                bool hit = (f.hits >> i & 1) != 0, flying = i == f.hitIndex && (clock - f.hitTick) * Tick < ArrowFlight;
-                // 이어진 위협이 이미 떨어졌으면 맞힐 것이 없습니다.
-                bool useless = target.trap >= 0 && (f.broken >> target.trap & 1) != 0;
-                Visible(target.body.gameObject, !hit && !useless);
-                Visible(target.link, !hit && !useless);
-                if (target.block >= 0) Visible(layout.blocks[target.block].anchor.gameObject, !hit || flying);
+                bool hit = (f.hits >> i & 1) != 0;
+                Visible(target.body.gameObject, !hit);
+                Visible(target.link, !hit);
             }
-            for (int i = 0; i < layout.refills.Length; i++) layout.refills[i].enabled = (f.refills >> i & 1) == 0;
+            // 돌과 회복은 놓여 있는 길이 있을 때만 보입니다.
+            foreach (var block in layout.blocks) Visible(block.anchor.gameObject, course.Rails[block.track].Open(roads));
+            for (int i = 0; i < layout.refills.Length; i++)
+                layout.refills[i].enabled = (f.refills >> i & 1) == 0 && course.Rails[layout.refillTracks[i]].Open(roads);
+            foreach (var roof in layout.roofs)
+                if (roof.art) Visible(roof.art, Open(roof.on, -1, roads));
         }
 
-        private void DrawTrack(in C2BowFrame f)
+        private void DrawTrack(in C2BowFrame f, int roads)
         {
             layout.lava.position = layout.World(x, f.attempt > 0 ? f.lava : course.LavaBase);
             Visible(layout.front.gameObject, f.pursued);
@@ -158,7 +164,7 @@ namespace JumpJumpJumpJump.ChapterC
             foreach (ushort key in f.missing) missing[key] = true;
             for (int i = 0; i < tileKeys.Length; i++)
             {
-                bool gone = missing[tileKeys[i]] || (tileGaps[i] & f.broken) != 0
+                bool gone = missing[tileKeys[i]] || !course.Rails[tileTracks[i]].Open(roads)
                     || f.pursued && tileCenters[i].x < cameraX - C2BowRun.Behind - 200;
                 Visible(layout.railTiles[i].gameObject, !gone);
             }
@@ -167,22 +173,15 @@ namespace JumpJumpJumpJump.ChapterC
                 Visible(roof.gameObject, !f.pursued || roof.localPosition.x > front - 10);
         }
 
-        private bool Shot(int hits, int trap)
-        {
-            for (int i = 0; i < layout.targets.Length; i++)
-                if (layout.targets[i].trap == trap && (hits >> i & 1) != 0) return true;
-            return false;
-        }
-
         private void DrawHazards(in C2BowFrame f)
         {
             for (int i = 0; i < layout.traps.Length; i++)
             {
                 var trap = layout.traps[i];
-                // 돌과 수레는 움직이기 전에도 제자리에 보입니다.
-                trap.art.enabled = trap.kind != Danger.Fire && (f.spawned >> i & 1) == 0 && !Shot(f.hits, i);
+                // 마주 오는 수레는 움직이기 전에도 제자리에 보입니다.
+                trap.art.enabled = trap.kind != Danger.Fire && (f.spawned >> i & 1) == 0;
                 if (trap.art.enabled) trap.art.transform.SetPositionAndRotation(waiting[i].at, waiting[i].turn);
-                trap.warning.enabled = trap.kind != Danger.FallingRock && (f.triggered >> i & 1) != 0 && (f.spawned >> i & 1) == 0;
+                trap.warning.enabled = (f.triggered >> i & 1) != 0 && (f.spawned >> i & 1) == 0;
             }
             foreach (Vector4 h in f.hazards)
             {

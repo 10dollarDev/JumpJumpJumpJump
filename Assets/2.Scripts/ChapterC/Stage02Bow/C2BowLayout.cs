@@ -8,16 +8,18 @@ namespace JumpJumpJumpJump.ChapterC
     public sealed class C2BowLayout : MonoBehaviour
     {
         public const float Unit = 6.72f / 230f;
-        public enum Danger { FallingRock, Fire, Cart }
+        public enum Danger { Fire, Cart }
 
         [Serializable] public sealed class Track
         {
             public Transform root;
             public Transform[] points;
-            [Tooltip("이어지는 레일 번호. 없으면 -1")] public int next = -1;
-            [Tooltip("갈림길의 위쪽 길")] public bool upper;
-            [Tooltip("끝에서 수레를 저절로 띄움")] public bool launch;
-            [Tooltip("왼쪽부터 이어지는 충돌선. 보통은 하나")] public EdgeCollider2D[] edges;
+            [Tooltip("같은 자리에 기본 길이 따로 있는 갈림길")] public bool upper;
+            [Tooltip("끝에서 수레를 저절로 띄우는 힘. 0이면 띄우지 않음")] public float launch;
+            [Tooltip("저절로 뜬 뒤의 최소 속도")] public float launchPace;
+            [Tooltip("이 과녁을 맞혀야 생기는 길. 없으면 -1")] public int on = -1;
+            [Tooltip("이 과녁을 맞히면 사라지는 길. 없으면 -1")] public int off = -1;
+            public EdgeCollider2D edge;
         }
 
         [Serializable] public sealed class Roof
@@ -26,6 +28,9 @@ namespace JumpJumpJumpJump.ChapterC
             public Transform left, right;
             [Tooltip("레일에서 천장까지의 높이")] public float clearance;
             [Tooltip("양 끝에서 원래 천장으로 이어지는 길이")] public float taper;
+            [Tooltip("이 과녁을 맞혀야 생기는 천장. 없으면 -1")] public int on = -1;
+            [Tooltip("과녁으로 생기는 천장의 충돌선과 그림")] public EdgeCollider2D edge;
+            public GameObject art;
         }
 
         [Serializable] public sealed class Block
@@ -42,7 +47,6 @@ namespace JumpJumpJumpJump.ChapterC
             [Tooltip("수레가 이 자리를 지나면 시작")] public Transform cue;
             public Transform source;
             public float delay, speed;
-            [Tooltip("돌이 떨어지면 사라지는 레일")] public EdgeCollider2D gap;
             public SpriteRenderer warning, art;
         }
 
@@ -50,12 +54,12 @@ namespace JumpJumpJumpJump.ChapterC
         {
             [Tooltip("수레가 닿아야 하는 자리와 그림")] public Transform body;
             [Tooltip("0 빨강, 1 파랑, 2 노랑, 3 초록, -1 아무 비행")] public int color = -1;
-            [Tooltip("맞히면 사라지는 돌 번호. 없으면 -1")] public int block = -1;
-            [Tooltip("맞히면 사라지는 함정 번호. 없으면 -1")] public int trap = -1;
-            [Tooltip("과녁과 위협을 잇는 점선")] public GameObject link;
+            [Tooltip("과녁과 바뀌는 길을 잇는 점선")] public GameObject link;
+            [Tooltip("맞히면 화살이 날아가는 자리")] public Transform goal;
         }
 
         public Transform start, finish, lavaOrigin;
+        [Tooltip("길 위에 놓인 활")] public Transform bow;
         public Track[] tracks;
         public Roof[] roofs;
         public Block[] blocks;
@@ -71,8 +75,8 @@ namespace JumpJumpJumpJump.ChapterC
         public SpriteRenderer[] debris;
 
         [Header("수레 속도 (도안 단위 / 초)")]
-        [Min(1)] public float cruise = 560;
-        [Min(1)] public float minimum = 325, maximum = 880;
+        [Min(1)] public float cruise = 400;
+        [Min(1)] public float minimum = 232, maximum = 628;
         [Min(.1f)] public float slopeResponse = 2.9f;
         [Min(0)] public float slopeInfluence = 850;
 
@@ -84,11 +88,19 @@ namespace JumpJumpJumpJump.ChapterC
         {
             trackByEdge.Clear();
             for (int i = 0; i < tracks.Length; i++)
-                foreach (var edge in tracks[i].edges)
-                {
-                    edge.enabled = true;
-                    trackByEdge.Add(edge, i);
-                }
+                trackByEdge.Add(tracks[i].edge, i);
+            OpenRoads(0);
+        }
+
+        internal static bool Open(int on, int off, int hits)
+            => (on < 0 || (hits >> on & 1) != 0) && (off < 0 || (hits >> off & 1) == 0);
+
+        // 맞힌 과녁에 따라 있는 길과 천장만 단단하게 합니다.
+        internal void OpenRoads(int hits)
+        {
+            foreach (Track track in tracks) track.edge.enabled = Open(track.on, track.off, hits);
+            foreach (Roof roof in roofs)
+                if (roof.edge) roof.edge.enabled = Open(roof.on, -1, hits);
         }
 
         internal Vector3 World(double x, double y) => transform.TransformPoint((float)x, -(float)y, 0);
@@ -103,22 +115,16 @@ namespace JumpJumpJumpJump.ChapterC
         internal C2BowRun.Course Read() => new()
         {
             StartX = Draft(start).x, Finish = Draft(finish).x, LavaBase = Draft(lavaOrigin).y,
-            Rails = Array.ConvertAll(tracks, t => new C2BowRun.Rail(Array.ConvertAll(t.points, Draft), t.next, t.upper, t.launch)),
-            Roofs = Array.ConvertAll(roofs, r => (r.track, Draft(r.left).x, Draft(r.right).x, r.clearance, r.taper)),
+            Rails = Array.ConvertAll(tracks, t => new C2BowRun.Rail(Array.ConvertAll(t.points, Draft), t.upper, t.launch, t.launchPace, t.on, t.off)),
+            Roofs = Array.ConvertAll(roofs, r => (r.track, Draft(r.left).x, Draft(r.right).x, r.clearance, r.taper, r.on)),
             Blocks = Array.ConvertAll(blocks, b => (b.track, Draft(b.anchor).x, b.radius)),
             Refills = Array.ConvertAll(refills, r => Draft(r.transform)),
             Traps = Array.ConvertAll(traps, t =>
             {
                 Vector2 source = Draft(t.source);
-                float left = 0, right = 0;
-                if (t.gap)
-                {
-                    left = Mathf.Round(t.gap.points[0].x);
-                    right = Mathf.Round(t.gap.points[^1].x);
-                }
-                return new C2BowRun.Trap(t.kind, t.track, Draft(t.cue).x, source.x, source.y, t.delay, t.speed, left, right);
+                return new C2BowRun.Trap(t.kind, t.track, Draft(t.cue).x, source.x, source.y, t.delay, t.speed);
             }),
-            Targets = Array.ConvertAll(targets, t => (Draft(t.body), t.color, t.block, t.trap)),
+            Targets = Array.ConvertAll(targets, t => (Draft(t.body), t.color)),
             Layout = this
         };
     }
