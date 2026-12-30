@@ -24,11 +24,11 @@ MonoBehaviour:
     - id: C01_S02
       sceneName: C01_S02
       displayName: 
-      thumbnail: {fileID: 8769247079142405774, guid: 0f26a870b9ab21740922b45821923683, type: 3}
+      thumbnail: {fileID: 0}
     - id: C01_S03
       sceneName: C01_S03
       displayName: 
-      thumbnail: {fileID: 0}
+      thumbnail: {fileID: 8769247079142405774, guid: 0f26a870b9ab21740922b45821923683, type: 3}
     - id: C01_S04
       sceneName: C01_S04
       displayName: 
@@ -101,7 +101,19 @@ MonoBehaviour:
       thumbnail: {fileID: 21300000, guid: c346ce0f9e384809926807587626d907, type: 3}
   - chapterName: Chapter D
     defaultBgm: {fileID: 0}
-    stages: []
+    stages:
+    - id: CD_S01_ChickTower
+      sceneName: CD_S01_ChickTower
+      displayName: D-1 · 병아리 사옥 짓기
+      thumbnail: {fileID: 0}
+    - id: CD_S02_BlockCrew
+      sceneName: CD_S02_BlockCrew
+      displayName: D-2 · 병아리 블록 공사장
+      thumbnail: {fileID: 0}
+    - id: CD_S05_FourTowers
+      sceneName: CD_S05_FourTowers
+      displayName: D-5 · 병아리 합동 사옥
+      thumbnail: {fileID: 0}
   - chapterName: ChapterC Before
     defaultBgm: {fileID: 8300000, guid: 1cc0352d8542e9795f0cfa5a3c31cac2, type: 3}
     stages:

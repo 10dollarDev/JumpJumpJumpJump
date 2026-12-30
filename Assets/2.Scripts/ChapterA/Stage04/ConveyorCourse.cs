@@ -15,7 +15,7 @@ namespace JumpJumpJumpJump.Conveyor
         private struct ViewState : INetworkSerializable, IEquatable<ViewState>
         {
             public int Wave, Frame, Score, Faults, RemainingTicks, ElapsedTicks;
-            public ulong Pending, FirstColors, LaterColors;
+            public ulong Pending, Stomped, FirstColors, LaterColors;
             public bool Ready, Badge, PerfectClear;
 
             public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
@@ -27,6 +27,7 @@ namespace JumpJumpJumpJump.Conveyor
                 serializer.SerializeValue(ref Faults);
                 serializer.SerializeValue(ref RemainingTicks);
                 serializer.SerializeValue(ref Pending);
+                serializer.SerializeValue(ref Stomped);
                 serializer.SerializeValue(ref FirstColors);
                 serializer.SerializeValue(ref LaterColors);
                 serializer.SerializeValue(ref Ready);
@@ -37,7 +38,7 @@ namespace JumpJumpJumpJump.Conveyor
             public bool Equals(ViewState other) => Ready == other.Ready && Wave == other.Wave
                 && PerfectClear == other.PerfectClear
                 && Frame == other.Frame && ElapsedTicks == other.ElapsedTicks && Score == other.Score && Faults == other.Faults
-                && RemainingTicks == other.RemainingTicks && Pending == other.Pending
+                && RemainingTicks == other.RemainingTicks && Pending == other.Pending && Stomped == other.Stomped
                 && FirstColors == other.FirstColors && LaterColors == other.LaterColors && Badge == other.Badge;
 
             // Each packed word holds 21 three-bit assignments: no mark, or one of four players.
@@ -78,12 +79,18 @@ namespace JumpJumpJumpJump.Conveyor
         private readonly Queue<(int slot, bool pressed)> commands = new();
         private SharedCharacterNetworkController character;
         private JumpPermissionManager permissions;
-        private JumpHold hold;
+        private PlayerJump jump;
         private ConveyorStage run;
         private SpriteRenderer[] boxes, colors;
         private double accumulator;
         private float visualFrame;
+        private const float DropSeconds = .38f;
+        private const float BeltSpeed = 1.57f;
+        private const float OriginX = 640f;
+        private ulong previousPending;
+        private readonly List<(SpriteRenderer art, Vector3 start, float time, bool sorted)> drops = new();
         private int visualWave = -1;
+        private int lastTick;
         private int shownScore = -1;
         private int shownFaults;
         private float faultNoticeUntil;
@@ -94,6 +101,7 @@ namespace JumpJumpJumpJump.Conveyor
         {
             character = GetComponent<SharedCharacterNetworkController>();
             permissions = GetComponent<JumpPermissionManager>();
+            jump = GetComponent<PlayerJump>();
             int capacity = 0;
             foreach (var wave in ConveyorLayout.Waves) capacity = Mathf.Max(capacity, wave.Boxes.Length);
             boxes = new SpriteRenderer[capacity];
@@ -121,8 +129,7 @@ namespace JumpJumpJumpJump.Conveyor
         {
             if (!IsServer || character.Phase == SharedGamePhase.Playing) return;
             commands.Clear();
-            run?.ReleaseJumpHold();
-            hold.Reset();
+            run?.CancelJumpHold();
             accumulator = 0;
             if (character.Phase == SharedGamePhase.Loading)
             {
@@ -142,7 +149,10 @@ namespace JumpJumpJumpJump.Conveyor
             if (run == null)
             {
                 if (permissions.PlayerCount < 2 || permissions.PlayerCount > 4) return;
-                SetRun(new ConveyorStage(permissions.PlayerCount));
+                var camera = Camera.main;
+                float right = camera ? camera.transform.position.x + camera.orthographicSize * camera.aspect : 2.35f * 16f / 9f;
+                double edge = OriginX + (right + .1f) / UnitsPerPixel;
+                SetRun(new ConveyorStage(permissions.PlayerCount, jump, Physics2D.gravity.y, edge));
             }
 
             accumulator += Time.fixedDeltaTime;
@@ -218,15 +228,12 @@ namespace JumpJumpJumpJump.Conveyor
                     next = slot;
                     break;
                 }
-                if (!hold.IsHeldBy(slot)) continue;
-                run.ReleaseJumpHold();
-                hold.Reset();
+                run.ReleaseJumpHold(slot);
             }
 
             int wave = run.Wave;
             if (run.Advance(next))
             {
-                hold.Begin(next);
                 permissions.PlayApprovedActionSound(next);
             }
             if (run.Wave != wave) permissions.PlayApprovedEffect(SoundIds.Success);
@@ -243,31 +250,53 @@ namespace JumpJumpJumpJump.Conveyor
             for (int i = 0; i < run.ParcelCount; i++)
             {
                 view.SetColor(i, run.GetColor(i));
-                if (run.GetResult(i) == ParcelResult.Pending) view.Pending |= 1UL << i;
+                var result = run.GetResult(i);
+                if (result == ParcelResult.Pending) view.Pending |= 1UL << i;
+                else if (result == ParcelResult.Stomped) view.Stomped |= 1UL << i;
             }
             state.Value = view;
             permissions.PublishStageBalances(run.Balances);
         }
 
         internal static Vector3 WorldPoint(double x, double y) =>
-            new((float)(x - 640) * UnitsPerPixel, (float)y * UnitsPerPixel, 0);
+            new((float)(x - OriginX) * UnitsPerPixel, (float)y * UnitsPerPixel, 0);
 
         private void LateUpdate()
         {
             ViewState view = state.Value;
-            if (!view.Ready) visualWave = -1;
-            else if (visualWave != view.Wave || view.Frame < visualFrame - 8)
+            if (!view.Ready || view.ElapsedTicks < lastTick)
             {
+                foreach (var drop in drops) Destroy(drop.art.gameObject);
+                drops.Clear();
+                visualWave = -1;
+            }
+            lastTick = view.ElapsedTicks;
+            float elapsed = view.ElapsedTicks * (float)ConveyorStage.TickSeconds;
+            if (view.Ready && (visualWave != view.Wave || view.Frame < visualFrame - 8))
+            {
+                previousPending = 0;
                 visualWave = view.Wave;
                 visualFrame = view.Frame;
             }
-            else visualFrame = Mathf.MoveTowards(visualFrame, view.Frame, Time.deltaTime * 180f);
+            else if (view.Ready) visualFrame = Mathf.MoveTowards(visualFrame, view.Frame, Time.deltaTime * 180f);
 
             ConveyorWave wave = view.Ready ? ConveyorLayout.Waves[view.Wave] : null;
             for (int i = 0; i < boxes.Length; i++)
             {
                 bool exists = wave != null && i < wave.Boxes.Length;
                 bool visible = exists && (view.Pending & (1UL << i)) != 0;
+                ulong bit = 1UL << i;
+                if (exists && !visible && (previousPending & bit) != 0)
+                {
+                    var box = wave.Boxes[i];
+                    double xAtContact = ConveyorStage.Center + wave.Speed *
+                        (box.Arrival - view.Frame * ConveyorStage.TickSeconds);
+                    var art = Instantiate(boxes[i], parcelLayer);
+                    art.enabled = true;
+                    bool sorted = (view.Stomped & bit) != 0;
+                    art.sortingOrder = sorted ? 4 : 8;
+                    drops.Add((art, WorldPoint(xAtContact, box.Base), elapsed, sorted));
+                }
                 boxes[i].enabled = visible;
                 colors[i].enabled = false;
                 if (!visible) continue;
@@ -301,11 +330,40 @@ namespace JumpJumpJumpJump.Conveyor
             overalls.sprite = airborne ? jumpOveralls : idleOveralls;
             overalls.flipX = chick.flipX;
             overalls.flipY = chick.flipY;
-            float elapsed = view.ElapsedTicks * (float)ConveyorStage.TickSeconds;
-            upperSurface.localPosition = Vector3.left * Mathf.Repeat(visualFrame * (float)(wave?.Speed ?? 0) *
-                (float)ConveyorStage.TickSeconds * UnitsPerPixel, surfaceTileWidth);
-            lowerSurface.localPosition = Vector3.right * Mathf.Repeat(elapsed * 1.57f, surfaceTileWidth);
+            previousPending = view.Pending;
+            upperSurface.localPosition = Vector3.zero;
+            lowerSurface.localPosition = Vector3.left * Mathf.Repeat(elapsed * BeltSpeed / lowerSurface.parent.lossyScale.x, surfaceTileWidth);
+            UpdateDrops(elapsed);
             DrawLabels(view);
+        }
+
+        private void UpdateDrops(float elapsed)
+        {
+            for (int i = drops.Count - 1; i >= 0; i--)
+            {
+                var drop = drops[i];
+                float age = elapsed - drop.time;
+                Vector3 point = drop.start;
+                if (drop.sorted)
+                {
+                    float t = Mathf.Clamp01(age / DropSeconds);
+                    point.y = Mathf.Lerp(drop.start.y, -1.42f, t * t);
+                    point.x -= Mathf.Max(0, age - DropSeconds) * BeltSpeed;
+                }
+                else
+                {
+                    point.x += 1.25f * age;
+                    point.y -= 9.2f * age * age;
+                    drop.art.transform.rotation = Quaternion.Euler(0, 0, -310 * age);
+                }
+                if (point.y < -4 || point.x < -16)
+                {
+                    Destroy(drop.art.gameObject);
+                    drops.RemoveAt(i);
+                    continue;
+                }
+                drop.art.transform.position = point;
+            }
         }
 
         private void DrawLabels(ViewState view)
@@ -322,8 +380,8 @@ namespace JumpJumpJumpJump.Conveyor
             shownFaults = view.Faults;
             hintLabel.text = Time.time < faultNoticeUntil ? "Restricted parcel · pushed toward EXIT"
                 : view.Badge ? "Team recovery incoming"
-                : view.Wave == 4 && view.Frame >= 285 && view.Frame <= 430 ? "Bounce on the blue parcel, then jump over the red parcel"
-                : view.Wave == 2 ? "Color recovery or clear the red parcel" : string.Empty;
+                : view.Wave == 2 && view.Frame >= 285 && view.Frame <= 430 ? "Bounce on the blue parcel, then jump over the red parcel"
+                : view.Wave == 0 ? "Color recovery or clear the red parcel" : string.Empty;
         }
 
         private SpriteRenderer NewSprite(Transform parent, string name, Sprite sprite, int order)

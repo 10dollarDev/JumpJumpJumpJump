@@ -16,16 +16,16 @@ EditorBuildSettings:
     guid: b7f789e73a7d86f40a0551a4f92864cc
   - enabled: 1
     path: Assets/1.Scenes/Network/Chapter01/C01_S02.unity
-    guid: 4b40e54fe9306f546842cbce3a3242f2
+    guid: ca509b817cee86947898912b2c0b1d75
   - enabled: 1
     path: Assets/1.Scenes/Network/Chapter01/C01_S03.unity
-    guid: 3a0b852e75442124680d4b12c6f10979
+    guid: 4b40e54fe9306f546842cbce3a3242f2
   - enabled: 1
     path: Assets/1.Scenes/Network/FarmFourFloors/Farm_Four_Floors_PreviewRoom.unity
     guid: 93bc5d3508ba8e0439090d716093861b
   - enabled: 1
     path: Assets/1.Scenes/Network/Chapter01/C01_S04.unity
-    guid: ca509b817cee86947898912b2c0b1d75
+    guid: 3a0b852e75442124680d4b12c6f10979
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterA/CA_S01_Parcel.unity
     guid: be8dbf062b83dad42bdc09301077be68
@@ -77,6 +77,15 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterC/CC_S03_StaffWolves.unity
     guid: 355b9eecbcce6854f92a28f97df1f389
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterD/CD_S01_ChickTower.unity
+    guid: 96bc4e2cbfbc46f8a3a3afc7e6e8b137
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterD/CD_S02_BlockCrew.unity
+    guid: 2bce3dcf028c4c5991d150f8dcd38369
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterD/CD_S05_FourTowers.unity
+    guid: 07ea55ea9a034bafa334dc1d4c249132
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

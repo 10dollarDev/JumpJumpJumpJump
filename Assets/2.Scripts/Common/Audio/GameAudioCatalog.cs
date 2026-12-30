@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using JumpJumpJumpJump.Networking;
 using UnityEngine;
 
@@ -8,6 +9,26 @@ namespace JumpJumpJumpJump.Audio
     [CreateAssetMenu(menuName = "JumpJumpJumpJump/Audio/Game Audio Catalog")]
     public sealed class GameAudioCatalog : ScriptableObject
     {
+        // Local Spacewar builds use the test catalog even without Development Build.
+        private static readonly Lazy<bool> LocalTestBuild = new(IsLocalTestBuild);
+        internal static bool AllowTestAudio => Application.isEditor || Debug.isDebugBuild || LocalTestBuild.Value;
+
+        private static bool IsLocalTestBuild()
+        {
+#if UNITY_STANDALONE_WIN
+            try
+            {
+                string path = Path.Combine(Application.dataPath, "..", "steam_appid.txt");
+                return File.Exists(path) && File.ReadAllText(path).Trim() == "480";
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Debug.LogWarning($"Could not read the local audio test App ID: {error.Message}");
+            }
+#endif
+            return false;
+        }
+
         [Serializable]
         private sealed class Entry
         {
@@ -33,7 +54,7 @@ namespace JumpJumpJumpJump.Audio
         {
             get
             {
-                if ((Application.isEditor || Debug.isDebugBuild) && FindJumpSet(testJumpSetId))
+                if (AllowTestAudio && FindJumpSet(testJumpSetId))
                     return testJumpSetId;
                 return defaultJumpSetId ?? string.Empty;
             }
@@ -60,7 +81,7 @@ namespace JumpJumpJumpJump.Audio
         {
             if (string.IsNullOrEmpty(id)) return null;
             foreach (Entry entry in effects)
-                if (entry != null && (!entry.testOnly || Application.isEditor || Debug.isDebugBuild)
+                if (entry != null && (!entry.testOnly || AllowTestAudio)
                     && string.Equals(entry.id, id, StringComparison.Ordinal)) return entry.cue;
             return null;
         }

@@ -99,7 +99,9 @@ namespace JumpJumpJumpJump.Parcel
         [SerializeField, Min(.01f), Tooltip("High 반동입니다. 높이면 더 높게 뜹니다.")] private float highReboundLift = 5.65f;
         [SerializeField, Min(.01f), Tooltip("적재 반동입니다. 높이면 더 늦게 내려옵니다.")] private float loadingLift = 5f;
         [SerializeField, Min(.01f), Tooltip("늘리면 Regular와 High가 트럭에서 더 먼 거리부터 적재 반동을 씁니다.")] private float loadingApproach = 3.6f;
-        [SerializeField, Min(.01f), Tooltip("상자 반폭입니다. 늘리면 접촉 범위가 커집니다.")] private float halfBox = .38f;
+        // World-space half extents of the visible parcel in this scene.
+        [SerializeField] private Vector2 halfBox = new(.454f, .456f);
+        [SerializeField, Range(0f, .1f)] private float loadingEdgeTolerance = .04f;
         [SerializeField, Min(.1f)] private float gravity = 12f;
         [SerializeField] private float floorY;
 
@@ -117,12 +119,9 @@ namespace JumpJumpJumpJump.Parcel
         private float contactCooldown;
         private bool initialized;
         private bool returning;
-        private uint displayedAttempt;
-        private bool displayedActive;
         private int displayedLoads = -1;
         private readonly ParcelThrowHeight[] throwOrder = new ParcelThrowHeight[Target];
         private float launchAt;
-        private int jumpsSinceLaunch;
         private bool highOpeningCompleted;
         private bool risingDoubleJump;
 
@@ -230,6 +229,8 @@ namespace JumpJumpJumpJump.Parcel
             movement.SetCourseTravel(true);
             permissions.TryRecover(true, default);
             state.Height = throwOrder[state.Loaded];
+            risingDoubleJump = false;
+            highOpeningCompleted = false;
             state.Preparing = true;
             launchAt = body.position.x + launchRunup;
         }
@@ -242,8 +243,8 @@ namespace JumpJumpJumpJump.Parcel
 
         private void OnJumpStarted(bool chainedWhileRising)
         {
-            jumpsSinceLaunch++;
-            if (jumpsSinceLaunch == 2) risingDoubleJump = chainedWhileRising;
+            // Once a rising chain has been performed, later jumps must not invalidate it.
+            if (chainedWhileRising) risingDoubleJump = true;
         }
 
         private void Launch(ref ParcelState state)
@@ -262,11 +263,10 @@ namespace JumpJumpJumpJump.Parcel
             velocity = profile.Velocity;
             drift = velocity.x;
             contactCooldown = .08f;
-            jumpsSinceLaunch = 0;
-            highOpeningCompleted = false;
-            risingDoubleJump = false;
-            permissions.PlayApprovedVisibleEffect(SoundIds.Launch, new Bounds(state.Position, Vector3.one * (2f * halfBox)));
+            permissions.PlayApprovedVisibleEffect(SoundIds.Launch, new Bounds(state.Position, ParcelBoundsSize));
         }
+
+        private Vector3 ParcelBoundsSize => new(halfBox.x * 2f, halfBox.y * 2f, .01f);
 
         private void OnDrawGizmosSelected()
         {
@@ -284,9 +284,9 @@ namespace JumpJumpJumpJump.Parcel
             Gizmos.color = color;
             Vector2 point = profile.Origin(launcher);
             Vector2 speed = profile.Velocity;
-            Gizmos.DrawWireCube(point, Vector3.one * (2f * halfBox));
+            Gizmos.DrawWireCube(point, ParcelBoundsSize);
             float dt = Time.fixedDeltaTime;
-            for (int tick = 0; tick < 500 && point.y >= floorY; tick++)
+            for (int tick = 0; tick < 500 && point.y - halfBox.y >= floorY; tick++)
             {
                 speed.y -= gravity * dt;
                 Vector2 next = point + speed * dt;
@@ -308,53 +308,95 @@ namespace JumpJumpJumpJump.Parcel
             velocity.x = Mathf.Lerp(velocity.x, drift, 1f - Mathf.Exp(-7f * step));
             velocity.y -= gravity * step;
             Vector2 to = from + velocity * step;
-            float oldBottom = from.y - halfBox;
-            float bottom = to.y - halfBox;
+            float oldBottom = from.y - halfBox.y;
+            float bottom = to.y - halfBox.y;
             float bedHeight = bedLeft.position.y;
 
-            if (velocity.y < 0f && Crosses(oldBottom - bedHeight, bottom - bedHeight, out float crossing))
+            // Evaluate all top-surface crossings along the same physics step. The first
+            // contact wins, so a parcel cannot skip a head hit in favor of a later bed hit.
+            float bedAt = float.PositiveInfinity;
+            float headAt = float.PositiveInfinity;
+            float floorAt = float.PositiveInfinity;
+            float offset = 0f;
+            float reach = player.bounds.extents.x + halfBox.x;
+            bool descending = velocity.y < 0f;
+
+            if (descending && Crosses(oldBottom - bedHeight, bottom - bedHeight, out float crossing))
             {
                 float x = Mathf.Lerp(from.x, to.x, crossing);
-                if (x - halfBox >= bedLeft.position.x && x + halfBox <= bedRight.position.x)
-                {
-                    state.Position = new Vector2(x, bedHeight + halfBox);
-                    state.Loaded++;
-                    state.Active = false;
-                    state.Cue = state.Loaded == Target ? ParcelCue.Departed : ParcelCue.Loaded;
-                    permissions.PlayApprovedEffect(SoundIds.Success);
-                    if (state.Loaded < Target) state.Height = throwOrder[state.Loaded];
-                    if (state.Loaded == Target)
-                    {
-                        movement.SetCourseTravel(true);
-                        SetGate(true);
-                        permissions.PlayApprovedEffect(SoundIds.Departure);
-                    }
-                    else BeginReturn();
-                    return;
-                }
+                if (x - halfBox.x >= bedLeft.position.x - loadingEdgeTolerance &&
+                    x + halfBox.x <= bedRight.position.x + loadingEdgeTolerance)
+                    bedAt = crossing;
             }
 
             contactCooldown -= step;
-            bool canHead = state.Height != ParcelThrowHeight.High || highOpeningCompleted ||
-                (jumpsSinceLaunch == 2 && risingDoubleJump);
-            if (canHead && movement.IsMovingRight && body.linearVelocity.y > .01f &&
-                velocity.y < 0f && contactCooldown <= 0f &&
+            bool canHead = state.Height != ParcelThrowHeight.High || highOpeningCompleted || risingDoubleJump;
+            // Include a rising head on the physics step that reaches the jump apex.
+            bool headRising = body.linearVelocity.y > .01f || head.y > previousHead.y + .0001f;
+            if (canHead && movement.IsMovingRight && headRising && descending &&
+                contactCooldown <= 0f &&
                 Crosses(oldBottom - previousHead.y, bottom - head.y, out crossing))
             {
-                float offset = Mathf.Lerp(from.x - previousHead.x, to.x - head.x, crossing);
-                float reach = player.bounds.extents.x + halfBox;
-                if (Mathf.Abs(offset) <= reach)
-                {
-                    highOpeningCompleted = true;
-                    Bounce(ref state, offset, reach, to.x);
-                    to.y = head.y + halfBox + .025f;
-                }
+                offset = Mathf.Lerp(from.x - previousHead.x, to.x - head.x, crossing);
+                if (Mathf.Abs(offset) <= reach) headAt = crossing;
+            }
+
+            if (descending)
+            {
+                if (Crosses(oldBottom - floorY, bottom - floorY, out crossing))
+                    floorAt = crossing;
+                else if (bottom <= floorY)
+                    floorAt = 0f;
+            }
+
+            if (headAt < bedAt && headAt < floorAt)
+            {
+                highOpeningCompleted = true;
+                Vector2 impact = Vector2.Lerp(from, to, headAt);
+                impact.y = Mathf.Lerp(previousHead.y, head.y, headAt) + halfBox.y + .025f;
+                Bounce(ref state, offset, reach, impact.x);
+                float remaining = step * (1f - headAt);
+                velocity.y -= gravity * remaining;
+                to = impact + velocity * remaining;
+                // The player may continue rising during the remainder of this step.
+                to.y = Mathf.Max(to.y, head.y + halfBox.y + .025f);
+            }
+            else if (!float.IsPositiveInfinity(bedAt) && bedAt <= floorAt)
+            {
+                LoadParcel(ref state, new Vector2(Mathf.Lerp(from.x, to.x, bedAt), bedHeight + halfBox.y));
+                return;
+            }
+            else if (!float.IsPositiveInfinity(floorAt))
+            {
+                DropParcel(ref state, new Vector2(Mathf.Lerp(from.x, to.x, floorAt), floorY + halfBox.y));
+                return;
             }
 
             state.Position = to;
-            if (to.y + halfBox >= floorY && to.x > launcher.position.x - 2f &&
-                to.x < finishLine.position.x + 2f) return;
+            if (to.x <= launcher.position.x - 2f || to.x >= finishLine.position.x + 2f)
+                DropParcel(ref state, to);
+        }
 
+        private void LoadParcel(ref ParcelState state, Vector2 position)
+        {
+            state.Position = position;
+            state.Loaded++;
+            state.Active = false;
+            state.Cue = state.Loaded == Target ? ParcelCue.Departed : ParcelCue.Loaded;
+            permissions.PlayApprovedEffect(SoundIds.Success);
+            if (state.Loaded < Target) state.Height = throwOrder[state.Loaded];
+            if (state.Loaded == Target)
+            {
+                movement.SetCourseTravel(true);
+                SetGate(true);
+                permissions.PlayApprovedEffect(SoundIds.Departure);
+            }
+            else BeginReturn();
+        }
+
+        private void DropParcel(ref ParcelState state, Vector2 position)
+        {
+            state.Position = position;
             state.Active = false;
             state.Cue = ParcelCue.Dropped;
             permissions.PlayApprovedEffect(SoundIds.Incorrect);
@@ -407,14 +449,10 @@ namespace JumpJumpJumpJump.Parcel
             parcelArt.gameObject.SetActive(state.Active);
             if (state.Active)
             {
-                Vector3 target = new(state.Position.x, state.Position.y, parcelArt.position.z);
-                if (!displayedActive || displayedAttempt != state.Attempt)
-                    parcelArt.position = target;
-                else
-                    parcelArt.position = Vector3.Lerp(parcelArt.position, target, 1f - Mathf.Exp(-25f * Time.deltaTime));
+                // Draw the latest authoritative simulation position, without an extra
+                // smoothing delay that makes the visible parcel disagree with the hit test.
+                parcelArt.position = new Vector3(state.Position.x, state.Position.y, parcelArt.position.z);
             }
-            displayedActive = state.Active;
-            displayedAttempt = state.Attempt;
             Vector3 truckTarget = truckParked + Vector3.right * state.TruckOffset;
             truck.position = Vector3.Lerp(truck.position, truckTarget, 1f - Mathf.Exp(-25f * Time.deltaTime));
             if (displayedLoads != state.Loaded)

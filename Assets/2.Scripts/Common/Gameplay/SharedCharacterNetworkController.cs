@@ -5,14 +5,13 @@ using TMPro;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace JumpJumpJumpJump.Networking
 {
     public enum SharedGamePhase : byte
     {
         Loading, Playing, WaitingForConnection, WaitingForPlayers, LoadFailed, Disconnected,
-        Retrying, Cleared, WaitingForStageSetup
+        Retrying, Cleared, WaitingForStageSetup, AssigningColors
     }
 
     // 기존 방 정보와 팀원의 이동·권한 기능을 연결하며 점프 누르기·떼기를 호스트에 전달합니다.
@@ -28,11 +27,15 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("직접 만든 게임 상태 TMP Text를 선택적으로 연결")]
         private TMP_Text statusText;
 
-        private readonly NetworkVariable<bool> fallRetry = new NetworkVariable<bool>();
-        internal bool IsFallRetry => Phase == SharedGamePhase.Retrying && fallRetry.Value;
+        private enum RetryKind : byte { Restart, Fall, Hit }
+
+        private readonly NetworkVariable<RetryKind> retryKind = new NetworkVariable<RetryKind>();
+        internal bool IsFallRetry => Phase == SharedGamePhase.Retrying && retryKind.Value == RetryKind.Fall;
+        internal bool IsDeathRetry => Phase == SharedGamePhase.Retrying && retryKind.Value != RetryKind.Restart;
         private readonly NetworkVariable<SharedGamePhase> phase = new NetworkVariable<SharedGamePhase>(SharedGamePhase.Loading);
         private readonly NetworkVariable<uint> inputWindow = new NetworkVariable<uint>(0);
-        private readonly SharedJumpInputGate inputGate = new SharedJumpInputGate();
+        private NetworkList<byte> colorBindings;
+        internal PlayerColorAssignment Colors { get; private set; }
         private readonly List<ulong> roster = new List<ulong>();
         private readonly Dictionary<ulong, double> heartbeats = new Dictionary<ulong, double>();
         private readonly Dictionary<ulong, bool> hostReachable = new Dictionary<ulong, bool>();
@@ -57,15 +60,12 @@ namespace JumpJumpJumpJump.Networking
         private bool started;
         private bool gameplayEnabled;
         private bool movementAllowed;
-        private bool localPressed, secondaryPressed;
-        private bool UsesTwoKeyTest(int count) => count is 2 or 3 && stageRules is ITwoPlayerJumpTest;
-        private int PermissionSlots(int count) => UsesTwoKeyTest(count) ? 4 : count;
         private bool menuPauseObserved;
         private bool stageSectionPaused;
         private bool attemptSoundPending, hasPlayedStartSound;
 
         public SharedGamePhase Phase => phase.Value;
-        public int LocalPlayerSlot => connection == null ? -1 : FindLocalSlot();
+        public int LocalPlayerSlot => Colors?.LocalSlot(false) ?? -1;
         public string Status => GetStatus();
         internal bool IsMenuPaused => connection && connection.IsMenuPaused;
         internal double StageClock => connection ? connection.GetStageTime(NetworkManager.ServerTime.Time) : NetworkManager.ServerTime.Time;
@@ -83,14 +83,14 @@ namespace JumpJumpJumpJump.Networking
             if (!IsSpawned || !IsServer || stageSectionPaused == paused) return;
             stageSectionPaused = paused;
             AdvanceInputWindow();
-            inputGate.ClearPressed();
+            Colors.ClearPressed();
             ApplyGameplayState();
         }
 
         internal void RestartStageSection(Vector3 position)
         {
             if (!IsSpawned || !IsServer || Phase != SharedGamePhase.Playing) return;
-            inputGate.ClearPressed();
+            Colors.ClearPressed();
             movement.ResetMovement();
             body.position = position;
             networkTransform.Teleport(position, initialRotation, initialScale);
@@ -100,6 +100,7 @@ namespace JumpJumpJumpJump.Networking
         // 스폰 전에 이동과 권한 처리를 잠가 먼저 로딩한 호스트의 단독 진행을 막습니다.
         private void Awake()
         {
+            colorBindings = new NetworkList<byte>();
             movement = GetComponent<PlayerMove>();
             jump = GetComponent<PlayerJump>();
             permissions = GetComponent<JumpPermissionManager>();
@@ -121,6 +122,10 @@ namespace JumpJumpJumpJump.Networking
         {
             attemptSoundPending = hasPlayedStartSound = false;
             connection = NetworkManager.GetComponent<RoomConnection>();
+            Colors = new PlayerColorAssignment(connection, colorBindings);
+            Colors.AssignmentRequested += (extra, start) => AssignColorRpc(inputWindow.Value, extra, start);
+            Colors.SetupRequested += extra => SubmitStageSetupRpc(inputWindow.Value, extra);
+            Colors.InputChanged += SendLocalInput;
             if (connection) connection.Changed += OnRoomChanged;
             phase.OnValueChanged += OnPhaseChanged;
             if (IsServer) permissions.PermissionsGranted += AdvanceInputWindow;
@@ -129,7 +134,7 @@ namespace JumpJumpJumpJump.Networking
             StageStateChanged?.Invoke();
         }
 
-        // 연결 대기 중에도 통신 확인을 계속 보내고, 허용된 동안 본인의 Space만 읽습니다.
+        // 연결 확인은 색 배정과 역할 선택 중에도 계속합니다.
         private void Update()
         {
             if (!IsSpawned) return;
@@ -155,39 +160,14 @@ namespace JumpJumpJumpJump.Networking
 
             ApplyGameplayState();
             if (statusText) statusText.text = Status;
-            Keyboard keyboard = Keyboard.current;
-            if (!Application.isFocused || keyboard == null) return;
-            if (phase.Value == SharedGamePhase.WaitingForStageSetup)
-            {
-                if (keyboard.spaceKey.wasPressedThisFrame && connection && !connection.IsMenuPaused && connection.IsGameReady && LocalPlayerSlot >= 0)
-                    SubmitStageSetupRpc(inputWindow.Value);
-                return;
-            }
-            if (!gameplayEnabled) return;
-            ReadJumpKey(keyboard.spaceKey, ref localPressed, false);
-            // 2·3인 테스트에서는 남는 색을 앞 순서 참가자의 F가 맡습니다.
-            int players = connection.Players.Count;
-            if (UsesTwoKeyTest(players) && LocalPlayerSlot + players < JumpPermissionManager.TeamJumpCapacity)
-                ReadJumpKey(keyboard.fKey, ref secondaryPressed, true);
+            if (Application.isFocused) Colors.PollInput(Phase, gameplayEnabled);
         }
 
-        private void ReadJumpKey(UnityEngine.InputSystem.Controls.KeyControl key, ref bool held, bool secondary)
+        private void SendLocalInput(bool pressed, bool extra)
         {
-            if (key.wasPressedThisFrame && FindLocalSlot() >= 0)
-            {
-                held = true;
-                LocalJumpPressed?.Invoke();
-                SendLocalInput(true, secondary);
-            }
-            if (key.wasReleasedThisFrame && held)
-            {
-                held = false;
-                SendLocalInput(false, secondary);
-            }
+            if (pressed) LocalJumpPressed?.Invoke();
+            SubmitJumpInputRpc(++localSequence, inputWindow.Value, pressed, extra);
         }
-
-        private void SendLocalInput(bool pressed, bool secondary)
-            => SubmitJumpInputRpc(++localSequence, inputWindow.Value, pressed, secondary);
 
         // 낙사와 가시가 같은 호스트 재시도 경로를 사용합니다.
         public bool TryFailStage() => TryFailStage(null);
@@ -195,7 +175,8 @@ namespace JumpJumpJumpJump.Networking
         internal bool TryFailStage(string causeSound)
         {
             if (!CanResolveStage()) return false;
-            BeginRetry(causeSound == SoundIds.Fall);
+            BeginRetry(causeSound == SoundIds.Fall ? RetryKind.Fall :
+                causeSound == SoundIds.Hit ? RetryKind.Hit : RetryKind.Restart);
             if (!string.IsNullOrEmpty(causeSound)) permissions.PlayApprovedEffect(causeSound);
             permissions.PlayApprovedEffect(SoundIds.StageFail);
             return true;
@@ -222,13 +203,12 @@ namespace JumpJumpJumpJump.Networking
 
         // 클라이언트가 주장한 슬롯 대신 NGO가 제공하는 실제 발신자 ID를 검사합니다.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        private void SubmitJumpInputRpc(uint sequence, uint window, bool pressed, bool secondary, RpcParams rpcParams = default)
+        private void SubmitJumpInputRpc(uint sequence, uint window, bool pressed, bool extra, RpcParams rpcParams = default)
         {
             if (!IsServer || !gameplayEnabled || phase.Value != SharedGamePhase.Playing || !connection || !connection.IsGameReady
                 || !AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)) return;
-            if (secondary && !UsesTwoKeyTest(roster.Count)) return;
-            if (!inputGate.TryAccept(rpcParams.Receive.SenderClientId, sequence, window,
-                inputWindow.Value, pressed, out int slot, secondary)) return;
+            if (!Colors.TryResolveInput(rpcParams.Receive.SenderClientId, sequence, window,
+                inputWindow.Value, pressed, extra, out int slot)) return;
             if (stageJumpInput != null) stageJumpInput.QueueJumpInput(slot, pressed);
             else if (pressed)
             {
@@ -254,10 +234,12 @@ namespace JumpJumpJumpJump.Networking
                 progressSaveFailed = !connection.TryRecordLocalClear(stageId);
         }
 
-        private void BeginRetry(bool fell = false)
+        private void BeginRetry(RetryKind kind = RetryKind.Restart)
         {
-            fallRetry.Value = fell;
-            retryAt = Time.timeAsDouble + retryDelaySeconds;
+            retryKind.Value = kind;
+            float delay = kind == RetryKind.Restart ? retryDelaySeconds
+                : Mathf.Max(retryDelaySeconds, ChickDeathMotion.Duration);
+            retryAt = Time.timeAsDouble + delay;
             SetPhase(SharedGamePhase.Retrying);
         }
 
@@ -287,7 +269,7 @@ namespace JumpJumpJumpJump.Networking
                 menuPauseObserved = paused;
                 // 메뉴를 여닫는 동안 지연된 점프 입력이 재개 직후 실행되지 않도록 합니다.
                 AdvanceInputWindow();
-                inputGate.ClearPressed();
+                Colors.ClearPressed();
             }
             if (IsServer)
             {
@@ -296,8 +278,12 @@ namespace JumpJumpJumpJump.Networking
                 else if (connection.IsGameReady && (!started || !RosterMatches()))
                 {
                     // 연결 종료를 확인한 참가자의 홀드는 이전 슬롯 기준으로 끊습니다.
-                    for (int slot = 0; slot < roster.Count; slot++)
-                        if (!IsStillInRoom(roster[slot])) jump.ReleaseJumpForPlayer(slot);
+                    for (int slot = 0; slot < permissions.PlayerCount; slot++)
+                    {
+                        int seat = SeatForColor(slot);
+                        if (seat >= 0 && seat < roster.Count && !IsStillInRoom(roster[seat]))
+                            jump.ReleaseJumpForPlayer(slot);
+                    }
                     if (phase.Value != SharedGamePhase.Cleared && phase.Value != SharedGamePhase.Retrying)
                         RestartStage();
                 }
@@ -322,15 +308,15 @@ namespace JumpJumpJumpJump.Networking
         }
 
         // 위치·물리·점프·권한을 초기 상태로 되돌리고 현재 참가 인원을 적용합니다.
-        private void RestartStage()
+        private void RestartStage(bool reassign = false)
         {
-            bool samePlayers = stageRoleRules != null && RosterMatches();
+            bool samePlayers = !reassign && RosterMatches();
             progressSaveFailed = false;
             stageSectionPaused = false;
             SetPhase(SharedGamePhase.Loading);
             roster.Clear();
             foreach (RoomPlayer player in connection.Players) roster.Add(player.ClientId);
-            inputGate.SetPlayers(roster);
+            bool assign = Colors.PrepareStage(roster, samePlayers, stageRules is ITwoPlayerJumpTest);
             AdvanceInputWindow();
             if (roster.Count < 2)
             {
@@ -349,8 +335,14 @@ namespace JumpJumpJumpJump.Networking
             networkTransform.Teleport(initialPosition, initialRotation, initialScale);
             // 같은 팀으로 재시도하는 동안에는 스테이지에서 정한 역할을 유지합니다.
             if (!samePlayers) stageRoleRules?.ResetSelection();
+            if (assign)
+            {
+                started = true;
+                SetPhase(SharedGamePhase.AssigningColors);
+                return;
+            }
             stageRules?.ResetForAttempt();
-            if (!permissions.InitializeOnlineGame(PermissionSlots(roster.Count)))
+            if (!permissions.InitializeOnlineGame(ColorCount))
             {
                 SetPhase(SharedGamePhase.LoadFailed);
                 return;
@@ -363,14 +355,22 @@ namespace JumpJumpJumpJump.Networking
 
         // 참가 슬롯은 실제 발신자로 확인하고, 호스트에 먼저 도착한 요청 한 건만 확정합니다.
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        private void SubmitStageSetupRpc(uint window, RpcParams rpcParams = default)
+        private void SubmitStageSetupRpc(uint window, bool extra, RpcParams rpcParams = default)
         {
             if (!IsServer || stageRoleRules == null || phase.Value != SharedGamePhase.WaitingForStageSetup
                 || window != inputWindow.Value || !connection || connection.IsMenuPaused || !connection.IsGameReady || !RosterMatches()) return;
-            int slot = roster.IndexOf(rpcParams.Receive.SenderClientId);
-            if (slot < 0 || !stageRoleRules.TrySelect(slot) || !permissions.InitializeOnlineGame(PermissionSlots(roster.Count))) return;
+            int slot = Colors.FindColor(roster.IndexOf(rpcParams.Receive.SenderClientId), extra);
+            if (slot < 0 || !stageRoleRules.TrySelect(slot) || !permissions.InitializeOnlineGame(ColorCount)) return;
             SetPhase(AllPlayersResponsive(Time.realtimeSinceStartupAsDouble)
                 ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
+        }
+
+        // 순서제 스테이지에서 이전 차례에 보낸 입력이 새 블록을 떨어뜨리지 않게 한다.
+        internal void BeginStageTurn()
+        {
+            if (!IsServer || !IsSpawned) return;
+            AdvanceInputWindow();
+            Colors.ClearPressed();
         }
 
         // 권한 회복·재시작 전에 보낸 지연 입력을 무효화합니다.
@@ -388,7 +388,7 @@ namespace JumpJumpJumpJump.Networking
             if (value != SharedGamePhase.Playing)
             {
                 AdvanceInputWindow();
-                inputGate.ClearPressed();
+                Colors.ClearPressed();
             }
             phase.Value = value;
             ApplyGameplayState();
@@ -416,7 +416,7 @@ namespace JumpJumpJumpJump.Networking
         {
             bool ready = IsSpawned && !stageSectionPaused && connection && connection.IsInRoom && connection.IsGameReady
                 && phase.Value == SharedGamePhase.Playing && IsHostResponsive(Time.realtimeSinceStartupAsDouble)
-                && permissions.PlayerCount == PermissionSlots(connection.Players.Count);
+                && permissions.PlayerCount == ColorCount;
             // 메뉴 정지는 시간만 멈춰 재개할 때 물리의 위치와 속도를 보존합니다.
             if (ready != movementAllowed)
             {
@@ -426,17 +426,38 @@ namespace JumpJumpJumpJump.Networking
             bool enabled = ready && !connection.IsMenuPaused;
             if (enabled == gameplayEnabled) return;
             gameplayEnabled = enabled;
-            if (!enabled) localPressed = secondaryPressed = false;
+            if (!enabled) Colors.ResetLocalInput();
             jump.SetGameplayEnabled(enabled && stageJumpInput == null && permissions.UsesDefaultJump);
             permissions.SetGameplayEnabled(enabled);
         }
 
-        // 현재 PC의 슬롯은 이미 유지되는 방 참가자 목록에서 찾습니다.
-        private int FindLocalSlot()
+        internal int ColorCount => Colors?.ActiveColorCount ?? 0;
+        internal int ExtraPlayerSlot => Colors?.LocalSlot(true) ?? -1;
+        internal bool ColorAssignmentEnabled => Colors?.Enabled == true;
+        internal string ColorRole(int slot) => (stageRoleRules as IStageColorHints)?.RoleFor((JumpPlayerColor)slot);
+        internal int SeatForColor(int slot) => Colors?.SeatForColor(slot) ?? -1;
+
+        internal void ReassignColors()
         {
-            for (int i = 0; i < connection.Players.Count; i++)
-                if (connection.Players[i].IsLocal) return i;
-            return -1;
+            if (!IsServer || !ColorAssignmentEnabled || !connection.CanUseHostPauseActions
+                || Phase is not (SharedGamePhase.Playing or SharedGamePhase.WaitingForStageSetup or SharedGamePhase.AssigningColors)) return;
+            if (connection.TryReleasePauseForHostAction()) RestartStage(true);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void AssignColorRpc(uint window, bool extra, bool start, RpcParams rpcParams = default)
+        {
+            if (!IsServer || Phase != SharedGamePhase.AssigningColors || window != inputWindow.Value
+                || !connection || !connection.IsGameReady || connection.IsMenuPaused || !RosterMatches()) return;
+            ulong sender = rpcParams.Receive.SenderClientId;
+            if (start)
+            {
+                if (sender == NetworkManager.ServerClientId && !extra && Colors.Complete)
+                    RestartStage();
+                return;
+            }
+
+            Colors.Claim(roster.IndexOf(sender), extra);
         }
 
         // 참가자 응답과 참가자 측 호스트 수신 여부를 함께 검사합니다.
@@ -458,13 +479,7 @@ namespace JumpJumpJumpJump.Networking
         // 로컬 창 포커스를 잃으면 호스트에 떼기를 보내 가변 점프의 누르기 유지를 끝냅니다.
         private void OnApplicationFocus(bool focused)
         {
-            if (focused) return;
-            if (IsSpawned && NetworkManager.IsConnectedClient)
-            {
-                if (localPressed) SendLocalInput(false, false);
-                if (secondaryPressed) SendLocalInput(false, true);
-            }
-            localPressed = secondaryPressed = false;
+            if (!focused) Colors?.ResetLocalInput(IsSpawned && NetworkManager.IsConnectedClient);
         }
 
         // 화면은 직접 만든 Text에 연결할 수 있도록 영어 상태 문구를 제공합니다.
@@ -478,6 +493,7 @@ namespace JumpJumpJumpJump.Networking
             return phase.Value switch
             {
                 SharedGamePhase.Playing => "Press Space to jump.",
+                SharedGamePhase.AssigningColors => string.Empty,
                 SharedGamePhase.WaitingForStageSetup => "Waiting for stage setup.",
                 SharedGamePhase.WaitingForConnection => "Waiting for a player connection to recover...",
                 SharedGamePhase.WaitingForPlayers => "At least 2 players are required. Gameplay is paused.",
@@ -518,7 +534,7 @@ namespace JumpJumpJumpJump.Networking
             gameplayEnabled = false;
             movementAllowed = false;
             menuPauseObserved = false;
-            localPressed = secondaryPressed = false;
+            Colors = null;
         }
     }
 }

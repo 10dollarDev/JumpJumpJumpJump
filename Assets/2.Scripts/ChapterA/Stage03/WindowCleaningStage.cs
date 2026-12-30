@@ -24,16 +24,69 @@ namespace JJJJ.ChapterA.StageA03
             public SpriteRenderer visual;
             [Range(1, 2)] public int requiredContacts = 2;
 
-            internal bool Intersects(Vector2 from, Vector2 to, Vector2 bodyHalfSize)
+            internal bool Intersects(Vector2 from, Vector2 to, Vector2 cleaningHalfSize)
             {
                 Bounds stain = visual.bounds;
-                Vector2 inverseSize = new(1f / (stain.extents.x + bodyHalfSize.x),
-                    1f / (stain.extents.y + bodyHalfSize.y));
-                Vector2 start = Vector2.Scale(from - (Vector2)stain.center, inverseSize);
-                Vector2 movement = Vector2.Scale(to - from, inverseSize);
-                float span = movement.sqrMagnitude;
-                float closest = span > 0 ? Mathf.Clamp01(-Vector2.Dot(start, movement) / span) : 0;
-                return (start + movement * closest).sqrMagnitude <= 1f;
+                return SweptContact(from, to, stain.center, (Vector2)stain.extents + cleaningHalfSize);
+            }
+        }
+
+        // Test the whole movement segment against the stain expanded by the cleaning reach.
+        // Unlike the old ellipse, this also accepts edge/corner contact and fast crossings.
+        internal static bool SweptContact(Vector2 from, Vector2 to, Vector2 center, Vector2 halfSize)
+        {
+            Vector2 start = from - center;
+            Vector2 delta = to - from;
+            float enter = 0f, exit = 1f;
+            return ClipAxis(start.x, delta.x, halfSize.x, ref enter, ref exit) &&
+                ClipAxis(start.y, delta.y, halfSize.y, ref enter, ref exit);
+        }
+
+        private static bool ClipAxis(float start, float delta, float extent, ref float enter, ref float exit)
+        {
+            if (Mathf.Abs(delta) < .000001f) return Mathf.Abs(start) <= extent;
+            float first = (-extent - start) / delta;
+            float second = (extent - start) / delta;
+            enter = Mathf.Max(enter, Mathf.Min(first, second));
+            exit = Mathf.Min(exit, Mathf.Max(first, second));
+            return enter <= exit;
+        }
+
+        // A stain requiring two wipes must not count twice just because the chick stays inside it.
+        // A deliberate retreat and renewed approach also counts as a second wipe, even near a wall
+        // where the forgiving contact area can extend across the player's turning point.
+        internal struct WipeContact
+        {
+            private const float MinRetreat = .18f;
+            private const float MinReapproach = .10f;
+            private bool latched;
+            private float closest, furthest;
+
+            internal bool Register(bool inside, bool swept, float distance)
+            {
+                if (!latched)
+                {
+                    if (!inside && !swept) return false;
+                    latched = inside;
+                    closest = furthest = distance;
+                    return true;
+                }
+
+                if (!inside)
+                {
+                    latched = false;
+                    return false;
+                }
+
+                furthest = Mathf.Max(furthest, distance);
+                if (furthest - closest >= MinRetreat && furthest - distance >= MinReapproach)
+                {
+                    closest = furthest = distance;
+                    return true;
+                }
+
+                if (distance < closest) closest = furthest = distance;
+                return false;
             }
         }
 
@@ -63,6 +116,7 @@ namespace JJJJ.ChapterA.StageA03
 
         [SerializeField] float limitSeconds = 90f;
         [SerializeField] float slideSeconds = .48f;
+        [SerializeField, Min(0f)] float stainContactPadding = .12f;
         [SerializeField] Transform spawn;
         [SerializeField] Transform leftReturn;
         [SerializeField] Transform rightTurn;
@@ -99,7 +153,7 @@ namespace JJJJ.ChapterA.StageA03
 
         int players;
         int[] contacts;
-        bool[] touching;
+        WipeContact[] wipeContacts;
         bool[] restored;
         float transitionRemaining;
         Vector3[] restingPositions;
@@ -142,7 +196,7 @@ namespace JJJJ.ChapterA.StageA03
             Phase = slide && slideSeconds > 0 ? CleaningPhase.Transition : CleaningPhase.Playing;
             transitionRemaining = Phase == CleaningPhase.Transition ? slideSeconds : 0;
             contacts = new int[ActivePane.stains.Length];
-            touching = new bool[contacts.Length];
+            wipeContacts = new WipeContact[contacts.Length];
             hasPreviousBody = false;
             restored = new bool[ActivePane.refills.Length];
             RefreshView();
@@ -177,7 +231,8 @@ namespace JJJJ.ChapterA.StageA03
 
             Pane pane = ActivePane;
             Vector2 center = characterBody.center;
-            Vector2 halfSize = characterBody.extents;
+            // The visible chick is wider than its physics collider. Only cleaning gets this extra reach.
+            Vector2 halfSize = (Vector2)characterBody.extents + Vector2.one * stainContactPadding;
             Vector2 from = hasPreviousBody ? previousBody : center;
             previousBody = center;
             hasPreviousBody = true;
@@ -187,14 +242,15 @@ namespace JJJJ.ChapterA.StageA03
                 if (contacts[i] >= target.requiredContacts) continue;
 
                 bool inside = target.Intersects(center, center, halfSize);
-                if (!touching[i] && (inside || target.Intersects(from, center, halfSize)))
+                bool swept = inside || target.Intersects(from, center, halfSize);
+                float distance = Vector2.Distance(center, target.visual.bounds.center);
+                if (wipeContacts[i].Register(inside, swept, distance))
                 {
                     contacts[i]++;
                     ShowStain(i);
                     if (contacts[i] >= target.requiredContacts) StainCleaned?.Invoke();
                     else StainPartiallyCleaned?.Invoke();
                 }
-                touching[i] = inside;
             }
 
             for (int i = 0; i < pane.refills.Length; i++)

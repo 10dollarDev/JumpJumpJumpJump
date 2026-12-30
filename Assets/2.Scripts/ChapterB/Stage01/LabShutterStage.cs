@@ -11,7 +11,7 @@ namespace JumpJumpJumpJump.ChapterB
     public enum LabPieceKind : byte { Platform, Wall, Shutter, Spike }
 
     [RequireComponent(typeof(SharedCharacterNetworkController), typeof(BoxCollider2D))]
-    public sealed class LabShutterStage : NetworkBehaviour, IStageRules, IStageRoleRules, IStagePermissionDistribution
+    public sealed class LabShutterStage : LabOperatorStage, IStageRules
     {
         [Serializable]
         public struct Piece
@@ -57,12 +57,9 @@ namespace JumpJumpJumpJump.ChapterB
         [SerializeField] private Color blueGhost = new(.69f, .83f, 1f, .4f);
 
         private readonly NetworkVariable<Display> display = new(new Display { Phase = LabPhase.Red });
-        private readonly NetworkVariable<int> operatorSlot = new(-1);
         private readonly ContactPoint2D[] contacts = new ContactPoint2D[16];
         private readonly Dictionary<Collider2D, Piece> piecesByCollider = new();
         private readonly HashSet<BoxCollider2D> passedShutters = new();
-        private SharedCharacterNetworkController character;
-        private JumpPermissionManager permissions;
         private Rigidbody2D body;
         private BoxCollider2D bodyCollider;
         private PlayerMove movement;
@@ -77,13 +74,14 @@ namespace JumpJumpJumpJump.ChapterB
         public LabPhase CurrentPhase => display.Value.Phase;
         public LabPhase NextPhase => CurrentPhase == LabPhase.Red ? LabPhase.Blue : LabPhase.Red;
         public int CurrentFloor => display.Value.Floor + 1;
-        internal int OperatorSlot => operatorSlot.Value;
-        public event Action DistributionChanged;
+        internal bool CameraFacingRight => display.Value.FacingRight;
+        internal float CameraFloorY => floorStarts.Length > 0
+            ? floorStarts[Mathf.Clamp(CurrentFloor - 1, 0, floorStarts.Length - 1)].position.y
+            : transform.position.y;
 
-        private void Awake()
+        protected override void Awake()
         {
-            character = GetComponent<SharedCharacterNetworkController>();
-            permissions = GetComponent<JumpPermissionManager>();
+            base.Awake();
             body = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<BoxCollider2D>();
             movement = GetComponent<PlayerMove>();
@@ -123,18 +121,15 @@ namespace JumpJumpJumpJump.ChapterB
         public override void OnNetworkSpawn()
         {
             display.OnValueChanged += OnDisplayChanged;
-            operatorSlot.OnValueChanged += OnOperatorChanged;
+            base.OnNetworkSpawn();
             ApplyLayout();
         }
 
         public override void OnNetworkDespawn()
         {
             display.OnValueChanged -= OnDisplayChanged;
-            operatorSlot.OnValueChanged -= OnOperatorChanged;
             base.OnNetworkDespawn();
         }
-
-        private void OnOperatorChanged(int previous, int current) => DistributionChanged?.Invoke();
 
         void IStageRules.ResetForAttempt()
         {
@@ -144,40 +139,27 @@ namespace JumpJumpJumpJump.ChapterB
             display.Value = new Display { Phase = LabPhase.Red };
         }
 
-        bool IStageRoleRules.NeedsSelection => OperatorSlot < 0;
+        protected override string RedAction => "빨강 활성화";
+        protected override string BlueAction => "파랑 활성화";
 
-        void IStageRoleRules.ResetSelection() => operatorSlot.Value = -1;
-
-        bool IStageRoleRules.TrySelect(int slot)
-        {
-            if (OperatorSlot >= 0) return false;
-            operatorSlot.Value = slot;
-            permissions.PlayApprovedEffect(SoundIds.Button);
-            return true;
-        }
-
-        bool IStageRoleRules.TryHandleSpacePress(int slot)
-        {
-            if (slot != OperatorSlot) return false;
-            SwitchPhase();
-            return true;
-        }
-
-        int IStagePermissionDistribution.OperatorSlot => OperatorSlot;
+        protected override void OnOperatorSelected() => permissions.PlayApprovedEffect(SoundIds.Button);
 
         string IStageRules.GetStatus(SharedGamePhase phase, int localSlot) => phase switch
         {
+            SharedGamePhase.Playing when FixedRoles => "Red / Blue: activate matching surfaces. Yellow / Green: jump.",
             SharedGamePhase.WaitingForStageSetup => "Press Space if you will switch red and blue.",
             SharedGamePhase.Playing when localSlot >= 0 && localSlot == OperatorSlot => "Press Space to switch the phase.",
             SharedGamePhase.Retrying => lastFailure,
             _ => null
         };
 
-        private void SwitchPhase()
+        protected override void Operate(JumpPlayerColor color)
         {
-            if (!IsSpawned || !IsServer || !character.IsStageGameplayRunning) return;
             var next = display.Value;
-            next.Phase = NextPhase;
+            LabPhase target = NextPhase;
+            if (FixedRoles) target = color == JumpPlayerColor.Red ? LabPhase.Red : LabPhase.Blue;
+            if (target == next.Phase) return;
+            next.Phase = target;
 
             // 닫히는 면 앞에 캐릭터를 두면 공용 벽 충돌이 방향을 바꿉니다.
             Bounds player = bodyCollider.bounds;
@@ -196,7 +178,7 @@ namespace JumpJumpJumpJump.ChapterB
                 break;
             }
             display.Value = next;
-            permissions.PlayApprovedActionSound(OperatorSlot, "ShutterOperator", actualJump: false);
+            permissions.PlayApprovedActionSound((int)color, "ShutterOperator", actualJump: false);
         }
 
         private void FixedUpdate()

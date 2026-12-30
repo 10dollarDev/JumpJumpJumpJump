@@ -41,7 +41,7 @@ namespace JumpJumpJumpJump.Networking
             if (!SteamMatchmaking.SetLobbyJoinable(lobby, false)
                 || !SteamMatchmaking.SetLobbyData(lobby, HostKey, localId.ToString(CultureInfo.InvariantCulture))
                 || !SteamMatchmaking.SetLobbyData(lobby, CodeKey, code)
-                || !SteamMatchmaking.SetLobbyType(lobby, ELobbyType.k_ELobbyTypeInvisible))
+                || !SteamMatchmaking.SetLobbyType(lobby, ELobbyType.k_ELobbyTypePublic))
                 throw new RequestException("Unable to publish the room code. Please try again.");
             return code;
         }
@@ -88,11 +88,28 @@ namespace JumpJumpJumpJump.Networking
             return SteamMatchmaking.GetLobbyByIndex(0);
         }
 
-        internal bool SetJoinable(bool joinable)
+        internal bool SetJoinable(bool joinable, bool hasSpace = true)
         {
             bool updated = ownsLobby && IsInLobby && SteamMatchmaking.SetLobbyJoinable(lobby, joinable);
             IsOpen = updated && joinable;
+            UpdateFriendJoin(IsOpen && hasSpace);
             return updated;
+        }
+
+        // Every member advertises the same lobby. Only its owner can change admission.
+        internal void UpdateGuestJoin(bool canJoin)
+        {
+            if (!ownsLobby) UpdateFriendJoin(canJoin);
+        }
+
+        internal void UpdateFriendJoin(bool hasSpace)
+        {
+            if (!SteamClientRuntime.IsInitialized) return;
+            string connect = hasSpace && (IsOpen || !ownsLobby) && IsInLobby && !disposed
+                ? "+connect_lobby " + ((ulong)lobby).ToString(CultureInfo.InvariantCulture)
+                : null;
+            if (!SteamFriends.SetRichPresence("connect", connect))
+                UnityEngine.Debug.LogWarning("Steam could not update the friends list join action.");
         }
 
         internal bool ContainsMember(ulong steamId)
@@ -104,13 +121,36 @@ namespace JumpJumpJumpJump.Networking
             return false;
         }
 
-        internal void OpenInviteDialog() => SteamFriends.ActivateGameOverlayInviteDialog(lobby);
+        internal bool CanSendInvites
+        {
+            get
+            {
+                if (disposed || !IsInLobby || !SteamClientRuntime.IsInitialized || !SteamUser.BLoggedOn()) return false;
+                var local = SteamUser.GetSteamID();
+                // Only the host sets IsOpen. A guest can invite while still a member of the same host's lobby.
+                if (ownsLobby) return IsOpen && SteamMatchmaking.GetLobbyOwner(lobby) == local;
+                var owner = SteamMatchmaking.GetLobbyOwner(lobby);
+                return owner.IsValid() && SteamMatchmaking.GetLobbyData(lobby, HostKey) ==
+                    ((ulong)owner).ToString(CultureInfo.InvariantCulture) && ContainsMember((ulong)local);
+            }
+        }
+
+        internal bool TryInvite(CSteamID friend)
+        {
+            if (!CanSendInvites || !friend.IsValid() || friend == SteamUser.GetSteamID() ||
+                SteamFriends.GetFriendRelationship(friend) != EFriendRelationship.k_EFriendRelationshipFriend ||
+                ContainsMember((ulong)friend)) return false;
+            int limit = SteamMatchmaking.GetLobbyMemberLimit(lobby);
+            if (limit > 0 && SteamMatchmaking.GetNumLobbyMembers(lobby) >= limit) return false;
+            return SteamMatchmaking.InviteUserToLobby(lobby, friend);
+        }
 
         internal void Close()
         {
             disposed = true;
             if (!IsInLobby || !SteamClientRuntime.IsInitialized) return;
             if (ownsLobby) SetJoinable(false);
+            else UpdateFriendJoin(false);
             SteamMatchmaking.LeaveLobby(lobby);
             lobby = default;
         }

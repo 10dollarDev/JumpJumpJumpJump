@@ -118,13 +118,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         string IStageRules.GetStatus(SharedGamePhase phase, int localSlot)
         {
-            if (phase != SharedGamePhase.Playing) return null;
-            int players = NetworkManager.GetComponent<RoomConnection>().Players.Count;
-            if (players == 2)
-                return localSlot == 0 ? "Space: Red    F: Yellow" : "Space: Blue    F: Green";
-            if (players == 3)
-                return localSlot == 0 ? "Space: Red    F: Green" : localSlot == 1 ? "Space: Blue" : "Space: Yellow";
-            return players == 4 ? "" : "2 to 4 players required";
+            return phase == SharedGamePhase.Playing ? character.Colors?.LocalKeyHint() : null;
         }
 
         // R과 체력 0은 공용 재시작을 거쳐 보스전 처음으로 돌아갑니다.

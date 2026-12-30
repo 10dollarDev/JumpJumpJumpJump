@@ -2947,9 +2947,16 @@ MonoBehaviour:
   trackHeight: 1
   heightOffset: -0.24
   verticalSlack: 0.54
-  minimumViewWidth: 0
+  minimumViewWidth: 26.5
   stopBelow: 1
   fallStartY: -42.1
+  verticalFraming: 0
+  verticalSmoothTime: 0.22
+  floorHeights: []
+  labFraming: 3
+  directionalLead: 5.4
+  horizontalSmoothTime: 0.24
+  gravityTravelLead: 0
 --- !u!81 &207895096
 AudioListener:
   m_ObjectHideFlags: 0
@@ -3018,7 +3025,7 @@ Transform:
   m_GameObject: {fileID: 207895094}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3.8492305, y: -22.609615, z: -10}
+  m_LocalPosition: {x: 9.533333, y: -22.609615, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3031,7 +3038,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 207895094}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 485d7e5fc177457786d479b621f62cb7, type: 3}
   m_Name: 

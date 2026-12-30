@@ -72,7 +72,7 @@ namespace JumpJumpJumpJump.Networking
             else if (sceneName == "02_StageSelect" && stageSelectionBgm) clip = stageSelectionBgm;
             else clip = inRoom && lobbyBgm ? lobbyBgm : menuBgm;
 
-            if (clip && !Application.isEditor && !Debug.isDebugBuild && Array.IndexOf(testOnlyBgms, clip) >= 0)
+            if (clip && !GameAudioCatalog.AllowTestAudio && Array.IndexOf(testOnlyBgms, clip) >= 0)
                 return null;
             return clip;
         }

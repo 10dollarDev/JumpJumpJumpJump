@@ -2,7 +2,7 @@ using System;
 
 namespace JumpJumpJumpJump.Networking
 {
-    // Opt in to four independent jump slots on two or three keyboards.
+    // 네 색이 모두 필요한 스테이지입니다. 색 배정을 끈 2·3인 방에서도 남는 색을 F 키에 자동으로 나눕니다.
     internal interface ITwoPlayerJumpTest { }
 
     internal interface IStageJumpInput
@@ -35,6 +35,12 @@ namespace JumpJumpJumpJump.Networking
     internal interface IStagePermissionDistribution
     {
         event Action DistributionChanged;
-        int OperatorSlot { get; }
+        JumpPermissionManager.JumpBalances StartingBalances(int count);
+        JumpPlayerColor RecoveryRecipient(JumpPlayerColor color);
+    }
+
+    internal interface IStageColorHints
+    {
+        string RoleFor(JumpPlayerColor color);
     }
 }

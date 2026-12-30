@@ -38,7 +38,7 @@ namespace JumpJumpJumpJump.Audio
         [SerializeField, Tooltip("Role + slot takes priority over role, slot, then stage. First rule wins on a tie.")]
         private Rule[] rules = Array.Empty<Rule>();
 
-        internal bool CanPlayReplacement => !testOnly || Application.isEditor || Debug.isDebugBuild;
+        internal bool CanPlayReplacement => !testOnly || GameAudioCatalog.AllowTestAudio;
 
         public JumpSoundPolicy Resolve(int slot, string role, out SoundCue replacement)
         {

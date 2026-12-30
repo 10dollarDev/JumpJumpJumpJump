@@ -140897,13 +140897,13 @@ MonoBehaviour:
   player: {fileID: 1464428637}
   chick: {fileID: 0}
   ridingCart: {fileID: 0}
-  constrainView: 0
+  constrainView: 1
   visibleWorld:
     serializedVersion: 2
-    x: 0
-    y: 0
-    width: 0
-    height: 0
+    x: 0.96
+    y: -60.3
+    width: 43.15
+    height: 64.5
   centreX: 0
   parentLead: 0
   trackHeight: 0
@@ -141062,7 +141062,7 @@ Transform:
   m_GameObject: {fileID: 6154357138845993878}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 9.369389, y: 1.6614282, z: -10}
+  m_LocalPosition: {x: 9.848889, y: -0.8, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

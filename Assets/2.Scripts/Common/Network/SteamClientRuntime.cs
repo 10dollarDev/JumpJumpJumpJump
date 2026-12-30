@@ -11,6 +11,7 @@ namespace JumpJumpJumpJump.Networking
         private static SteamClientRuntime instance;
         private bool initialized;
         private Callback<GameLobbyJoinRequested_t> inviteRequested;
+        private Callback<GameRichPresenceJoinRequested_t> friendJoinRequested;
         private CSteamID pendingInvitation;
 
         internal static bool IsInitialized => instance && instance.initialized;
@@ -42,6 +43,7 @@ namespace JumpJumpJumpJump.Networking
                 }
                 SteamNetworkingUtils.InitRelayNetworkAccess();
                 instance.inviteRequested = Callback<GameLobbyJoinRequested_t>.Create(instance.OnSteamInvite);
+                instance.friendJoinRequested = Callback<GameRichPresenceJoinRequested_t>.Create(instance.OnFriendJoin);
                 instance.pendingInvitation = ReadLaunchInvitation();
             }
 
@@ -59,6 +61,13 @@ namespace JumpJumpJumpJump.Networking
         private void OnSteamInvite(GameLobbyJoinRequested_t request)
         {
             if (SteamRoomLobby.IsLobbyId(request.m_steamIDLobby)) pendingInvitation = request.m_steamIDLobby;
+        }
+
+        // Steam sends the connect string directly when the game is already running.
+        private void OnFriendJoin(GameRichPresenceJoinRequested_t request)
+        {
+            var target = ParseLaunchInvitation(request.m_rgchConnect?.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            if (SteamRoomLobby.IsLobbyId(target)) pendingInvitation = target;
         }
 
         internal static bool TryTakeInvitation(out CSteamID lobby)
@@ -100,6 +109,7 @@ namespace JumpJumpJumpJump.Networking
         {
             if (instance == this) instance = null;
             inviteRequested?.Dispose();
+            friendJoinRequested?.Dispose();
             if (initialized) SteamAPI.Shutdown();
         }
     }

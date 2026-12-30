@@ -38,6 +38,9 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("호스트가 전원을 챕터·스테이지 선택 화면으로 이동시키는 버튼")]
         private Button startButton;
         [SerializeField] private Button unlockAllStagesButton;
+        private Button colorOption;
+        private TMP_Text colorOptionLabel;
+        private RectTransform roomSettings;
         private TMP_Text unlockAllStagesLabel;
         private TMP_Text copyLabel;
         private TMP_FontAsset[] playerNameFonts;
@@ -46,6 +49,18 @@ namespace JumpJumpJumpJump.Networking
 
         private void Awake()
         {
+            if (unlockAllStagesButton)
+            {
+                Transform card = unlockAllStagesButton.transform.parent;
+                roomSettings = card.Find("SettingsButton") as RectTransform;
+                colorOption = Instantiate(unlockAllStagesButton, card);
+                colorOption.name = "Color Assignment";
+                ((RectTransform)colorOption.transform).anchoredPosition = new Vector2(188, -292);
+                colorOptionLabel = colorOption.GetComponentInChildren<TMP_Text>(true);
+                colorOption.onClick = new Button.ButtonClickedEvent();
+                colorOption.onClick.AddListener(() => (connection as NgoRoomConnection)?.ToggleColorAssignment());
+                UISoundEmitter.Attach(colorOption);
+            }
             if (playerNameTexts == null) return;
             playerNameFonts = new TMP_FontAsset[playerNameTexts.Length];
             for (int i = 0; i < playerNameTexts.Length; i++)
@@ -208,7 +223,8 @@ namespace JumpJumpJumpJump.Networking
             if (copyLabel) copyLabel.text = useCode ? "Copy Code" : "Copy";
             if (inviteFriendsButton)
             {
-                inviteFriendsButton.gameObject.SetActive(useCode && connection.State == RoomState.Hosting && connection.IsLocalHost);
+                inviteFriendsButton.gameObject.SetActive(useCode &&
+                    (connection.State == RoomState.Hosting || connection.State == RoomState.Joined));
                 inviteFriendsButton.interactable = connection && connection.CanInviteFriends;
             }
             if (startButton)
@@ -224,6 +240,15 @@ namespace JumpJumpJumpJump.Networking
                 if (unlockAllStagesLabel) unlockAllStagesLabel.text = connection && connection.AllStagesUnlockedForRoom
                     ? "All Stages Unlocked" : "Unlock All Stages";
             }
+            if (connection) connection.ColorIcons = playerShapes;
+            if (colorOption)
+            {
+                bool show = connection && connection.IsInRoom;
+                colorOption.gameObject.SetActive(show);
+                colorOption.interactable = show && connection.IsLocalHost && connection.State == RoomState.Hosting;
+                colorOptionLabel.text = show && connection.AssignColorsByInput ? "Color Pick  ON" : "Color Pick  OFF";
+                if (roomSettings) roomSettings.anchoredPosition = new Vector2(show ? -188 : 0, -292);
+            }
             if (connectionInfoHeading) connectionInfoHeading.text = useCode ? "Room Code" : "Host address";
             if (connectionInfoHelp) connectionInfoHelp.text = useCode ? "Share this code with a teammate."
                 : "Share the host address\nto invite a teammate.";
@@ -238,9 +263,8 @@ namespace JumpJumpJumpJump.Networking
                     if (i < playerAvatars.Length && playerAvatars[i]) playerAvatars[i].SetActive(occupied);
                     if (i < playerBadges.Length && playerBadges[i])
                     {
-                        // 게임에서도 같은 방 참가 순서가 빨강·파랑·노랑·초록 슬롯에 대응합니다.
                         playerBadges[i].sprite = i < playerShapes.Length ? playerShapes[i] : null;
-                        playerBadges[i].enabled = occupied && playerBadges[i].sprite;
+                        playerBadges[i].enabled = occupied && !connection.AssignColorsByInput && playerBadges[i].sprite;
                     }
                     if (!playerNameTexts[i]) continue;
                     if (!occupied)

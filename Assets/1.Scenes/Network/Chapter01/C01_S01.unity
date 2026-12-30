@@ -4221,7 +4221,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 6c5a9bc1a306af64ea7fb419c04a11bf, type: 2}
+  - {fileID: 2100000, guid: 542f142243584d5a82d544801b884632, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4432,6 +4432,9 @@ MonoBehaviour:
   minimumViewWidth: 0
   stopBelow: 1
   fallStartY: -0.12
+  verticalFraming: 1
+  verticalSmoothTime: 0.18
+  floorHeights: []
 --- !u!20 &6223645446324244877
 Camera:
   m_ObjectHideFlags: 0

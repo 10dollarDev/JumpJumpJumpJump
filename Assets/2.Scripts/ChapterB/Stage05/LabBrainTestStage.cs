@@ -278,7 +278,8 @@ namespace JumpJumpJumpJump.ChapterB
         private RoundRun run;
         private bool sentName, clearReported;
 
-        internal int PlayerCount => room ? room.Players.Count : 0;
+        internal int PlayerCount => room ? character.ColorCount : 0;
+        internal int ExtraSlot => character.ExtraPlayerSlot;
         internal int LocalSlot => character.LocalPlayerSlot;
         internal bool CanStartRound => IsSpawned && NetworkManager.IsHost;
         internal double Clock => IsSpawned ? NetworkManager.ServerTime.Time : Time.unscaledTimeAsDouble;
@@ -350,7 +351,8 @@ namespace JumpJumpJumpJump.ChapterB
         {
             if (IsServer && character.IsStageGameplayRunning)
             {
-                bool canStart = room && slot >= 0 && slot < room.Players.Count && room.Players[slot].IsHost;
+                int seat = character.SeatForColor(slot);
+                bool canStart = room && seat >= 0 && seat < room.Players.Count && room.Players[seat].IsHost;
                 run.Press(slot, canStart, Clock);
                 Publish();
             }
@@ -396,9 +398,10 @@ namespace JumpJumpJumpJump.ChapterB
 
         internal string PlayerName(int slot)
         {
-            if (room && slot < room.Players.Count)
+            int seat = character.SeatForColor(slot);
+            if (room && seat >= 0 && seat < room.Players.Count)
             {
-                ulong id = room.Players[slot].ClientId;
+                ulong id = room.Players[seat].ClientId;
                 foreach (PlayerLabel label in labels)
                     if (label.ClientId == id) return label.Name.ToString();
             }

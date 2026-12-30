@@ -31,19 +31,6 @@ namespace JumpJumpJumpJump.Burger
 
         private ChickAnimation chickAnimation;
 
-        private void Awake()
-        {
-            if (layers.Length == 0 || layers.Length >= 10) return;
-            int existing = layers.Length;
-            Array.Resize(ref layers, 10);
-            for (int i = existing; i < layers.Length; i++)
-            {
-                layers[i] = Instantiate(layers[existing - 1], plate);
-                layers[i].sortingOrder += i - existing + 1;
-            }
-            topBun.sortingOrder = Mathf.Max(topBun.sortingOrder, layers[layers.Length - 1].sortingOrder + 1);
-        }
-
         private void OnEnable()
         {
             restingArtPosition = chick.transform.localPosition;

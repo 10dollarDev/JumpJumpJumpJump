@@ -63,13 +63,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         string IStageRules.GetStatus(SharedGamePhase phase, int localSlot)
         {
-            if (phase != SharedGamePhase.Playing) return null;
-            int players = NetworkManager.GetComponent<RoomConnection>().Players.Count;
-            if (players == 2)
-                return localSlot == 0 ? "Space: Red    F: Yellow" : "Space: Blue    F: Green";
-            if (players == 3)
-                return localSlot == 0 ? "Space: Red    F: Green" : localSlot == 1 ? "Space: Blue" : "Space: Yellow";
-            return players == 4 ? "" : "2 to 4 players required";
+            return phase == SharedGamePhase.Playing ? character.Colors?.LocalKeyHint() : null;
         }
 
         // 실패와 R은 모두 공용 재시작을 거칩니다. 자리와 점프권은 명단이 준비된 다음 틱에 다시 놓습니다.

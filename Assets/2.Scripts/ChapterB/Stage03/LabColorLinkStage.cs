@@ -125,6 +125,9 @@ namespace JumpJumpJumpJump.ChapterB
         private string failure;
         private string failureSound;
 
+        internal bool CameraFacingRight => !published.Value.FacingLeft;
+        internal bool CameraGrounded => published.Value.Grounded;
+
         bool IStageRoleRules.NeedsSelection => false;
         void IStageRoleRules.ResetSelection() { }
         bool IStageRoleRules.TrySelect(int slot) => false;
@@ -478,7 +481,9 @@ namespace JumpJumpJumpJump.ChapterB
                 return;
             }
             string selected = current.Color == Channel.Neutral ? "None" : ColorNames[(int)current.Color];
-            channelLabel.text = $"Active  {selected}    ·    Space  {ColorNames[slot]}";
+            int extra = character.ExtraPlayerSlot;
+            string secondary = extra >= 0 ? $"    ·    F  {ColorNames[extra]}" : string.Empty;
+            channelLabel.text = $"Active  {selected}    ·    Space  {ColorNames[slot]}{secondary}";
         }
     }
 }
