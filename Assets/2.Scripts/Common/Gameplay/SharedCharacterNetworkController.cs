@@ -365,6 +365,14 @@ namespace JumpJumpJumpJump.Networking
                 ? SharedGamePhase.Playing : SharedGamePhase.WaitingForConnection);
         }
 
+        // 순서제 스테이지에서 이전 차례에 보낸 입력이 새 블록을 떨어뜨리지 않게 한다.
+        internal void BeginStageTurn()
+        {
+            if (!IsServer || !IsSpawned) return;
+            AdvanceInputWindow();
+            Colors.ClearPressed();
+        }
+
         // 권한 회복·재시작 전에 보낸 지연 입력을 무효화합니다.
         private void AdvanceInputWindow()
         {

@@ -95,6 +95,23 @@ public sealed class JumpPermissionHud : MonoBehaviour
         }
     }
 
+    // 순서제 스테이지에서는 참가자마다 한 칸씩 표시한다.
+    public void ShowTurn(int playerCount, int activeSlot)
+    {
+        for (int i = 0; i < iconSlots.Length; i++)
+        {
+            Image frame = slotFrames[i];
+            frame.gameObject.SetActive(i < playerCount);
+            if (i >= playerCount) continue;
+            frame.rectTransform.anchoredPosition = new Vector2((i - (playerCount - 1) * .5f) * 166f, 0);
+            SetFrame(i, i == activeSlot);
+            Image icon = iconSlots[i];
+            icon.sprite = playerShapes[i];
+            icon.color = new Color(1, 1, 1, i == activeSlot ? 1f : spentOpacity);
+            icon.enabled = true;
+        }
+    }
+
     private void SetFrame(int index, bool lit)
     {
         if (slotFrames != null && index < slotFrames.Length && slotFrames[index])
