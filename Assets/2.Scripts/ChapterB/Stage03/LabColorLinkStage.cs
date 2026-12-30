@@ -481,7 +481,9 @@ namespace JumpJumpJumpJump.ChapterB
                 return;
             }
             string selected = current.Color == Channel.Neutral ? "None" : ColorNames[(int)current.Color];
-            channelLabel.text = $"Active  {selected}    ·    Space  {ColorNames[slot]}";
+            int extra = character.ExtraPlayerSlot;
+            string secondary = extra >= 0 ? $"    ·    F  {ColorNames[extra]}" : string.Empty;
+            channelLabel.text = $"Active  {selected}    ·    Space  {ColorNames[slot]}{secondary}";
         }
     }
 }

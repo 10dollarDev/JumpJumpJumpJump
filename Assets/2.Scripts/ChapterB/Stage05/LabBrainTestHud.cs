@@ -200,7 +200,7 @@ namespace JumpJumpJumpJump.ChapterB
                     card.Name.text = name;
                 }
                 string color = LabBrainTestStage.ColorNames[i].ToUpperInvariant();
-                card.Hint.text = i == local ? $"{color} · YOU" : color;
+                card.Hint.text = i == local ? $"{color} · SPACE" : i == stage.ExtraSlot ? $"{color} · F" : color;
             }
         }
 

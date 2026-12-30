@@ -32,6 +32,12 @@ namespace JumpJumpJumpJump.Networking
     internal interface IStagePermissionDistribution
     {
         event Action DistributionChanged;
-        int OperatorSlot { get; }
+        JumpPermissionManager.JumpBalances StartingBalances(int count);
+        JumpPlayerColor RecoveryRecipient(JumpPlayerColor color);
+    }
+
+    internal interface IStageColorHints
+    {
+        string RoleFor(JumpPlayerColor color);
     }
 }
