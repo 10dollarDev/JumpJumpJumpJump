@@ -8,7 +8,6 @@ namespace JumpJumpJumpJump.ChapterC
     public sealed class C2BowLayout : MonoBehaviour
     {
         public const float Unit = 6.72f / 230f;
-        public enum Danger { Fire, Cart }
 
         [Serializable] public sealed class Track
         {
@@ -19,6 +18,8 @@ namespace JumpJumpJumpJump.ChapterC
             [Tooltip("저절로 뜬 뒤의 최소 속도")] public float launchPace;
             [Tooltip("이 과녁을 맞혀야 생기는 길. 없으면 -1")] public int on = -1;
             [Tooltip("이 과녁을 맞히면 사라지는 길. 없으면 -1")] public int off = -1;
+            [Tooltip("과녁이 여는 빠른 길의 속도. 0이면 보통 길")] public float pace;
+            [Tooltip("길이 있을 때만 보이는 레일 그림")] public GameObject art;
             public EdgeCollider2D edge;
         }
 
@@ -40,9 +41,9 @@ namespace JumpJumpJumpJump.ChapterC
             public Transform anchor;
         }
 
+        [Tooltip("마주 오는 수레")]
         [Serializable] public sealed class Trap
         {
-            public Danger kind;
             public int track;
             [Tooltip("수레가 이 자리를 지나면 시작")] public Transform cue;
             public Transform source;
@@ -58,7 +59,7 @@ namespace JumpJumpJumpJump.ChapterC
             [Tooltip("맞히면 화살이 날아가는 자리")] public Transform goal;
         }
 
-        public Transform start, finish, lavaOrigin;
+        public Transform start, finish;
         [Tooltip("길 위에 놓인 활")] public Transform bow;
         public Track[] tracks;
         public Roof[] roofs;
@@ -69,16 +70,20 @@ namespace JumpJumpJumpJump.ChapterC
         [Tooltip("회복마다 붙어 있는 레일 번호")] public int[] refillTracks;
 
         [Header("그림")]
-        public Transform[] railTiles;
-        public Transform[] ceilingTiles;
-        public Transform minecart, lava, front;
-        public SpriteRenderer[] debris;
+        public Transform minecart;
+        [Tooltip("바닥의 용암. 높이는 변하지 않음")] public Transform lava;
+        [Tooltip("뒤에서 쫓아오는 용암 파도")] public Transform wave;
 
         [Header("수레 속도 (도안 단위 / 초)")]
-        [Min(1)] public float cruise = 400;
-        [Min(1)] public float minimum = 232, maximum = 628;
+        [Min(1)] public float cruise = 560;
+        [Min(1)] public float minimum = 325, maximum = 880;
         [Min(.1f)] public float slopeResponse = 2.9f;
         [Min(0)] public float slopeInfluence = 850;
+        [Tooltip("점프했다가 내려온 순간 남는 속도 비율. 과녁을 맞힌 비행은 느려지지 않음")] [Range(.1f, 1)] public float landing = .68f;
+
+        [Header("쫓아오는 용암 (도안 단위)")]
+        [Min(1)] public float waveSpeed = 564;
+        [Tooltip("이보다 멀리 떨어지지 않음")] [Min(1)] public float waveGap = 480;
 
         private readonly Dictionary<Collider2D, int> trackByEdge = new();
 
@@ -114,16 +119,12 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal C2BowRun.Course Read() => new()
         {
-            StartX = Draft(start).x, Finish = Draft(finish).x, LavaBase = Draft(lavaOrigin).y,
-            Rails = Array.ConvertAll(tracks, t => new C2BowRun.Rail(Array.ConvertAll(t.points, Draft), t.upper, t.launch, t.launchPace, t.on, t.off)),
+            StartX = Draft(start).x, Finish = Draft(finish).x, Lava = Draft(lava).y,
+            Rails = Array.ConvertAll(tracks, t => new C2BowRun.Rail(Array.ConvertAll(t.points, Draft), t.upper, t.launch, t.launchPace, t.pace, t.on, t.off)),
             Roofs = Array.ConvertAll(roofs, r => (r.track, Draft(r.left).x, Draft(r.right).x, r.clearance, r.taper, r.on)),
             Blocks = Array.ConvertAll(blocks, b => (b.track, Draft(b.anchor).x, b.radius)),
             Refills = Array.ConvertAll(refills, r => Draft(r.transform)),
-            Traps = Array.ConvertAll(traps, t =>
-            {
-                Vector2 source = Draft(t.source);
-                return new C2BowRun.Trap(t.kind, t.track, Draft(t.cue).x, source.x, source.y, t.delay, t.speed);
-            }),
+            Traps = Array.ConvertAll(traps, t => new C2BowRun.Trap(t.track, Draft(t.cue).x, Draft(t.source).x, t.delay, t.speed)),
             Targets = Array.ConvertAll(targets, t => (Draft(t.body), t.color)),
             Layout = this
         };

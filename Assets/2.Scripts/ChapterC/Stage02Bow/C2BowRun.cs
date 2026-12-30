@@ -7,10 +7,9 @@ namespace JumpJumpJumpJump.ChapterC
     // 호스트에서만 돌아가는 수레 주행 판정입니다. X는 출구 쪽, Y는 용암 쪽이 양수인 도안 단위를 씁니다.
     internal sealed partial class C2BowRun
     {
-        internal enum Outcome : byte { Running, Lava, Collapse, PushedOut, Block, Crash, Cleared }
+        internal enum Outcome : byte { Running, Lava, Wave, Block, Crash, Cleared }
 
-        internal const int Spacing = 42;
-        private const int CartHalf = 23, CartHeight = 58, TargetRadius = 22, RefillRadius = 19;
+        private const int CartHalf = 23, CartHeight = 58, TargetRadius = 22, RefillRadius = 19, WaveReach = 36;
         // 뜬 직후의 접촉 때문에 한 번 더 뛰지 않게 기존 수레와 같은 간격을 둡니다.
         private const double JumpGap = .11;
         private static double Step => UnityEngine.Time.fixedDeltaTime;
@@ -19,13 +18,13 @@ namespace JumpJumpJumpJump.ChapterC
         {
             internal readonly Vector2[] Points;
             internal readonly bool Upper;
-            internal readonly float Launch, LaunchPace;
+            internal readonly float Launch, LaunchPace, Pace;
             private readonly int on, off;
             internal double Left => Points[0].x;
             internal double Right => Points[^1].x;
 
-            internal Rail(Vector2[] points, bool upper, float launch, float launchPace, int on, int off)
-                => (Points, Upper, Launch, LaunchPace, this.on, this.off) = (points, upper, launch, launchPace, on, off);
+            internal Rail(Vector2[] points, bool upper, float launch, float launchPace, float pace, int on, int off)
+                => (Points, Upper, Launch, LaunchPace, Pace, this.on, this.off) = (points, upper, launch, launchPace, pace, on, off);
 
             internal bool Open(int hits) => C2BowLayout.Open(on, off, hits);
 
@@ -53,7 +52,7 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal sealed class Course
         {
-            internal double StartX, Finish, LavaBase;
+            internal double StartX, Finish, Lava;
             internal Rail[] Rails;
             internal (int track, float left, float right, float clearance, float taper, int on)[] Roofs;
             internal (int track, float x, float radius)[] Blocks;
@@ -105,14 +104,14 @@ namespace JumpJumpJumpJump.ChapterC
         private readonly C2BowLayout layout;
         private readonly double walkSpeed;
         private double time, nextJump;
-        private bool launched, underRoof, blocked;
+        private bool launched, underRoof;
+        // 떠 있다가 아직 내려앉지 않았는지, 그 비행이 저절로 떴거나 과녁을 맞혔는지입니다.
+        private bool flying, scored;
 
         internal double X { get; private set; }
         internal double Y { get; private set; }
         internal double Speed { get; private set; }
-        internal double Lava { get; private set; }
-        internal double CameraX { get; private set; }
-        internal double CollapseX { get; private set; } = -100;
+        internal double Wave { get; private set; }
         internal bool Grounded { get; private set; } = true;
         internal bool Pursued { get; private set; }
         internal int RailIndex { get; private set; }
@@ -141,10 +140,10 @@ namespace JumpJumpJumpJump.ChapterC
             layout = map.Layout;
             actor = physics;
             walkSpeed = physics.Move.MoveSpeed / Unit;
-            X = CameraX = map.StartX;
+            X = map.StartX;
             Y = map.Rails[0].Height(X) - 1;
             Speed = map.Layout.minimum;
-            Lava = map.LavaBase;
+            Wave = X - layout.waveGap;
             due = new double[map.Traps.Length];
         }
 
@@ -163,6 +162,7 @@ namespace JumpJumpJumpJump.ChapterC
         internal void AcceptedJump(int color)
         {
             flightColor = color;
+            flying = true;
             nextJump = time + JumpGap;
             Grounded = false;
             RailIndex = -1;
@@ -174,13 +174,11 @@ namespace JumpJumpJumpJump.ChapterC
             Tick++;
             Observe();
             time += Step;
-            Lava = Map.LavaBase - time * 58;
             HitTargets();
             Ride();
-            if (Result != Outcome.Running) return;
-            if (Pursued) Collapse();
-            if (X - CollapseX < 36) Result = Outcome.Collapse;
-            else if (Y >= Lava) Result = Outcome.Lava;
+            if (Pursued) Wave = Max(Wave + layout.waveSpeed * Step, X - layout.waveGap);
+            if (Pursued && X - Wave < WaveReach) Result = Outcome.Wave;
+            else if (Y >= Map.Lava) Result = Outcome.Lava;
             else if (TouchesBlock()) Result = Outcome.Block;
             if (Result != Outcome.Running) return;
             Collect();
@@ -198,26 +196,27 @@ namespace JumpJumpJumpJump.ChapterC
             if (roof && !underRoof) LastBump = Tick;
             underRoof = roof;
             if (side) LastBump = Tick;
-            blocked = side;
             RailIndex = support ? layout.TrackOf(support) : -1;
             Grounded = RailIndex >= 0;
         }
 
         private void Ride()
         {
-            double lag = Max(0, CameraX - X);
-            double catchup = Min(220, Min(lag * 2.8, lag / Step));
             if (Grounded)
             {
                 Rail r = Map.Rails[RailIndex];
                 if (r.Launch == 0) launched = false;
-                double target = Clamp(layout.cruise + r.Slope(X) * layout.slopeInfluence, layout.minimum, layout.maximum);
+                if (flying && time >= nextJump)
+                {
+                    if (!scored) Speed *= layout.landing;
+                    flying = scored = false;
+                }
+                double target = r.Pace > 0 ? r.Pace : Clamp(layout.cruise + r.Slope(X) * layout.slopeInfluence, layout.minimum, layout.maximum);
                 Speed = Clamp(Speed + (target - Speed) * (layout.slopeResponse * Step), layout.minimum, layout.maximum);
                 if (!Pursued && RailIndex == 1)
                 {
                     Pursued = true;
-                    CollapseX = X - 500 * Pace;
-                    lastStone = (Floor(CollapseX / Spacing) - 5.5) * Spacing;
+                    Wave = X - layout.waveGap;
                 }
                 if (r.Launch > 0 && !launched && X + CartHalf >= r.Right)
                 {
@@ -226,17 +225,16 @@ namespace JumpJumpJumpJump.ChapterC
                     actor.Jump.Bounce(r.Launch);
                     Speed = Max(r.LaunchPace, Speed);
                     Launches++;
+                    flying = scored = true;
                     Grounded = false;
                     RailIndex = -1;
                     flightColor = -1;
                 }
             }
-            CameraX = blocked || lag > .01 ? Max(X, CameraX + Speed * Step) : X;
-            if (X + CartHalf < CameraLeft) Result = Outcome.PushedOut;
-            actor.Travel(1, (Speed + catchup) / walkSpeed);
+            actor.Travel(1, Speed / walkSpeed);
         }
 
-        // 떠 있는 동안 같은 색 점프로 몸이 닿아야 맞습니다. 맞히면 앞길이 바뀌고 네 명의 점프권이 1개로 찹니다.
+        // 떠 있는 동안 같은 색 점프로 몸이 닿아야 맞습니다. 맞히면 빠른 길이 열리고 내려앉을 때 느려지지 않습니다.
         private void HitTargets()
         {
             if (Grounded) return;
@@ -248,8 +246,8 @@ namespace JumpJumpJumpJump.ChapterC
                 Hits |= 1 << i;
                 HitTick = Tick;
                 HitIndex = i;
+                scored = true;
                 layout.OpenRoads(Hits);
-                if (target.color >= 0) actor.Permissions.RecoverMissing(-1);
             }
         }
 

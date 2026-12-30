@@ -19,21 +19,17 @@ namespace JumpJumpJumpJump.ChapterC
         [Header("화면")]
         public Text banner;
 
-        private const float CameraSize = C2BowRun.CameraSize, BannerSeconds = 1.5f, ArrowFlight = .22f, Tick = .02f;
+        private const float CameraSize = 6.5f, CartPlace = .22f, BannerSeconds = 1.5f, ArrowFlight = .22f, Tick = .02f;
 
         private C2BowLayout layout;
         private C2BowRun.Course course;
         private SpriteRenderer chick;
-        private Sprite idle, stone, scrap;
+        private Sprite idle;
         private float depth;
-        private Vector2[] tileCenters;
-        private int[] tileKeys, tileTracks;
-        private readonly bool[] missing = new bool[32768];
-
         private (Vector3 at, Quaternion turn)[] waiting;
 
-        private int shownAttempt = -1, shownDebris;
-        private float x, y, angle, look, ground, front, cameraX, clock, caughtAt;
+        private int shownAttempt = -1;
+        private float x, y, angle, look, ground, wave, clock, caughtAt;
 
         internal void Bind(C2BowRun.Course map, SpriteRenderer actor)
         {
@@ -41,22 +37,11 @@ namespace JumpJumpJumpJump.ChapterC
             course = map;
             chick = actor;
             idle = actor.sprite;
-            stone = layout.debris[0].sprite;
-            scrap = layout.debris[^1].sprite;
             depth = stageCamera.transform.position.z;
             var font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Noto Sans CJK KR", "Arial" }, 34);
             if (font) banner.font = font;
 
             waiting = Array.ConvertAll(layout.traps, t => (t.art.transform.position, t.art.transform.rotation));
-            tileCenters = Array.ConvertAll(layout.railTiles, layout.Draft);
-            tileKeys = new int[tileCenters.Length];
-            tileTracks = new int[tileCenters.Length];
-            for (int i = 0; i < tileKeys.Length; i++)
-            {
-                int track = Array.FindIndex(layout.tracks, t => t.root == layout.railTiles[i].parent);
-                tileTracks[i] = track;
-                tileKeys[i] = C2BowRun.Tile(track, tileCenters[i].x);
-            }
         }
 
         private static void Visible(GameObject target, bool on)
@@ -71,8 +56,7 @@ namespace JumpJumpJumpJump.ChapterC
             float dt = playing ? Time.unscaledDeltaTime : 0, follow = snap ? 1 : 1 - Mathf.Exp(-35 * dt);
             x = Mathf.Lerp(x, ready ? f.x : (float)course.StartX, follow);
             y = Mathf.Lerp(y, ready ? f.y : (float)course.Route(course.StartX), follow);
-            cameraX = Mathf.Lerp(cameraX, ready ? f.cameraX : (float)course.StartX, follow);
-            front = Mathf.Lerp(front, f.front, follow);
+            wave = Mathf.Lerp(wave, f.wave, follow);
             clock = snap || Mathf.Abs(clock - f.tick) > 12 ? f.tick : clock + dt / Tick + (f.tick - clock) * Mathf.Min(1, dt * 4);
             float tilt = f.grounded ? f.angle : Mathf.Clamp(f.angle, -16, 16);
             angle = snap ? tilt : Mathf.LerpAngle(angle, tilt, 1 - Mathf.Exp(-17 * dt));
@@ -84,9 +68,9 @@ namespace JumpJumpJumpJump.ChapterC
             int roads = f.hits;
             if (f.hitIndex >= 0 && (clock - f.hitTick) * Tick < ArrowFlight) roads &= ~(1 << f.hitIndex);
             DrawTargets(f, roads);
-            DrawTrack(f, roads);
+            DrawTrack(roads);
+            DrawWave(f);
             DrawHazards(f);
-            DrawDebris(f);
         }
 
         // 수레를 화면 왼쪽에 두고, 앞 레일의 높낮이에 맞춰 조금 위아래를 봅니다.
@@ -99,7 +83,7 @@ namespace JumpJumpJumpJump.ChapterC
             look = snap ? ahead : Mathf.Lerp(look, ahead, 1 - Mathf.Exp(-19 * dt));
             if (snap) ground = y;
             else if (grounded || y > ground) ground = Mathf.Lerp(ground, y, 1 - Mathf.Exp(-12 * dt));
-            Vector3 at = layout.World(Mathf.Min(cameraX + width * .09f, (float)course.Finish + 170 - width / 2), (y + ground) / 2 - height * .04f + look);
+            Vector3 at = layout.World(Mathf.Min(x + width * (.5f - CartPlace), (float)course.Finish + 170 - width / 2), (y + ground) / 2 - height * .04f + look);
             at.z = depth;
             stageCamera.transform.position = at;
         }
@@ -156,21 +140,19 @@ namespace JumpJumpJumpJump.ChapterC
                 if (roof.art) Visible(roof.art, Open(roof.on, -1, roads));
         }
 
-        private void DrawTrack(in C2BowFrame f, int roads)
+        private void DrawTrack(int roads)
         {
-            layout.lava.position = layout.World(x, f.attempt > 0 ? f.lava : course.LavaBase);
-            Visible(layout.front.gameObject, f.pursued);
-            if (f.pursued) layout.front.position = layout.World(front, course.Ceiling(front));
-            foreach (ushort key in f.missing) missing[key] = true;
-            for (int i = 0; i < tileKeys.Length; i++)
-            {
-                bool gone = missing[tileKeys[i]] || !course.Rails[tileTracks[i]].Open(roads)
-                    || f.pursued && tileCenters[i].x < cameraX - C2BowRun.Behind - 200;
-                Visible(layout.railTiles[i].gameObject, !gone);
-            }
-            foreach (ushort key in f.missing) missing[key] = false;
-            foreach (Transform roof in layout.ceilingTiles)
-                Visible(roof.gameObject, !f.pursued || roof.localPosition.x > front - 10);
+            layout.lava.position = layout.World(x, course.Lava);
+            for (int i = 0; i < layout.tracks.Length; i++) Visible(layout.tracks[i].art, course.Rails[i].Open(roads));
+        }
+
+        // 용암 파도는 넘실거리며 지나온 길을 덮습니다.
+        private void DrawWave(in C2BowFrame f)
+        {
+            Visible(layout.wave.gameObject, f.pursued);
+            if (!f.pursued) return;
+            layout.wave.position = layout.World(wave, course.Route(wave));
+            layout.wave.localScale = new Vector3(1, 1 + Mathf.Sin(clock * .13f) * .05f, 1);
         }
 
         private void DrawHazards(in C2BowFrame f)
@@ -179,7 +161,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 var trap = layout.traps[i];
                 // 마주 오는 수레는 움직이기 전에도 제자리에 보입니다.
-                trap.art.enabled = trap.kind != Danger.Fire && (f.spawned >> i & 1) == 0;
+                trap.art.enabled = (f.spawned >> i & 1) == 0;
                 if (trap.art.enabled) trap.art.transform.SetPositionAndRotation(waiting[i].at, waiting[i].turn);
                 trap.warning.enabled = (f.triggered >> i & 1) != 0 && (f.spawned >> i & 1) == 0;
             }
@@ -189,27 +171,9 @@ namespace JumpJumpJumpJump.ChapterC
                 Quaternion turn = Quaternion.Euler(0, 0, h.w);
                 trap.art.enabled = true;
                 trap.art.transform.position = layout.World(h.x, h.y)
-                    + turn * Vector3.up * (trap.kind == Danger.Cart ? 17 * Unit : 0);
+                    + turn * Vector3.up * (17 * Unit);
                 trap.art.transform.localRotation = turn;
             }
-        }
-
-        private void DrawDebris(in C2BowFrame f)
-        {
-            int count = 0;
-            foreach (Vector3 d in f.debris)
-            {
-                var piece = layout.debris[count++];
-                piece.enabled = true;
-                piece.sprite = d.z > 0 ? stone : scrap;
-                float wide = Mathf.Abs(d.z) * 2, high = d.z > 0 ? wide : 10;
-                Vector2 size = piece.sprite.bounds.size;
-                piece.transform.position = layout.World(d.x, d.y);
-                piece.transform.localRotation = Quaternion.Euler(0, 0, d.x + d.y * .16f);
-                piece.transform.localScale = new Vector3(wide / size.x, high / size.y, 1);
-            }
-            for (int i = count; i < shownDebris; i++) layout.debris[i].enabled = false;
-            shownDebris = count;
         }
     }
 }

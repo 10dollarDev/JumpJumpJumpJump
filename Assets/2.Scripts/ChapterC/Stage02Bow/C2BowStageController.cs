@@ -12,14 +12,11 @@ namespace JumpJumpJumpJump.ChapterC
     {
         public int tick, attempt, spawned, triggered, hits, hitTick, hitIndex;
         public ulong refills;
-        public float x, y, cameraX, front, lava, angle;
+        public float x, y, wave, angle;
         public bool pursued, grounded;
         public Outcome result;
         // x, y, 함정 번호, 기울기
         public FixedList128Bytes<Vector4> hazards;
-        // x, y, 크기. 크기가 음수면 레일 조각입니다.
-        public FixedList512Bytes<Vector3> debris;
-        public FixedList128Bytes<ushort> missing;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
@@ -33,9 +30,7 @@ namespace JumpJumpJumpJump.ChapterC
             s.SerializeValue(ref refills);
             s.SerializeValue(ref x);
             s.SerializeValue(ref y);
-            s.SerializeValue(ref cameraX);
-            s.SerializeValue(ref front);
-            s.SerializeValue(ref lava);
+            s.SerializeValue(ref wave);
             s.SerializeValue(ref angle);
             s.SerializeValue(ref pursued);
             s.SerializeValue(ref grounded);
@@ -49,30 +44,12 @@ namespace JumpJumpJumpJump.ChapterC
                 s.SerializeValue(ref value);
                 if (s.IsReader) hazards.Add(value);
             }
-            count = (byte)debris.Length;
-            s.SerializeValue(ref count);
-            if (s.IsReader) debris.Clear();
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 value = s.IsReader ? default : debris[i];
-                s.SerializeValue(ref value);
-                if (s.IsReader) debris.Add(value);
-            }
-            count = (byte)missing.Length;
-            s.SerializeValue(ref count);
-            if (s.IsReader) missing.Clear();
-            for (int i = 0; i < count; i++)
-            {
-                ushort value = s.IsReader ? default : missing[i];
-                s.SerializeValue(ref value);
-                if (s.IsReader) missing.Add(value);
-            }
         }
 
         public bool Equals(C2BowFrame other) => tick == other.tick && attempt == other.attempt && result == other.result;
     }
 
-    // 점프권 없이 수레에 타서 활을 얻고, 색 과녁을 맞혀 길을 바꾸며 무너지는 광산을 빠져나갑니다.
+    // 점프권 없이 수레에 타서 활을 얻고, 색 과녁을 맞혀 빠른 길을 열며 뒤쫓는 용암에서 달아납니다.
     [DefaultExecutionOrder(100)]
     public sealed class C2BowStageController : WeaponStageController
     {
@@ -118,7 +95,7 @@ namespace JumpJumpJumpJump.ChapterC
             state.Value = Snapshot();
             character.ReportStageResult(run.Result == Outcome.Cleared, run.Result switch
             {
-                Outcome.Lava => SoundIds.Fall,
+                Outcome.Lava or Outcome.Wave => SoundIds.Fall,
                 Outcome.Running or Outcome.Cleared => null,
                 _ => SoundIds.Hit
             });
@@ -130,22 +107,11 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 tick = run.Tick, attempt = attempt, spawned = run.Spawned, triggered = run.Triggered,
                 hits = run.Hits, hitTick = run.HitTick, hitIndex = run.HitIndex, refills = run.Collected,
-                x = (float)run.X, y = (float)run.Y, cameraX = (float)run.CameraX, front = (float)run.CollapseX,
-                lava = (float)run.Lava, angle = (float)run.Angle * Mathf.Rad2Deg, pursued = run.Pursued,
+                x = (float)run.X, y = (float)run.Y, wave = (float)run.Wave,
+                angle = (float)run.Angle * Mathf.Rad2Deg, pursued = run.Pursued,
                 grounded = run.Grounded, result = run.Result
             };
             foreach (var h in run.Moving) f.hazards.Add(new Vector4((float)h.X, (float)h.Y, h.Index, (float)h.Angle * Mathf.Rad2Deg));
-            foreach (var d in run.Debris)
-            {
-                if (d.X < run.CameraLeft - 150 || d.Y > run.Y + 590) continue;
-                if (f.debris.Length == f.debris.Capacity) break;
-                f.debris.Add(new Vector3((float)d.X, (float)d.Y, (float)(d.Stone ? d.Size : -d.Size)));
-            }
-            foreach (int key in run.NearbyBreaks)
-            {
-                if (f.missing.Length == f.missing.Capacity) break;
-                f.missing.Add((ushort)key);
-            }
             return f;
         }
 
