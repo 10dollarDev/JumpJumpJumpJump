@@ -25,6 +25,7 @@ namespace JumpJumpJumpJump.Networking
         private const int MaxPlayers = 4;
         private const string SteamRosterMessage = "Room.SteamRoster";
         private const string PauseRequestMessage = "Room.MenuPauseRequest";
+        private const string ColorOptionMessage = "Room.ColorOption";
         private const string PauseStateMessage = "Room.MenuPauseState";
         private const ulong NoPauseOwner = ulong.MaxValue;
 #if JJJJ_DIRECT_TEST
@@ -223,7 +224,11 @@ namespace JumpJumpJumpJump.Networking
                 bool started = isHost ? manager.StartHost() : manager.StartClient();
                 if (!started) throw new InvalidOperationException("네트워크를 시작하지 못했습니다.");
                 if (isHost) manager.CustomMessagingManager.RegisterNamedMessageHandler(PauseRequestMessage, ReceivePauseRequest);
-                else manager.CustomMessagingManager.RegisterNamedMessageHandler(PauseStateMessage, ReceivePauseState);
+                else
+                {
+                    manager.CustomMessagingManager.RegisterNamedMessageHandler(PauseStateMessage, ReceivePauseState);
+                    manager.CustomMessagingManager.RegisterNamedMessageHandler(ColorOptionMessage, ReceiveColorOption);
+                }
                 if (localSteamId != 0)
                 {
                     personaChanged = Callback<PersonaStateChange_t>.Create(OnPersonaChanged);
@@ -710,6 +715,29 @@ namespace JumpJumpJumpJump.Networking
                 BroadcastSteamRoster();
             }
             PublishPlayers();
+            if (manager.IsHost && State == RoomState.Hosting && AssignColorsByInput)
+                BroadcastColorOption();
+        }
+
+        internal void ToggleColorAssignment()
+        {
+            if (!IsLocalHost || State != RoomState.Hosting) return;
+            SetColorAssignment(!AssignColorsByInput);
+            BroadcastColorOption();
+        }
+
+        private void BroadcastColorOption()
+        {
+            using var writer = new FastBufferWriter(sizeof(bool), Allocator.Temp);
+            writer.WriteValueSafe(AssignColorsByInput);
+            manager.CustomMessagingManager.SendNamedMessageToAll(ColorOptionMessage, writer);
+        }
+
+        private void ReceiveColorOption(ulong sender, FastBufferReader reader)
+        {
+            if (sender != NetworkManager.ServerClientId || !reader.TryBeginRead(sizeof(bool))) return;
+            reader.ReadValue(out bool enabled);
+            SetColorAssignment(enabled);
         }
 
         internal override void RequestMenuPause(bool pause)

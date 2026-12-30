@@ -37,6 +37,16 @@ namespace JumpJumpJumpJump.Networking
         [SerializeField, Tooltip("챕터와 스테이지 ID를 실제 씬 이름에 연결하는 목록")]
         private StageCatalog stageCatalog;
 
+        internal bool AssignColorsByInput { get; private set; }
+        internal Sprite[] ColorIcons { get; set; }
+
+        internal void SetColorAssignment(bool enabled)
+        {
+            if (AssignColorsByInput == enabled) return;
+            AssignColorsByInput = enabled;
+            NotifyChanged();
+        }
+
         public StageCatalog Catalog => stageCatalog;
         public RoomState State { get; private set; } = RoomState.Idle;
         private string status;
@@ -206,6 +216,7 @@ namespace JumpJumpJumpJump.Networking
             {
                 players = Array.Empty<RoomPlayer>();
                 AllStagesUnlockedForRoom = false;
+                AssignColorsByInput = false;
             }
             if (announceError) UISoundEmitter.PlayLocal(SoundIds.UiError);
             NotifyChanged();

@@ -8,7 +8,7 @@ namespace JumpJumpJumpJump.ChapterB
 {
     [DefaultExecutionOrder(100)]
     [RequireComponent(typeof(SharedCharacterNetworkController), typeof(BoxCollider2D))]
-    public sealed class LabRotationChamberStage : NetworkBehaviour, IStageRules, IStageRoleRules, IStagePermissionDistribution
+    public sealed class LabRotationChamberStage : LabOperatorStage, IStageRules
     {
         [Serializable]
         private struct ButtonSite
@@ -116,9 +116,6 @@ namespace JumpJumpJumpJump.ChapterB
         [SerializeField, Min(0f)] private float moveSpeed = 6.72f;
 
         private readonly NetworkVariable<View> view = new(new View { FacingRight = true, Grounded = true });
-        private readonly NetworkVariable<int> operatorSlot = new(-1);
-        private SharedCharacterNetworkController character;
-        private JumpPermissionManager permissions;
         private Rigidbody2D body;
         private BoxCollider2D bodyCollider;
         private PlayerJump jump;
@@ -130,16 +127,13 @@ namespace JumpJumpJumpJump.ChapterB
         private int direction = 1;
         private ChickAnimation chickAnimation;
 
-        internal int OperatorSlot => operatorSlot.Value;
         internal int Hits => view.Value.Hits;
         internal byte ActivatedButtons => view.Value.Buttons;
         internal Rect CameraArea => laserView;
-        public event Action DistributionChanged;
 
-        private void Awake()
+        protected override void Awake()
         {
-            character = GetComponent<SharedCharacterNetworkController>();
-            permissions = GetComponent<JumpPermissionManager>();
+            base.Awake();
             body = GetComponent<Rigidbody2D>();
             bodyCollider = GetComponent<BoxCollider2D>();
             jump = GetComponent<PlayerJump>();
@@ -151,16 +145,6 @@ namespace JumpJumpJumpJump.ChapterB
             if (wireDashTexture) Destroy(wireDashTexture);
             base.OnDestroy();
         }
-
-        public override void OnNetworkSpawn() => operatorSlot.OnValueChanged += OnOperatorChanged;
-
-        public override void OnNetworkDespawn()
-        {
-            operatorSlot.OnValueChanged -= OnOperatorChanged;
-            base.OnNetworkDespawn();
-        }
-
-        private void OnOperatorChanged(int previous, int current) => DistributionChanged?.Invoke();
 
         void IStageRules.ResetForAttempt()
         {
@@ -175,33 +159,22 @@ namespace JumpJumpJumpJump.ChapterB
             };
         }
 
-        bool IStageRoleRules.NeedsSelection => OperatorSlot < 0;
+        protected override string RedAction => "왼쪽 이동";
+        protected override string BlueAction => "오른쪽 이동";
 
-        void IStageRoleRules.ResetSelection() => operatorSlot.Value = -1;
-
-        bool IStageRoleRules.TrySelect(int slot)
+        protected override void Operate(JumpPlayerColor color)
         {
-            if (OperatorSlot >= 0) return false;
-            operatorSlot.Value = slot;
-            return true;
+            int target = -direction;
+            if (FixedRoles) target = color == JumpPlayerColor.Red ? -1 : 1;
+            if (direction == target) return;
+            direction = target;
+            ApplyHorizontalVelocity();
+            permissions.PlayApprovedActionSound((int)color, "DirectionOperator", actualJump: false);
         }
-
-        bool IStageRoleRules.TryHandleSpacePress(int slot)
-        {
-            if (slot != OperatorSlot) return false;
-            if (character.IsStageGameplayRunning)
-            {
-                direction = -direction;
-                ApplyHorizontalVelocity();
-                permissions.PlayApprovedActionSound(slot, "DirectionOperator", actualJump: false);
-            }
-            return true;
-        }
-
-        int IStagePermissionDistribution.OperatorSlot => OperatorSlot;
 
         string IStageRules.GetStatus(SharedGamePhase phase, int localSlot) => phase switch
         {
+            SharedGamePhase.Playing when FixedRoles => "Red: left. Blue: right. Yellow / Green: jump.",
             SharedGamePhase.WaitingForStageSetup => "Press Space if you will reverse the direction.",
             SharedGamePhase.Playing when localSlot >= 0 && localSlot == OperatorSlot => "Press Space to reverse direction.",
             SharedGamePhase.Playing => "Press Space to jump.",
