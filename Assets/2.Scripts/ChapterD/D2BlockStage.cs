@@ -12,8 +12,9 @@ namespace JumpJumpJumpJump.ChapterD
     {
         [SerializeField, Range(2, 4)] private int localPlayers = 4;
         [SerializeField, Min(1)] private int targetLines = 10;
-        [SerializeField, Min(.05f)] private float stepSeconds = .52f;
-        [SerializeField, Min(1)] private float dropSeconds = 6;
+        [SerializeField, Min(1)] private int fourPlayerTarget = 8;
+        [SerializeField, Min(.05f)] private float stepSeconds = .929f;
+        [SerializeField, Min(1)] private float dropSeconds = 8;
         [SerializeField] private D2BlockArt art;
         [SerializeField] private TMP_Text score, timer, controls, status;
         [SerializeField] private TMP_Text[] labels;
@@ -37,10 +38,12 @@ namespace JumpJumpJumpJump.ChapterD
             if (!online) Restart(localPlayers);
         }
 
-        internal void Restart(int players)
-        {
-            Run = new D2BlockRun(players, targetLines, Math.Round(stepSeconds, 3), Math.Round(dropSeconds, 3), random);
-        }
+        private D2BlockRun CreateRun(int players, System.Random rng) =>
+            new(players, players == 4 ? fourPlayerTarget : targetLines,
+                Math.Round(stepSeconds, 3), Math.Round(dropSeconds, 3), rng);
+
+        internal D2BlockRun CreatePreview() => CreateRun(localPlayers, new System.Random(13));
+        internal void Restart(int players) => Run = CreateRun(players, random);
 
         private void Update()
         {
@@ -79,7 +82,7 @@ namespace JumpJumpJumpJump.ChapterD
                 lastTick = tick;
                 timer.text = tick < 0 ? "--" : (tick / 10f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s";
             }
-            timer.color = tick >= 0 && tick <= 15 ? new Color32(196, 59, 42, 255) : new Color32(57, 46, 38, 255);
+            timer.color = r.Urgent ? new Color32(184, 46, 31, 255) : new Color32(57, 46, 38, 255);
             controls.text = !online ? "SPACE" :
                 LocalSlot >= 0 && LocalSlot < r.Players ? Bindings[LocalSlot] : "...";
             for (int i = 0; i < labels.Length; i++)
@@ -91,6 +94,7 @@ namespace JumpJumpJumpJump.ChapterD
                 Phase.Clear => "NICE!",
                 Phase.Fall => r.Automatic ? Auto[r.Owner] : "DROP!",
                 Phase.Aim when r.Automatic && r.Elapsed < .8 => Auto[r.Owner],
+                Phase.Aim when r.Urgent => "HURRY!",
                 _ => r.High ? "WATCH OUT!" : "READY"
             };
 

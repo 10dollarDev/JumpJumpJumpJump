@@ -6,6 +6,8 @@ namespace JumpJumpJumpJump.ChapterD
     internal sealed class D2BlockRun
     {
         internal const int Width = 8, Height = 10;
+        internal const int DangerRows = 2;
+        internal const double ClearDuration = .5;
         internal enum Phase : byte { Aim, Fall, Clear, Won, Lost }
 
         internal sealed class Shape
@@ -22,6 +24,17 @@ namespace JumpJumpJumpJump.ChapterD
                     for (int x = 0; x < Width; x++)
                         if (rows[y][x] == '#') cells.Add((x, y));
                 Cells = cells.ToArray();
+            }
+
+            internal int LeftAt(int column) => Math.Min(column, D2BlockRun.Width - Width);
+
+            // Mark the lowest occupied cell aligned with the arrow, including at the right wall.
+            internal (int x, int y) AnchorAt(int column)
+            {
+                int x = column - LeftAt(column);
+                for (int i = Cells.Length - 1; i >= 0; i--)
+                    if (Cells[i].x == x) return Cells[i];
+                throw new InvalidOperationException("A block cannot have an empty column.");
             }
         }
 
@@ -41,6 +54,7 @@ namespace JumpJumpJumpJump.ChapterD
 
         private readonly Random random;
         private readonly List<byte>[] bags = { new(), new(), new() };
+        private readonly List<int> hardRecipients = new();
         private int batch;
         internal readonly byte[] Grid = new byte[Width * Height];
         internal readonly byte[] Hand = new byte[4];
@@ -50,11 +64,15 @@ namespace JumpJumpJumpJump.ChapterD
         internal bool Automatic;
         internal Phase State;
         internal double Elapsed;
+        private double Steps => Math.Min(Elapsed, Limit) / Step + 1e-9;
         internal int Column => State == Phase.Aim
-            ? (StartColumn + (int)(Math.Min(Elapsed, Limit) / Step + 1e-9)) % Width : StartColumn;
+            ? (StartColumn + (int)Steps) % Width : StartColumn;
         internal double Remaining => Math.Max(0, Limit - Elapsed);
+        internal double StepProgress => Steps - Math.Floor(Steps);
+        internal bool Urgent => State == Phase.Aim && Remaining <= 2;
         internal double FallDuration => .14 + .014 * (Y + Shapes[Piece].Height);
-        internal bool High => Array.FindIndex(Grid, 0, Width * 3, value => value != 0) >= 0;
+        // Warn one row before a stack enters the marked danger zone.
+        internal bool High => Array.FindIndex(Grid, 0, Width * (DangerRows + 1), value => value != 0) >= 0;
 
         internal D2BlockRun(int count, int goal, double step, double limit, Random rng)
         {
@@ -72,8 +90,9 @@ namespace JumpJumpJumpJump.ChapterD
             if (bag.Count == 0) bag.AddRange(Pools[tier]);
             int index = random.Next(bag.Count);
             // Avoid a repeat when the middle bag is replenished mid-deal.
-            if (tier == 1 && bag.Count > 1 && Array.IndexOf(Hand, bag[index]) >= 0)
-                index = (index + 1) % bag.Count;
+            if (tier == 1)
+                for (int i = 1; i < bag.Count && Array.IndexOf(Hand, bag[index]) >= 0; i++)
+                    index = (index + 1) % bag.Count;
             byte piece = bag[index];
             bag.RemoveAt(index);
             return piece;
@@ -82,19 +101,34 @@ namespace JumpJumpJumpJump.ChapterD
         private void Deal()
         {
             Hand[0] = Draw(0);
-            int hardInterval = 5 - Players;
+            // Four players alternate easy/easy/medium/medium and easy/medium/medium/hard.
+            // Smaller groups get a hard piece every third (3P) or fourth (2P) deal.
+            bool hard = ++batch % (6 - Players) == 0;
             for (int i = 1; i < Players; i++)
             {
-                // Every hand includes an easy piece. Add a difficult piece every 3/2/1 deals at 2/3/4 players.
-                bool hard = i == Players - 1 && (batch + 1) % hardInterval == 0;
-                Hand[i] = Draw(hard ? 2 : 1);
+                if (hard && i == Players - 1) Hand[i] = Draw(2);
+                else if (i == 3)
+                {
+                    // Bonus domino: use the opposite orientation when one is already held.
+                    Hand[i] = Hand[0] switch { 2 => 3, 3 => 2, _ => (byte)random.Next(2, 4) };
+                }
+                else Hand[i] = Draw(1);
             }
-            for (int i = Players - 1; i > 0; i--)
+            for (int i = Players - (hard ? 2 : 1); i > 0; i--)
             {
                 int j = random.Next(i + 1);
                 (Hand[i], Hand[j]) = (Hand[j], Hand[i]);
             }
-            batch++;
+            // Randomize the hard slot without assigning it twice before everyone gets one.
+            if (hard)
+            {
+                if (hardRecipients.Count == 0)
+                    for (int i = 0; i < Players; i++) hardRecipients.Add(i);
+                int pick = random.Next(hardRecipients.Count);
+                int recipient = hardRecipients[pick];
+                hardRecipients.RemoveAt(pick);
+                (Hand[recipient], Hand[Players - 1]) = (Hand[Players - 1], Hand[recipient]);
+            }
         }
 
         private bool Fits(Shape shape, int left, int top)
@@ -134,7 +168,7 @@ namespace JumpJumpJumpJump.ChapterD
                     Hand[slot] = 0;
                     Shape shape = Shapes[Piece];
                     StartColumn = Column;
-                    X = Math.Min(StartColumn, Width - shape.Width);
+                    X = shape.LeftAt(StartColumn);
                     Y = -shape.Height;
                     while (Fits(shape, X, Y + 1)) Y++;
                     Change(Phase.Fall);
@@ -150,7 +184,7 @@ namespace JumpJumpJumpJump.ChapterD
                     else Next();
                     return true;
                 case Phase.Clear:
-                    if (Elapsed < .34) return false;
+                    if (Elapsed < ClearDuration) return false;
                     int write = Height;
                     for (int row = Height - 1; row >= 0; row--)
                     {

@@ -97,6 +97,60 @@ namespace JumpJumpJumpJump.ChapterD
             Box(-2000,680,5280,12,0xffd98d,2);
         }
 
+        private void Anchor(float x, float y, float size)
+        {
+            float inset = size * .1f, side = size - 2 * inset;
+            float stroke = Mathf.Max(2, size * .07f);
+            x += inset;
+            y += inset;
+            const int white = 0xffffff;
+            Box(x,y,side,stroke,white);
+            Box(x,y+side-stroke,side,stroke,white);
+            Box(x,y,stroke,side,white);
+            Box(x+side-stroke,y,stroke,side,white);
+            int i = mesh.currentVertCount;
+            Color32 c = Tint(Ink);
+            V(x+side*.21f,y+side*.34f,c);
+            V(x+side*.79f,y+side*.34f,c);
+            V(x+side*.5f,y+side*.72f,c);
+            mesh.AddTriangle(i,i+1,i+2);
+        }
+
+        private void PlacedBlocks(D2BlockRun r)
+        {
+            float progress = r.State == Phase.Clear ? Mathf.Clamp01((float)(r.Elapsed / ClearDuration)) : 0;
+            float settle = Mathf.SmoothStep(0, 1, (progress - .65f) / .35f);
+            int clearedBelow = 0;
+            for (int row = Height - 1; row >= 0; row--)
+            {
+                bool clear = (r.ClearMask & (1 << row)) != 0;
+                float y = Top + (row + clearedBelow * settle) * Cell;
+                for (int c = 0; c < Width; c++)
+                {
+                    int owner = r.Grid[row * Width + c] - 1;
+                    if (owner < 0) continue;
+                    float x = Left + c * Cell;
+                    if (!clear)
+                    {
+                        Tile(x, y, Cell, owner);
+                        continue;
+                    }
+                    // Sweep across every completed row together, then settle the surviving rows.
+                    float t = Mathf.Clamp01((progress - c * .04f) / .36f);
+                    float size = Cell * (1 - Mathf.SmoothStep(0, 1, t));
+                    float cx = x + Cell / 2, cy = y + Cell / 2;
+                    if (size > 1) Tile(cx - size / 2, cy - size / 2, size, owner);
+                    float flash = Mathf.Sin(t * Mathf.PI);
+                    if (flash <= 0) continue;
+                    Box(cx - 28 * flash, cy - 3, 56 * flash, 6, 0xfff8c6);
+                    Box(cx - 3, cy - 22 * flash, 6, 44 * flash, Gold);
+                    for (int d = -1; d <= 1; d += 2)
+                        Dot(cx + d * 18 * t, cy - 26 * t, 4 * flash, Shine[owner]);
+                }
+                if (clear) clearedBelow++;
+            }
+        }
+
         private void Board(D2BlockRun r)
         {
             Panel(379,25,494,670,Gold);
@@ -104,6 +158,7 @@ namespace JumpJumpJumpJump.ChapterD
             Round(398,42,456,63,0x213948,9);
             Box(Left-3,Top-3,454,566,0x1e3342);
             int column = r.Column;
+            bool warning = r.High;
             for(int c=0;c<Width;c++)
             {
                 float x = Left+c*Cell;
@@ -112,28 +167,40 @@ namespace JumpJumpJumpJump.ChapterD
                 {
                     float y = Top+row*Cell;
                     int bg = (row+c)%2==0 ? 0x345467 : 0x304d60;
+                    if (row < DangerRows) bg = warning ? 0x86464a : 0x524858;
                     Box(x+1,y+1,54,54,c==column ? 0x6c7567 : bg);
                     Dot(x+28,y+28,2,c==column ? 0xf4cc68 : 0x48687b);
-                    byte owner = r.Grid[row*Width+c];
-                    if(owner!=0) Tile(x,y,Cell,owner-1);
-                    if((r.ClearMask & (1<<row))!=0 && (int)(r.Elapsed*18)%2==0)
-                        Box(x+2,y+2,52,52,0xfff4ad);
                 }
             }
+            PlacedBlocks(r);
+            for (int i = 0; i < Width * 4; i++)
+                Box(Left + i * 14, Top + DangerRows * Cell - 2, 9, warning ? 4 : 2,
+                    warning ? 0xff715b : 0xc79480);
             float mid = Left+column*Cell+28;
             Box(mid-28,Top,3,560,Gold); Box(mid+25,Top,3,560,Gold);
             Round(mid-24,49,48,49,Gold,10);
             Box(mid-7,58,14,17,Ink);
             for(int j=0;j<15;j++) Box(mid-15+j,74+j,30-2*j,1.2f,Ink);
+            if (r.State == Phase.Aim)
+            {
+                Box(mid-24,100,48,5,0x102531);
+                Box(mid-24,100,48*(float)r.StepProgress,5,0xfff6ce);
+            }
             if(r.State==Phase.Fall || r.State==Phase.Lost)
             {
                 var shape = Shapes[r.Piece];
+                var anchor = shape.AnchorAt(column);
                 float t = r.State==Phase.Lost ? 1 : Mathf.Clamp01((float)(r.Elapsed/r.FallDuration));
                 float y = Mathf.Lerp(-shape.Height,r.Y,t*t);
                 foreach(var cell in shape.Cells)
                 {
                     float top = Top+(y+cell.y)*Cell;
-                    if(top>=Top) Tile(Left+(r.X+cell.x)*Cell,top,Cell,r.Owner);
+                    if(top>=Top)
+                    {
+                        float x = Left+(r.X+cell.x)*Cell;
+                        Tile(x,top,Cell,r.Owner);
+                        if(cell==anchor) Anchor(x,top,Cell);
+                    }
                     else if(top+Cell>Top) Box(Left+(r.X+cell.x)*Cell+2,Top,52,top+Cell-Top,Colors[r.Owner]);
                 }
             }
@@ -143,12 +210,19 @@ namespace JumpJumpJumpJump.ChapterD
         {
             Panel(55,68,278,202);
             Round(70,82,248,50,Gold,12);
-            for(int i=0;i<10;i++)
-                Box(76+24*i,225,19,23,(i+1)*r.Goal<=10*r.Lines ? 0x4ec296 : 0xe0d6c3,1);
-            Panel(55,304,278,174);
+            int segments = Mathf.Min(10, r.Goal);
+            float pitch = 240f / segments;
+            for(int i=0;i<segments;i++)
+                Box(76+pitch*i,225,pitch-5,23,(i+1)*r.Goal<=segments*r.Lines ? 0x4ec296 : 0xe0d6c3,1);
+            if (r.Urgent)
+            {
+                float pulse = 3 + 2 * Mathf.Cos((float)r.Remaining * 2 * Mathf.PI);
+                Round(50-pulse,299-pulse,288+2*pulse,190+2*pulse,0xe95139,24);
+            }
+            Panel(55,304,278,174,r.Urgent ? 0xffe5d3 : Paper);
             float remain = r.State==Phase.Aim ? (float)(r.Remaining/r.Limit) : 0;
             Round(74,432,240,23,Ink,9);
-            Box(80,437,228*remain,13,remain<.25f ? 0xf36b4c : Gold);
+            Box(80,437,228*remain,13,r.Urgent ? 0xf36b4c : Gold);
             Panel(55,518,278,108,Gold);
             Round(77,537,234,67,Paper,12);
 
@@ -170,8 +244,11 @@ namespace JumpJumpJumpJump.ChapterD
                 }
                 var shape=Shapes[r.Hand[i]];
                 float size=Mathf.Min(32,Mathf.Min(110f/shape.Width,72f/shape.Height));
+                float left=x+65.5f-shape.Width*.5f*size, top=y+78-shape.Height*.5f*size;
                 foreach(var cell in shape.Cells)
-                    Tile(x+65.5f+(cell.x-shape.Width*.5f)*size,y+78+(cell.y-shape.Height*.5f)*size,size,i);
+                    Tile(left+cell.x*size,top+cell.y*size,size,i);
+                var anchor=shape.AnchorAt(r.Column);
+                Anchor(left+anchor.x*size,top+anchor.y*size,size);
             }
             Panel(918,442,314,217,0xffe39e);
             Round(930,452,290,186,0xb5e1ea,14);
@@ -189,7 +266,7 @@ namespace JumpJumpJumpJump.ChapterD
             mesh=vh;
             mesh.Clear();
             if(!stage) stage=GetComponent<D2BlockStage>();
-            var r=stage.Run ?? (preview ??= new D2BlockRun(4,10,.52,6,new System.Random(13)));
+            var r=stage.Run ?? (preview ??= stage.CreatePreview());
             Backdrop();
             Board(r);
             Dashboard(r);

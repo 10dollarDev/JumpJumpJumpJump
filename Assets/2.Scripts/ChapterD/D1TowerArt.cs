@@ -5,13 +5,13 @@ using static JumpJumpJumpJump.ChapterD.D1TowerStage;
 namespace JumpJumpJumpJump.ChapterD
 {
     // One canvas mesh. Coordinates are measured from the upper left at 1280 x 720.
-    [RequireComponent(typeof(CanvasRenderer), typeof(D1TowerStage))]
-    public sealed class D1TowerArt : Graphic
+    [RequireComponent(typeof(CanvasRenderer))]
+    public class D1TowerArt : Graphic
     {
-        private VertexHelper mesh;
-        private float scale;
-        private Vector2 origin;
-        private const int Ink = 0x53352b, Gold = 0xffcb42, Ivory = 0xfff8df;
+        protected VertexHelper mesh;
+        protected float scale;
+        protected Vector2 origin;
+        protected const int Ink = 0x53352b, Gold = 0xffcb42, Ivory = 0xfff8df;
         private const float RoofY = 506, FloorH = 80, CraneOffset = 66, HangY = 184 + CraneOffset;
         private static readonly int[] SkyTop = { 0x64caff, 0x55b7f7, 0x709ae8, 0x59468b, 0x090e32 };
         private static readonly int[] SkyBottom = { 0xfff6cf, 0xc8f5ff, 0xffe8ca, 0xffa889, 0x364597 };
@@ -29,14 +29,14 @@ namespace JumpJumpJumpJump.ChapterD
             mesh.AddTriangle(i, i + 2, i + 3);
         }
 
-        private void Box(float x, float y, float w, float h, int rgb, float edge = 0)
+        protected void Box(float x, float y, float w, float h, int rgb, float edge = 0)
         {
             if (w <= 0 || h <= 0) return;
             if (edge > 0) Box(x - edge, y - edge, w + 2 * edge, h + 2 * edge, Ink);
             RectFill(x, y, w, h, Tint(rgb), Tint(rgb));
         }
 
-        private void Circle(float x, float y, float r, int rgb, float border = 0)
+        protected void Circle(float x, float y, float r, int rgb, float border = 0)
         {
             if (border > 0) Circle(x, y, r + border, Ink);
             int i = mesh.currentVertCount;
@@ -138,7 +138,7 @@ namespace JumpJumpJumpJump.ChapterD
             Circle(sx, y, 8, 0x7985bc);
         }
 
-        private void Background(float p, float time)
+        protected void Background(float p, float time)
         {
             RectFill(-2000, -8, 5280, 736, Blend(SkyTop, p), Blend(SkyBottom, p));
             if (p < .5f) Circle(170, 211 + p * 1200, 52, 0xfff2a7);
@@ -262,7 +262,7 @@ namespace JumpJumpJumpJump.ChapterD
             Box(x + 27, 74, 23, 14, 0xe9524b, 3);
         }
 
-        private void Badge(float x, float y, int color)
+        protected void Badge(float x, float y, int color)
         {
             Circle(x - 94, y, 31, color, 5);
             Circle(x + 94, y, 31, color, 5);
@@ -270,7 +270,7 @@ namespace JumpJumpJumpJump.ChapterD
             Box(x - 94, y - 31, 188, 62, color);
         }
 
-        private void DrawCounter(Rect bounds, bool perfect)
+        protected void DrawCounter(Rect bounds, bool perfect)
         {
             // Match the scene's top-left and center TMP anchors in canvas units.
             origin = new Vector2(bounds.xMin, bounds.yMax);
