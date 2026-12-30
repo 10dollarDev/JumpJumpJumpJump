@@ -128,10 +128,16 @@ namespace JumpJumpJumpJump.ChapterC
                 character.TryFailStage(SoundIds.Hit);
                 return;
             }
+            if (HitByHammer(body.bounds))
+            {
+                character.TryFailStage(SoundIds.Hit);
+                return;
+            }
             if (Open(layout.refillCage, ref current.refillPressed, body))
                 JumpPermissionPickup.CollectOnce(actor.Permissions, ref current.refills, 0, true, null);
-            JumpPermissionPickup.CollectOnce(actor.Permissions, ref current.refills, 1,
-                JumpPermissionPickup.Touching(body, layout.secondRefill), null);
+            for (int i = 0; i < layout.refills.Length; i++)
+                JumpPermissionPickup.CollectOnce(actor.Permissions, ref current.refills, i + 1,
+                    JumpPermissionPickup.Touching(body, layout.refills[i]), null);
             if (!current.sword && Open(layout.swordCage, ref current.swordPressed, body))
             {
                 current.sword = true;
@@ -139,6 +145,19 @@ namespace JumpJumpJumpJump.ChapterC
                 actor.Permissions.PlayApprovedEffect(SoundIds.Success);
             }
             if (current.sword && JumpPermissionPickup.Touching(body, layout.exit)) BeginReturn();
+        }
+
+        // 던전 시계로만 움직이므로 재시작해도 박자가 같습니다.
+        private bool HitByHammer(Bounds body)
+        {
+            Vector2 origin = layout.entrance.parent.position;
+            const float half = C1SwordLayout.HammerHalf;
+            foreach (var hammer in layout.hammers)
+            {
+                Vector2 at = origin + hammer.At(current.clock * C1SwordLayout.Tick);
+                if (body.max.x > at.x - half && body.min.x < at.x + half && body.max.y > at.y - half && body.min.y < at.y + half) return true;
+            }
+            return false;
         }
 
         // 스위치 자리를 지나면 누르고, 떨어지는 물건에 닿았는지 알려 줍니다.

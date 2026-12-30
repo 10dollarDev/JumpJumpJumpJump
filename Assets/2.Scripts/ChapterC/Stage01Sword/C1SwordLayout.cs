@@ -6,7 +6,7 @@ namespace JumpJumpJumpJump.ChapterC
     // 문지기 앞과 던전의 배치입니다. 좌표와 크기는 씬에서 직접 고칠 수 있습니다.
     public sealed class C1SwordLayout : MonoBehaviour
     {
-        internal const float Tick = .02f;
+        internal const float Tick = .02f, HammerHalf = .4f;
 
         // 스위치 자리를 지나면 철창이 열리고 안의 물건이 앞길로 떨어집니다.
         [Serializable]
@@ -38,8 +38,10 @@ namespace JumpJumpJumpJump.ChapterC
         public Transform entrance;
         public Transform fallLimit;
         public BoxCollider2D[] spikes;
+        [Tooltip("C-4와 같은 철퇴. 좌표는 입구가 있는 던전 오브젝트 기준")] public C3CostLayout.Ball[] hammers;
         public Cage refillCage, swordCage;
-        public BoxCollider2D secondRefill, exit;
+        [Tooltip("철창 밖에 놓인 팀 회복. 지나온 순서대로")] public BoxCollider2D[] refills;
+        public BoxCollider2D exit;
         [Tooltip("카메라가 벗어나지 않을 던전의 범위")] public Rect view;
     }
 }

@@ -12,7 +12,7 @@ namespace JumpJumpJumpJump.ChapterC
         public Sprite[] chickRun;
         public Sprite chickJump;
         [Tooltip("얻은 뒤 병아리가 들고 다니는 검")] public SpriteRenderer heldSword;
-        public SpriteRenderer secondRefillArt;
+        [Tooltip("철창 밖에 놓인 팀 회복 그림. 배치의 순서와 같음")] public SpriteRenderer[] refillArts;
         [Tooltip("던전에서만 보이는 배경. 카메라를 따라가며 조금씩 밀림")] public Transform cave;
 
         [Header("화면")]
@@ -64,7 +64,8 @@ namespace JumpJumpJumpJump.ChapterC
             DrawGate(frame);
             DrawCage(layout.refillCage, frame.refillPressed, (frame.refills & 1) != 0);
             DrawCage(layout.swordCage, frame.swordPressed, frame.sword);
-            secondRefillArt.enabled = (frame.refills & 2) == 0;
+            for (int i = 0; i < refillArts.Length; i++) refillArts[i].enabled = (frame.refills & 2ul << i) == 0;
+            foreach (var hammer in layout.hammers) hammer.body.localPosition = hammer.At(shownClock * C1SwordLayout.Tick);
             DrawChick(frame, phase);
             DrawScreen(frame);
             Follow(frame, cut);
@@ -150,7 +151,7 @@ namespace JumpJumpJumpJump.ChapterC
             tracking.Follow(stageCamera, focus, 12);
             cave.gameObject.SetActive(dungeon);
             Vector3 moved = stageCamera.transform.position - layout.entrance.position;
-            cave.localPosition = new Vector3(2.6f - moved.x * .08f, .8f - moved.y * .09f, cave.localPosition.z);
+            cave.localPosition = new Vector3(2.6f - moved.x * .045f, .8f - moved.y * .09f, cave.localPosition.z);
         }
     }
 }
