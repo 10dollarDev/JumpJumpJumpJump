@@ -8,10 +8,9 @@ namespace JumpJumpJumpJump.ChapterC
     {
         public const float Unit = 4.8f / 245f;
         public enum Element : byte { None, Fire, Ice }
-        public enum SolidKind { Crate, Upper, Hanger }
+        public enum SolidKind { Crate, Upper }
         public enum StairKind { Left, Right, Return }
-        [Tooltip("늑대가 움직이기 시작하는 때")] public enum Wake { OwnFloor, FirstPad, LeftFirstFloor }
-        [Tooltip("벽이 비켜서는 조건")] public enum WallKind { WolfPen, FirstPad, Element, OneWay }
+        [Tooltip("늑대가 달리기 시작하는 때. 그 전에는 제자리를 오감")] public enum Wake { OwnFloor, FirstPad, Start }
 
         [Serializable] public sealed class SolidLink { public SolidKind kind; public BoxCollider2D collider; }
 
@@ -50,24 +49,25 @@ namespace JumpJumpJumpJump.ChapterC
             [Tooltip("점프권을 다시 채울 수 있을 때 켜지는 빛")] public SpriteRenderer glow;
         }
 
-        [Serializable] public sealed class WallLink
+        [Tooltip("첫 발판을 밟으면 열리는 문")]
+        [Serializable] public sealed class DoorLink
         {
             public int floor;
-            public WallKind kind;
-            [Tooltip("속성 봉인이 두른 속성. 반대 속성으로 닿으면 사라짐")] public Element element;
             public BoxCollider2D wall;
-            [Tooltip("열리면 위로 올라가거나 사라지는 그림")] public Transform art;
+            [Tooltip("열리면 위로 올라가는 그림")] public Transform art;
         }
 
         public Transform start;
         public BoxCollider2D exit;
         [Tooltip("바닥부터 천장까지 이어져 지나치면 반드시 얻음")] public BoxCollider2D staff;
         public Transform staffArt;
+        [Tooltip("지팡이를 줍는 순간 살아남은 늑대가 몰려오는 자리")] public Transform ambush;
+        [Min(1)] public float ambushGap = 90, ambushSpeed = 220;
         public FloorLink[] floors;
         public StairLink[] stairs;
         public WolfLink[] wolves;
         public PadLink[] pads;
-        public WallLink[] walls;
+        public DoorLink[] doors;
 
         internal Vector3 World(double x, double y) => transform.position + new Vector3((float)x * Unit, -(float)y * Unit, 0);
 
@@ -112,7 +112,7 @@ namespace JumpJumpJumpJump.ChapterC
                 Floors = rooms, Stairs = paths, Start = Draft(start.position), Exit = AreaOf(exit), Staff = AreaOf(staff),
                 Wolves = Array.ConvertAll(wolves, w => new C3StaffRun.WolfStart(w, Draft(w.spawn.position))),
                 Pads = Array.ConvertAll(pads, p => new C3StaffRun.Pad(p.floor, p.element, AreaOf(p.area))),
-                Walls = Array.ConvertAll(walls, w => new C3StaffRun.Wall(w.floor, w.kind, w.element, AreaOf(w.wall)))
+                Ambush = Draft(ambush.position)
             };
         }
     }

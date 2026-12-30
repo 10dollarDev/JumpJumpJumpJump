@@ -10,8 +10,8 @@ namespace JumpJumpJumpJump.ChapterC
         internal enum Outcome : byte { Playing, Wolf, Spikes, Fall, Cleared }
 
         private const double Step = .02, StairSpeed = 520, PlayerHalf = 12, PlayerHeight = 31;
-        // 충돌 원의 반지름과 한 틱에 움직이는 거리입니다.
-        private const double Body = .3575 / Unit, Stride = 4 * Step / Unit;
+        // 충돌 원의 반지름입니다.
+        private const double Body = .3575 / Unit;
         private const int PadRest = 200, KnockTicks = 250, BridgeHold = 50;
 
         internal readonly struct Area
@@ -86,25 +86,14 @@ namespace JumpJumpJumpJump.ChapterC
             internal Pad(int floor, Element element, Area area) { Floor = floor; Element = element; Area = area; }
         }
 
-        internal readonly struct Wall
-        {
-            internal readonly int Floor;
-            internal readonly WallKind Kind;
-            internal readonly Element Element;
-            internal readonly Area Area;
-            internal Wall(int floor, WallKind kind, Element element, Area area)
-            { Floor = floor; Kind = kind; Element = element; Area = area; }
-        }
-
         internal sealed class Course
         {
             internal Floor[] Floors;
             internal Stair[] Stairs;
-            internal Vector2 Start;
+            internal Vector2 Start, Ambush;
             internal Area Exit, Staff;
             internal WolfStart[] Wolves;
             internal Pad[] Pads;
-            internal Wall[] Walls;
         }
 
         private readonly Course course;
@@ -113,7 +102,6 @@ namespace JumpJumpJumpJump.ChapterC
         private readonly double playerSpeed;
         private readonly int[] bridgeUntil, collapseEntry, padReadyAt;
         private readonly Stair[] route;
-        private bool touchingCeiling;
 
         internal readonly Runner Player;
         internal readonly Runner[] Wolves;
@@ -123,8 +111,8 @@ namespace JumpJumpJumpJump.ChapterC
         internal ushort Armed { get; private set; }
         internal ushort Broken { get; private set; }
         internal ushort Pressed { get; private set; }
-        internal byte Opened { get; private set; }
         internal bool HasStaff { get; private set; }
+        internal bool DoorsOpen => Pressed != 0;
         internal int KnockCount { get; private set; }
         // 마지막에 밟은 발판의 속성입니다. 한 번 쓰면 사라집니다.
         internal Element Held { get; private set; }
@@ -141,7 +129,8 @@ namespace JumpJumpJumpJump.ChapterC
             Wolves = Array.ConvertAll(course.Wolves, w => new Runner
             {
                 X = w.Position.x, Y = w.Position.y, Floor = w.Floor, Direction = w.Direction, Speed = w.Speed, BaseSpeed = w.Speed,
-                Element = w.Element, First = w.First, Last = w.Last, Travel = w.Travel, Pursuer = w.Pursuer, Asleep = true, Wake = w.Wake
+                Element = w.Element, First = w.First, Last = w.Last, Travel = w.Travel, Pursuer = w.Pursuer, Asleep = w.Wake != Wake.Start, Wake = w.Wake,
+                Home = w.Position.x, HomeDirection = w.Direction
             });
             bridgeUntil = new int[course.Floors.Length];
             collapseEntry = new int[course.Floors.Length];
@@ -149,13 +138,12 @@ namespace JumpJumpJumpJump.ChapterC
             route = new Stair[course.Floors.Length];
             wolfBefore = new Position[Wolves.Length];
             wolfMoved = new Position[Wolves.Length];
-            ApplyWalls();
+            ApplyDoors();
         }
 
         internal Vector2 StartFeet => layout.World(course.Start.x, course.Start.y);
         internal bool PadReady(int pad) => Tick >= padReadyAt[pad];
         private static bool Has(ushort flags, int floor) => (flags & (1 << floor)) != 0;
-        private static Element Opposite(Element element) => element == Element.Fire ? Element.Ice : element == Element.Ice ? Element.Fire : Element.None;
 
         internal void Advance()
         {
@@ -175,10 +163,9 @@ namespace JumpJumpJumpJump.ChapterC
             if (Result != Outcome.Playing) return;
             CollapseContacts();
             PressPads();
-            MeltSeals();
             if (TouchWolves(before)) return;
             WakeWolves();
-            ApplyWalls();
+            ApplyDoors();
             ReachExit();
         }
 
@@ -208,17 +195,6 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
             Floor f = course.Floors[Player.Floor];
-            // 천장에 매달린 벽은 아래에서 머리로 받아도 방향을 돌립니다.
-            actor.Support(out bool ceiling, out _);
-            if (ceiling && !touchingCeiling)
-                foreach (Solid s in f.Solids)
-                    if (s.Kind == SolidKind.Hanger && s.Area.Overlaps(Player.X, PlayerHalf) &&
-                        Math.Abs(Player.Y - PlayerHeight - s.Area.Bottom) < 12)
-                    {
-                        actor.Travel(-Player.Direction);
-                        break;
-                    }
-            touchingCeiling = ceiling;
             if (Player.Grounded && Math.Abs(Player.Y - f.Y) < 3)
             {
                 double current = Player.X;
@@ -257,37 +233,9 @@ namespace JumpJumpJumpJump.ChapterC
             }
         }
 
-        // 반대 속성을 두르고 봉인에 닿으면 봉인이 사라지고 가던 방향 그대로 지나갑니다.
-        private void MeltSeals()
+        private void ApplyDoors()
         {
-            if (Player.Stair >= 0 || Held == Element.None) return;
-            for (int i = 0; i < course.Walls.Length; i++)
-            {
-                Wall wall = course.Walls[i];
-                if (wall.Kind != WallKind.Element || wall.Floor != Player.Floor || (Opened & (1 << i)) != 0 || Held != Opposite(wall.Element)) continue;
-                double gap = Player.Direction > 0 ? wall.Area.Left - Player.X : Player.X - wall.Area.Right;
-                if (gap < 0 || gap > Body + Stride * 1.5) continue;
-                Held = Element.None;
-                Opened |= (byte)(1 << i);
-                return;
-            }
-        }
-
-        private void ApplyWalls()
-        {
-            for (int i = 0; i < course.Walls.Length; i++)
-            {
-                Wall wall = course.Walls[i];
-                if (wall.Kind == WallKind.FirstPad && Pressed != 0 ||
-                    wall.Kind == WallKind.WolfPen && !Array.Exists(Wolves, w => w.Floor == wall.Floor && w.Asleep && w.X < wall.Area.Left))
-                    Opened |= (byte)(1 << i);
-                // 한쪽 벽은 오른쪽에서 되돌아올 때만 단단합니다.
-                bool solid = wall.Kind == WallKind.OneWay
-                    ? Player.Floor == wall.Floor && Player.Stair < 0 && Player.X >= wall.Area.Right + Body - .4
-                    : (Opened & (1 << i)) == 0;
-                BoxCollider2D shape = layout.walls[i].wall;
-                if (shape.enabled != solid) shape.enabled = solid;
-            }
+            foreach (DoorLink door in layout.doors) door.wall.enabled = !DoorsOpen;
             for (int i = 0; i < course.Floors.Length; i++)
             {
                 FloorLink link = layout.floors[i];
@@ -299,7 +247,11 @@ namespace JumpJumpJumpJump.ChapterC
         private void ReachExit()
         {
             if (!Player.OnFloor(course.Floors.Length - 1)) return;
-            if (course.Staff.Overlaps(Player.X, Body)) HasStaff = true;
+            if (!HasStaff && course.Staff.Overlaps(Player.X, Body))
+            {
+                HasStaff = true;
+                GatherWolves();
+            }
             if (HasStaff && course.Exit.Contains(Player.X) && Player.Y >= course.Exit.Top && Player.Y <= course.Exit.Bottom)
                 Result = Outcome.Cleared;
         }

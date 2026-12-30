@@ -13,12 +13,11 @@ namespace JumpJumpJumpJump.ChapterC
     {
         public int tick, attempt, knocks;
         public Vector2 player;
-        public bool left, airborne, staff;
+        public bool left, airborne, staff, opened;
         public Element held;
         public Outcome result;
-        public byte opened;
         // 층·발판·늑대마다 한 비트씩 씁니다.
-        public ushort bridges, armed, broken, restingPads, facing, asleep, stunned;
+        public ushort bridges, armed, broken, restingPads, facing, asleep, stunned, fallen;
         public FixedList128Bytes<Vector2> wolves;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
@@ -40,6 +39,7 @@ namespace JumpJumpJumpJump.ChapterC
             s.SerializeValue(ref facing);
             s.SerializeValue(ref asleep);
             s.SerializeValue(ref stunned);
+            s.SerializeValue(ref fallen);
             byte count = (byte)wolves.Length;
             s.SerializeValue(ref count);
             if (s.IsReader) wolves.Clear();
@@ -54,7 +54,7 @@ namespace JumpJumpJumpJump.ChapterC
         public bool Equals(C3StaffFrame other) => tick == other.tick && attempt == other.attempt && result == other.result;
     }
 
-    // 불과 얼음 발판으로 늑대를 기절시키거나 피하며 유적을 내려가 봉인을 풀고 지팡이를 얻습니다.
+    // 불과 얼음 발판으로 늑대를 기절시키거나 피하며 유적을 내려가 지팡이를 줍고, 살아남은 늑대를 피해 나갑니다.
     [DefaultExecutionOrder(100)]
     public sealed class C3StaffStageController : WeaponStageController
     {
@@ -116,7 +116,7 @@ namespace JumpJumpJumpJump.ChapterC
             var f = new C3StaffFrame
             {
                 tick = run.Tick, attempt = attempt, knocks = run.KnockCount, player = Point(run.Player), left = run.Player.Direction < 0,
-                airborne = !run.Player.Grounded, staff = run.HasStaff, held = run.Held, result = run.Result, opened = run.Opened,
+                airborne = !run.Player.Grounded, staff = run.HasStaff, held = run.Held, result = run.Result, opened = run.DoorsOpen,
                 bridges = run.Bridges, armed = run.Armed, broken = run.Broken
             };
             for (int i = 0; i < course.Pads.Length; i++)
@@ -128,6 +128,7 @@ namespace JumpJumpJumpJump.ChapterC
                 if (wolf.Direction < 0) f.facing |= (ushort)(1 << i);
                 if (wolf.Asleep) f.asleep |= (ushort)(1 << i);
                 if (wolf.Stunned(run.Tick)) f.stunned |= (ushort)(1 << i);
+                if (wolf.Fallen) f.fallen |= (ushort)(1 << i);
             }
             return f;
         }
@@ -140,7 +141,7 @@ namespace JumpJumpJumpJump.ChapterC
             for (int i = 0; i < f.wolves.Length; i++)
             {
                 Vector2 gap = f.wolves[i] - f.player;
-                if (((f.asleep | f.stunned) >> i & 1) == 0 && Mathf.Abs(gap.x) < 360 && Mathf.Abs(gap.y) < 90) return true;
+                if (((f.asleep | f.stunned | f.fallen) >> i & 1) == 0 && Mathf.Abs(gap.x) < 360 && Mathf.Abs(gap.y) < 90) return true;
             }
             return false;
         }

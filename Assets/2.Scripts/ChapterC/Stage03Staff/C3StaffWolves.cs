@@ -9,6 +9,8 @@ namespace JumpJumpJumpJump.ChapterC
     {
         private const double Gravity = 1850, JumpSpeed = 670, WolfHalf = 18, WolfHeight = 35;
         private const double ContactMargin = 2.5, WolfSpacing = WolfHalf * 2 + 3;
+        // 달리기 전의 늑대는 제자리 양쪽을 천천히 오갑니다.
+        private const double PaceSpeed = 70, PaceRange = 45;
 
         internal readonly struct WolfStart
         {
@@ -28,14 +30,14 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal sealed class Runner
         {
-            internal double X, Y, Velocity, Speed, BaseSpeed, Progress, YieldSpeed;
-            internal int Floor, Direction, Stair = -1, First, Last, Travel, YieldUntil, StunUntil;
+            internal double X, Y, Velocity, Speed, BaseSpeed, Progress, YieldSpeed, Home;
+            internal int Floor, Direction, HomeDirection, Stair = -1, First, Last, Travel, YieldUntil, StunUntil;
             internal Element Element;
             internal Wake Wake;
-            internal bool Grounded = true, Pursuer, OverWolf, Passing, Asleep, Fallen;
+            internal bool Grounded = true, Pursuer, OverWolf, Passing, Asleep, Fallen, Knocked;
             internal bool OnFloor(int floor) => Floor == floor && Stair < 0 && !Fallen;
             internal bool Stunned(int tick) => StunUntil > tick;
-            // 자고 있거나, 기절했거나, 바닥과 함께 떨어진 늑대는 아무것도 건드리지 않습니다.
+            // 아직 달리지 않거나, 기절했거나, 바닥과 함께 떨어진 늑대는 아무것도 건드리지 않습니다.
             internal bool Out(int tick) => Asleep || Fallen || Stunned(tick);
         }
 
@@ -52,10 +54,43 @@ namespace JumpJumpJumpJump.ChapterC
             foreach (Runner wolf in Wolves)
                 if (wolf.Asleep && wolf.Wake switch
                     {
+                        Wake.Start => true,
                         Wake.FirstPad => Pressed != 0,
-                        Wake.LeftFirstFloor => Player.Floor > 0 || Player.Stair >= 0,
                         _ => Player.Stair < 0 && Player.Floor >= wolf.Floor
-                    }) wolf.Asleep = false;
+                    })
+                {
+                    wolf.Asleep = false;
+                    wolf.Direction = wolf.HomeDirection;
+                }
+        }
+
+        private void Pace(Runner wolf)
+        {
+            Floor f = course.Floors[wolf.Floor];
+            double next = wolf.X + wolf.Direction * PaceSpeed * Step;
+            if (Math.Abs(next - wolf.Home) > PaceRange || next < f.Left + 20 || next > f.Right - 20) wolf.Direction *= -1;
+            else wolf.X = next;
+        }
+
+        // 지팡이를 줍는 순간, 한 번도 기절하지 않고 떨어지지도 않은 늑대가 마지막 층에 줄지어 몰려옵니다.
+        private void GatherWolves()
+        {
+            int last = course.Floors.Length - 1, count = 0;
+            int direction = Math.Sign(course.Staff.Center - course.Ambush.x);
+            foreach (Runner wolf in Wolves)
+            {
+                if (wolf.Knocked || wolf.Fallen) continue;
+                wolf.X = course.Ambush.x - direction * layout.ambushGap * count++;
+                wolf.Y = course.Floors[last].Y;
+                wolf.Floor = wolf.First = wolf.Last = last;
+                wolf.Direction = direction;
+                wolf.Speed = wolf.BaseSpeed = layout.ambushSpeed;
+                wolf.Stair = -1;
+                wolf.Travel = 0;
+                wolf.Velocity = 0;
+                wolf.Grounded = true;
+                wolf.Asleep = wolf.Pursuer = wolf.Passing = wolf.OverWolf = false;
+            }
         }
 
         private bool Resting(Runner wolf)
@@ -68,7 +103,8 @@ namespace JumpJumpJumpJump.ChapterC
                 return true;
             }
             if (!wolf.Out(Tick)) return false;
-            if (!wolf.Asleep && wolf.Stair < 0 && !wolf.Grounded) Vertical(course.Floors[wolf.Floor], wolf, WolfHeight, WolfHalf);
+            if (wolf.Asleep) Pace(wolf);
+            else if (wolf.Stair < 0 && !wolf.Grounded) Vertical(course.Floors[wolf.Floor], wolf, WolfHeight, WolfHalf);
             return true;
         }
 
@@ -88,6 +124,7 @@ namespace JumpJumpJumpJump.ChapterC
                 }
                 Held = Element.None;
                 KnockCount++;
+                wolf.Knocked = true;
                 wolf.StunUntil = Tick + KnockTicks;
                 wolf.Passing = false;
             }
@@ -107,7 +144,7 @@ namespace JumpJumpJumpJump.ChapterC
         private bool GroundExists(Floor f, double x)
             => !(f.Bridge.Interior(x) && !Has(Bridges, f.Index)) && !(f.Collapse.Interior(x) && Has(Broken, f.Index));
         private static bool Surface(Solid s, double x, double half)
-            => s.Kind != SolidKind.Hanger && s.Area.Overlaps(x, half);
+            => s.Area.Overlaps(x, half);
         private bool Supported(Floor f, Runner a, double half)
         {
             if (Math.Abs(a.Y - f.Y) < .1 && GroundExists(f, a.X)) return true;
@@ -135,7 +172,6 @@ namespace JumpJumpJumpJump.ChapterC
                     if (oldY - height < bottom || a.Y - height >= bottom) continue;
                     a.Y = bottom + height;
                     a.Velocity = 0;
-                    if (s.Kind == SolidKind.Hanger) a.Direction *= -1;
                     break;
                 }
                 return;
