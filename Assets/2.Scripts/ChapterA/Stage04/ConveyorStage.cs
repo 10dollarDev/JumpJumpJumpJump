@@ -59,17 +59,23 @@ namespace JJJJ.ChapterA.StageA04
     public sealed class ConveyorStage
     {
         public const double TickSeconds = 1.0 / 120, Center = 430, ExitLine = 142, PlayerHalf = 19;
-        public const int MaxHold = 21;
-        private const double JumpVelocity = 460, Gravity = 1270, HeldGravity = 650;
+        // The runner measures heights in pixels; its camera shows 5.3 units versus 10 in 1-1.
+        private const float JumpUnits = 53f;
+        private const double ReboundGravity = 1270;
+        private readonly PlayerJump jump;
+        private readonly double jumpGravity;
+        private JumpHold hold;
+        private bool manualJump;
         private static readonly double[] Bounce = { 233, 140, 410, 170 };
 
         private JumpPermissionManager.JumpBalances balances;
         internal JumpPermissionManager.JumpBalances Balances => balances;
         private readonly int[][] colors;
         private ParcelResult[] results;
-        private int hold, handled;
+        private int handled;
         private bool stompChain;
         private readonly int totalTicks;
+        private readonly int[] approach = new int[WaveCount];
 
         public int Wave { get; private set; }
         public int Frame { get; private set; }
@@ -111,26 +117,43 @@ namespace JJJJ.ChapterA.StageA04
             return total;
         }
 
-        public ConveyorStage(int players, int startWave = 0)
-            : this(players, startWave, null) { }
-
-        internal ConveyorStage(int players, int startWave, int[][] assignedColors)
+        public ConveyorStage(int players, PlayerJump settings, double gravityY, double rightEdge)
         {
+            const int startWave = 0;
+            jump = settings;
+            jumpGravity = Math.Abs(gravityY) * settings.BaseGravityScale * JumpUnits;
+            hold = new JumpHold(settings);
             if (players < 2 || players > 4) throw new ArgumentOutOfRangeException(nameof(players));
-            if (startWave < 0 || startWave >= WaveCount) throw new ArgumentOutOfRangeException(nameof(startWave));
             Wave = startWave;
+            // Include the approach in the clock and keep each original wave's local timings.
             for (int wave = startWave; wave < WaveCount; wave++)
-                totalTicks += ConveyorLayout.Waves[wave].Length;
+            {
+                var pattern = ConveyorLayout.Waves[wave];
+                double lead = 0;
+                foreach (var box in pattern.Boxes)
+                    lead = Math.Max(lead, (rightEdge + box.Width * .5 - Center) / pattern.Speed - box.Arrival);
+                approach[wave] = (int)Math.Ceiling(lead / TickSeconds);
+                totalTicks += pattern.Length + approach[wave];
+            }
+            Frame = -approach[Wave];
             balances = JumpPermissionManager.GetStartingBalances(players);
             results = new ParcelResult[Layout.Boxes.Length];
-            colors = assignedColors ?? BuildFixedColors();
+            colors = BuildFixedColors();
         }
 
         public Parcel GetParcel(int index) => Layout.Boxes[index];
         public ParcelResult GetResult(int index) => results[index];
         public int GetColor(int index) => colors[Wave][index];
         public double ParcelX(int index) => Center + Speed * (GetParcel(index).Arrival - Frame * TickSeconds);
-        public void ReleaseJumpHold() => hold = 0;
+        public void CancelJumpHold() => hold.Reset();
+
+        public void ReleaseJumpHold(int slot)
+        {
+            if (!hold.IsHeldBy(slot)) return;
+            float speed = (float)VerticalSpeed;
+            hold.Release(slot, ref speed);
+            VerticalSpeed = speed;
+        }
 
         public IReadOnlyList<GuideJump> Guide(int wave, bool alternate = false)
         {
@@ -139,15 +162,23 @@ namespace JJJJ.ChapterA.StageA04
                 throw new InvalidOperationException("No guide for wave " + (wave + 1));
         }
 
-        public bool Advance(int slot = -1, int heldTicks = MaxHold)
+        public bool Advance(int slot = -1)
         {
             if (Failed || Cleared) return false;
             bool gap = handled == ParcelCount;
-            bool jumped = TryJump(slot, heldTicks);
-            double nextY = Math.Max(0, Y + VerticalSpeed * TickSeconds);
-            double nextV = nextY == 0 ? 0 : VerticalSpeed -
-                (hold > 0 && VerticalSpeed > 0 ? HeldGravity : Gravity) * TickSeconds;
-            hold = Math.Max(0, hold - 1);
+            bool jumped = TryJump(slot);
+            float speed = (float)VerticalSpeed;
+            hold.Step(ref speed, (float)TickSeconds, jump.JumpHoldAcceleration * JumpUnits);
+            double gravity = manualJump
+                ? jumpGravity * (speed < 0 ? jump.FallGravityMultiplier : 1)
+                : ReboundGravity;
+            double nextV = speed - gravity * TickSeconds;
+            double nextY = Math.Max(0, Y + nextV * TickSeconds);
+            if (nextY == 0)
+            {
+                nextV = 0;
+                manualJump = false;
+            }
             double previousX = X;
             if (gap && Wave < WaveCount - 1) X = Math.Min(Center, X + 225 * TickSeconds);
             Pushing = false;
@@ -194,7 +225,8 @@ namespace JJJJ.ChapterA.StageA04
                 Parcel box = GetParcel(landing);
                 nextY = box.Top;
                 nextV = Bounce[(int)box.Kind];
-                hold = 0;
+                manualJump = false;
+                hold.Reset();
                 handled++;
                 if (box.Kind == ParcelKind.Restricted)
                 {
@@ -252,18 +284,20 @@ namespace JJJJ.ChapterA.StageA04
             else if (Frame >= Layout.Length && Wave < WaveCount - 1 && BadgeTaken && X == Center)
             {
                 Wave++;
-                Frame = handled = 0;
+                Frame = -approach[Wave];
+                handled = 0;
                 BadgeTaken = false;
                 results = new ParcelResult[Layout.Boxes.Length];
             }
             return jumped;
         }
 
-        private bool TryJump(int slot, int heldTicks)
+        private bool TryJump(int slot)
         {
             if (!CanJump || !balances.TrySpend(slot)) return false;
-            VerticalSpeed = JumpVelocity;
-            hold = Math.Max(1, Math.Min(MaxHold, heldTicks));
+            manualJump = true;
+            VerticalSpeed = jump.JumpVelocity * JumpUnits;
+            hold.Begin(slot);
             return true;
         }
 
@@ -306,7 +340,7 @@ namespace JJJJ.ChapterA.StageA04
                 if (index == timings.Length) return true;
                 var available = remaining;
                 foreach (int slot in recoveries[index])
-                    if (!available.TryRefill(slot)) return false;
+                    available.TryRefill(slot); // Continuous rebounds can collect several marks between jumps.
                 int key = index;
                 for (int slot = 0; slot < Players; slot++) key = key * 3 + available.Get(slot);
                 if (blocked.Contains(key)) return false;
@@ -338,8 +372,7 @@ namespace JJJJ.ChapterA.StageA04
 
         private static bool AllowedGuideSlot(int wave, int index, int slot, int[] colors, bool alternate)
         {
-            if (wave == 1 && index <= 2) return (slot == colors[1]) != (index == 1);
-            if (wave != 2) return true;
+            if (wave != 0) return true;
             switch (index)
             {
                 case 0: return slot == colors[0];

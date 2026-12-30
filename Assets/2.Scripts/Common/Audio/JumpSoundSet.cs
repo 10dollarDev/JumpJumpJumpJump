@@ -15,7 +15,7 @@ namespace JumpJumpJumpJump.Audio
 
         public string Id => id;
         public bool IsTestOnly => testOnly;
-        public bool IsAvailable => !testOnly || Debug.isDebugBuild || Application.isEditor;
+        public bool IsAvailable => !testOnly || GameAudioCatalog.AllowTestAudio;
 
         public SoundCue GetCue(int slot) => slot switch
         {

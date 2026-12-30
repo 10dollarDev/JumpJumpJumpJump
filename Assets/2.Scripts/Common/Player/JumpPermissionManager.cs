@@ -242,7 +242,7 @@ public class JumpPermissionManager : NetworkBehaviour
     internal bool RecoverMissing(int slot)
     {
         if (slot >= 0 && balances.Value.Get(slot) >= GetCapacity(slot)) return false;
-        if (slot < 0 && balances.Value.Equals(GetStartingBalances(PlayerCount, OperatorSlot))) return false;
+        if (slot < 0 && balances.Value.Equals(StartingBalances(PlayerCount))) return false;
         return TryRecover(slot < 0, (JumpPlayerColor)Mathf.Max(0, slot));
     }
 
@@ -254,7 +254,7 @@ public class JumpPermissionManager : NetworkBehaviour
         JumpBalances recovered = current;
         if (wholeTeam)
         {
-            recovered = GetStartingBalances(current.PlayerCount, OperatorSlot);
+            recovered = StartingBalances(current.PlayerCount);
         }
         else
         {
@@ -278,17 +278,16 @@ public class JumpPermissionManager : NetworkBehaviour
     // 아이템에 표시하는 색과 실제 지급 슬롯에 같은 인원수·역할 규칙을 적용합니다.
     internal JumpPlayerColor ResolveRecoveryRecipient(JumpPlayerColor color)
     {
-        JumpPlayerColor recipient = JumpPermissionManager.ResolveRecoveryColor(color, PlayerCount);
-        int selected = OperatorSlot;
-        if ((int)recipient != selected) return recipient;
-        return selected == 0 ? JumpPlayerColor.Blue : JumpPlayerColor.Red;
+        JumpPlayerColor recipient = ResolveRecoveryColor(color, PlayerCount);
+        return permissionDistribution?.RecoveryRecipient(recipient) ?? recipient;
     }
 
     public int GetRemainingCount(int playerIndex) => IsSpawned ? balances.Value.Get(playerIndex) : 0;
 
-    private int OperatorSlot => permissionDistribution?.OperatorSlot ?? -1;
+    private JumpBalances StartingBalances(int count) =>
+        permissionDistribution?.StartingBalances(count) ?? GetStartingBalances(count);
 
-    public int GetCapacity(int playerIndex) => CapacityFor(PlayerCount, playerIndex, OperatorSlot);
+    public int GetCapacity(int playerIndex) => StartingBalances(PlayerCount).Get(playerIndex);
 
     // 역할 조작자는 제외하고 남은 슬롯에 점프권 네 개를 차례대로 나눕니다.
     private static int CapacityFor(int count, int slot, int selected)
@@ -339,7 +338,7 @@ public class JumpPermissionManager : NetworkBehaviour
         lastJumpFrame = -1;
         playerJump.ResetForStageRestart();
         PermissionsGranted?.Invoke();
-        balances.Value = GetStartingBalances(playerCount, OperatorSlot);
+        balances.Value = StartingBalances(playerCount);
         UpdateJumpAvailability();
 
         foreach (var pickup in FindObjectsByType<JumpPermissionPickup>(FindObjectsSortMode.None))

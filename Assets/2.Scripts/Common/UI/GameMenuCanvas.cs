@@ -30,6 +30,9 @@ namespace JumpJumpJumpJump.Networking
         private Vector2Int[] resolutions;
         private int modeIndex, resolutionIndex;
         private TMP_FontAsset systemFont, waitingFont;
+        private Button reassign;
+        private ColorAssignmentPanel colorPanel;
+        private SharedCharacterNetworkController character;
 
         private RoomConnection Room => session ? session.Connection : null;
 
@@ -40,6 +43,14 @@ namespace JumpJumpJumpJump.Networking
             session.Changed += Refresh;
             SceneManager.activeSceneChanged += OnSceneChanged;
             BindSettingsControls();
+            reassign = Instantiate(stageSelect, hostPauseActions.transform);
+            reassign.name = "Reassign Colors";
+            ((RectTransform)reassign.transform).anchoredPosition += Vector2.down * 94;
+            var label = reassign.GetComponentInChildren<TMP_Text>(true);
+            if (systemFont) label.font = systemFont;
+            label.text = systemFont ? "색 재분배" : "Reassign Colors";
+            reassign.onClick = new Button.ButtonClickedEvent();
+            reassign.onClick.AddListener(() => { if (character) character.ReassignColors(); });
             OnSceneChanged(default, SceneManager.GetActiveScene());
         }
 
@@ -95,8 +106,34 @@ namespace JumpJumpJumpJump.Networking
 
         private void OnSceneChanged(Scene previous, Scene current)
         {
+            character = null;
+            colorPanel?.Hide();
             CloseSettings();
             Refresh();
+        }
+
+        private void LateUpdate()
+        {
+            var room = Room;
+            if (room && room.IsGameReady && !character)
+                character = FindFirstObjectByType<SharedCharacterNetworkController>();
+            if (!character || !character.IsSpawned || !room || !room.IsGameReady || room.IsMenuPaused)
+            {
+                colorPanel?.Hide();
+                return;
+            }
+
+            bool assigning = character.Phase == SharedGamePhase.AssigningColors;
+            bool showKeys = character.Phase == SharedGamePhase.Playing && character.Colors.Complete;
+            if (!assigning && !showKeys)
+            {
+                colorPanel?.Hide();
+                return;
+            }
+
+            colorPanel ??= new ColorAssignmentPanel(transform, systemFont ? systemFont : waitingFont);
+            if (assigning) colorPanel.Show(room, character);
+            else colorPanel.ShowKeys(room, character);
         }
 
         private void Update()
@@ -186,6 +223,9 @@ namespace JumpJumpJumpJump.Networking
             pausedBanner.SetActive(showPause);
             pauseActions.SetActive(showPause && ownsPause);
             hostPauseActions.SetActive(showHostActions);
+            reassign.gameObject.SetActive(showHostActions && character && character.ColorAssignmentEnabled);
+            reassign.interactable = showHostActions && room.CanUseHostPauseActions && character
+                && character.Phase is SharedGamePhase.Playing or SharedGamePhase.WaitingForStageSetup or SharedGamePhase.AssigningColors;
             retry.interactable = showHostActions && room.CanUseHostPauseActions && FindRetryAction(true) != null;
             stageSelect.interactable = showHostActions && room.CanReturnToStageSelectionFromPause;
             settingsPanel.SetActive(settingsOpen);
