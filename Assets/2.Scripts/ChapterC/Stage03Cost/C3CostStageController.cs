@@ -1,5 +1,6 @@
 using JumpJumpJumpJump.Audio;
 using JumpJumpJumpJump.Networking;
+using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Components;
 using UnityEngine;
@@ -20,6 +21,9 @@ namespace JumpJumpJumpJump.ChapterC
         public int coins, lostCoins, spentRefills; // 잃은 코스트도 coins에 남아 다시 나오지 않습니다.
         public int zoneClock, firstFoothold, secondFoothold;
         public int firstLever, secondLever, thirdLever;
+        // 늑대마다 한 비트씩 씁니다. 기절한 늑대는 그 자리에 누워 있고, 치워진 늑대는 보이지 않습니다.
+        public byte wolvesLeft, wolvesAwake, wolvesOut, wolvesGone;
+        public FixedList128Bytes<Vector2> wolves;
 
         internal readonly int Cost
         {
@@ -85,6 +89,7 @@ namespace JumpJumpJumpJump.ChapterC
         public override void OnNetworkDespawn()
         {
             if (IsServer) actor.Unbind();
+            AudioManager.SetStageLoop(SoundIds.WolfFootsteps, false);
         }
 
         // 도착 직전에 누른 점프가 공격 선택으로 이어지지 않도록 잠깐 기다립니다.
@@ -142,7 +147,7 @@ namespace JumpJumpJumpJump.ChapterC
             actor.Move.ResetMovement();
             actor.Resume();
             actor.Jump.AllowUphillContact = true; // 발판 모서리에 걸쳐 착지해도 바로 점프합니다.
-            actor.Move.CourseControlsDirection = true; // 방향 전환은 TurnAtWalls가 맡습니다.
+            actor.Move.CourseControlsDirection = true; // 방향 전환은 TurnAtWall이 맡습니다.
             actor.Place(feet);
             actor.Travel(direction, moving ? 1 : 0);
             GetComponent<NetworkTransform>().Teleport(actor.Body.position, transform.rotation, transform.localScale);
@@ -188,6 +193,7 @@ namespace JumpJumpJumpJump.ChapterC
             map.gameObject.SetActive(true);
             map.ApplyShapes(current);
             ClearRunTimers();
+            PlaceWolves(map);
             MoveTo(map.entrance.position, 1, false);
         }
 
@@ -197,11 +203,17 @@ namespace JumpJumpJumpJump.ChapterC
             actor.Travel(direction);
         }
 
+        // 이 맵에서 모은 코스트의 절반을 잃습니다. 홀수면 하나를 더 남깁니다.
         private void Mistake(string sound)
         {
             current.health--;
-            current.dropped = (byte)current.Cost;
-            current.lostCoins = current.coins;
+            current.dropped = (byte)(current.Cost / 2);
+            for (int bit = 1, left = current.dropped; left > 0; bit <<= 1)
+            {
+                if ((current.coins & ~current.lostCoins & bit) == 0) continue;
+                current.lostCoins |= bit;
+                left--;
+            }
             if (current.health == 0)
             {
                 character.TryFailStage(sound);
@@ -212,12 +224,13 @@ namespace JumpJumpJumpJump.ChapterC
             holdFeet = actor.Feet;
         }
 
-        // 지나온 길은 그대로 두고 마지막으로 밟은 안전한 자리에서 이어 갑니다. 모은 코스트는 이미 잃었습니다.
+        // 지나온 길은 그대로 두고 마지막으로 밟은 안전한 자리에서 이어 갑니다.
         private void Continue()
         {
             var map = maps[current.map];
             RehangMissedCoins(map);
             var spot = map.safeSpots[safeSpot];
+            SendWolvesHome(map, spot);
             current.attempt++;
             current.lastColor = current.zone = -1;
             current.guardUntil = current.clock + GuardTicks;
@@ -301,7 +314,15 @@ namespace JumpJumpJumpJump.ChapterC
 
         private void LateUpdate()
         {
-            if (IsSpawned) view.Present(state.Value, character.Phase);
+            if (!IsSpawned) return;
+            view.Present(state.Value, character.Phase);
+            AudioManager.SetStageLoop(SoundIds.WolfFootsteps, character.IsStageGameplayRunning && WolfNearby(state.Value));
+        }
+
+        public override void OnDestroy()
+        {
+            AudioManager.SetStageLoop(SoundIds.WolfFootsteps, false);
+            base.OnDestroy();
         }
     }
 }

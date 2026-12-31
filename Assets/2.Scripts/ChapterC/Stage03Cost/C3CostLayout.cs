@@ -89,6 +89,19 @@ namespace JumpJumpJumpJump.ChapterC
             [Tooltip("다시 시작할 때 나아갈 방향. 1은 오른쪽, -1은 왼쪽")] public int direction = 1;
         }
 
+        [Serializable]
+        public sealed class Wolf
+        {
+            [Tooltip("처음 서 있는 자리. 첫 자식에 그림이 있고, 달릴 때는 그 자식만 움직임")] public Transform body;
+            public SpriteRenderer art, mark;
+            [Tooltip("기절했을 때 도는 별")] public Transform stars;
+            [Tooltip("1은 불, 2는 얼음")] public int element;
+            [Tooltip("처음 달리는 방향. 1은 오른쪽, -1은 왼쪽")] public int direction = -1;
+            [Tooltip("병아리가 이 영역에 들어서면 달리기 시작함")] public Rect wake;
+            [Tooltip("달리는 범위의 양 끝")] public float left, right;
+            [Tooltip("켜면 왼쪽 끝에서 돌아서지 않고 멈춤 (용암 앞)")] public bool stopsAtLeft;
+        }
+
         public Transform entrance, attackPoint, bossSpot;
         public float fallLimit = -2;
         public Rect view;
@@ -98,6 +111,7 @@ namespace JumpJumpJumpJump.ChapterC
         public BoxCollider2D[] spikes = Array.Empty<BoxCollider2D>();
         public Refill[] refills = Array.Empty<Refill>();
         public Pad[] pads = Array.Empty<Pad>();
+        [Tooltip("최대 8마리")] public Wolf[] wolves = Array.Empty<Wolf>();
         public ArrowLane[] lanes = Array.Empty<ArrowLane>();
         public Foothold[] footholds = Array.Empty<Foothold>();
         public Shutter[] shutters = Array.Empty<Shutter>();

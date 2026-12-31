@@ -11,7 +11,6 @@ namespace JumpJumpJumpJump.ChapterC
         private const float RefillSeconds = 6, PadSeconds = 4;
         private readonly float[] refillAt = new float[32], padAt = new float[16];
         private readonly Vector2[] arrowTips = new Vector2[16];
-        private readonly ContactPoint2D[] sides = new ContactPoint2D[12];
         private Vector2 holdFeet;
         private int safeSpot;
 
@@ -33,32 +32,19 @@ namespace JumpJumpJumpJump.ChapterC
             bool grounded = actor.Grounded, guarded = current.clock < current.guardUntil;
 
             if (feet.y < map.fallLimit) { Mistake(SoundIds.Fall); return; }
-            TurnAtWalls();
+            actor.TurnAtWall();
             UpdateArrowZone(map, feet);
             if (!guarded && Touches(map, feet, time)) { Mistake(SoundIds.Hit); return; }
             PressLevers(map, feet, grounded);
             CollectCoins(map, feet, grounded, time);
             StepOnPads(map, feet, grounded, time);
             TakeRefills(map, feet, time);
+            if (RunWolves(map, feet) && !guarded) { Mistake(SoundIds.Hit); return; }
             RememberProgress(map, feet, grounded);
             map.ApplyShapes(current);
 
             Vector3 goal = map.attackPoint.localPosition;
             if (grounded && feet.x >= goal.x && feet.y >= goal.y - .1f) BeginChoice(map);
-        }
-
-        // 통과할 수 있는 얇은 발판은 옆으로 스쳐도 그대로 지나가고, 막힌 벽에서만 돌아섭니다.
-        private void TurnAtWalls()
-        {
-            int count = actor.Shape.GetContacts(sides);
-            for (int i = 0; i < count; i++)
-            {
-                Vector2 normal = sides[i].normal;
-                if (!sides[i].enabled || Mathf.Abs(normal.x) <= Mathf.Abs(normal.y) || normal.x * actor.Direction >= 0) continue;
-                actor.Travel(-actor.Direction);
-                actor.Permissions.PlayApprovedEffect(SoundIds.Collision);
-                return;
-            }
         }
 
         private static bool Overlaps(Vector2 feet, float left, float bottom, float right, float top)

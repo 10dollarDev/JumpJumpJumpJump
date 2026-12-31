@@ -24,7 +24,7 @@ namespace JumpJumpJumpJump.ChapterC
         [Tooltip("보스 체력 막대. 왼쪽 끝을 기준으로 줄어듦")] public Transform bossBar, bossBarFill;
         public SpriteRenderer[] arrows;
         [Tooltip("검, 활, 지팡이, 주먹 순서")] public Transform[] strikes;
-        public Sprite[] chickRun;
+        public Sprite[] chickRun, fireWolf, iceWolf;
         public Sprite chickJump;
 
         [Header("화면")]
@@ -38,6 +38,7 @@ namespace JumpJumpJumpJump.ChapterC
         public Image fade;
 
         private const int Staff = 2;
+        private const float WolfHeight = .69f;
         internal const float ButtonUp = .13f, ButtonDown = .07f;
         private static readonly string[] Names = { "검", "활", "지팡이", "주먹" };
         private static readonly Color TurnTint = new(1, .95f, .77f), LastTurnTint = new(1, .45f, .5f);
@@ -95,6 +96,7 @@ namespace JumpJumpJumpJump.ChapterC
             }
             if (!stage.IsServer) map.ApplyShapes(frame);
             if (!arenaScene) DrawMap(map, frame);
+            if (!arenaScene) DrawWolves(map, frame, cut);
             DrawArrows(map, frame);
             DrawBoss(map, frame, arenaScene);
             DrawStrike(arenaScene ? arenaBoss : map.bossSpot, frame);
@@ -169,6 +171,36 @@ namespace JumpJumpJumpJump.ChapterC
             coin.rope.size = new Vector2(coin.rope.size.x, line.magnitude);
             coin.rope.transform.localPosition = at + line * .5f;
             coin.rope.transform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(line.x, line.y) * Mathf.Rad2Deg);
+        }
+
+        // C-3의 늑대와 같은 모습입니다. 기절한 늑대는 뒤집혀 흐려진 채 그 자리에 남습니다.
+        private void DrawWolves(C3CostLayout map, in C3CostFrame frame, bool cut)
+        {
+            for (int i = 0; i < map.wolves.Length && i < frame.wolves.Length; i++)
+            {
+                var wolf = map.wolves[i];
+                int bit = 1 << i;
+                bool awake = (frame.wolvesAwake & bit) != 0, stunned = (frame.wolvesOut & bit) != 0;
+                Transform moving = wolf.body.GetChild(0);
+                moving.gameObject.SetActive((frame.wolvesGone & bit) == 0);
+                Vector2 goal = frame.wolves[i] - (Vector2)wolf.body.localPosition;
+                moving.localPosition = cut ? goal : Vector2.Lerp(moving.localPosition, goal, 1 - Mathf.Exp(-35 * Time.deltaTime));
+
+                Sprite[] frames = wolf.element == 1 ? fireWolf : iceWolf;
+                wolf.art.sprite = frames[awake && !stunned ? frame.clock / 7 % frames.Length : 0];
+                wolf.art.flipX = (frame.wolvesLeft & bit) != 0;
+                wolf.art.flipY = stunned;
+                Color tint = wolf.art.color;
+                tint.a = stunned ? .55f : 1;
+                wolf.art.color = tint;
+                Bounds shape = wolf.art.sprite.bounds;
+                float scale = WolfHeight / shape.size.y;
+                wolf.art.transform.localScale = new Vector3(scale, scale, 1);
+                wolf.art.transform.localPosition = new Vector3(0, (stunned ? shape.max.y : -shape.min.y) * scale, 0);
+                wolf.mark.enabled = !stunned;
+                wolf.stars.gameObject.SetActive(stunned);
+                if (stunned) wolf.stars.localRotation = Quaternion.Euler(0, 0, Time.time * 200);
+            }
         }
 
         private void DrawArrows(C3CostLayout map, in C3CostFrame frame)
@@ -290,7 +322,7 @@ namespace JumpJumpJumpJump.ChapterC
                 : frame.mode switch
                 {
                     C3CostMode.Survey when shown < C3CostStageController.SurveyTicks - C3CostStageController.ZoomTicks => $"코스트를 모아 보스를 공격하자! 남은 턴 {frame.turnsLeft}",
-                    C3CostMode.Hurt => frame.dropped > 0 ? $"체력 -1, 모은 코스트 {frame.dropped}개를 잃었다!" : "체력 -1",
+                    C3CostMode.Hurt => frame.dropped > 0 ? $"체력 -1, 코스트 절반({frame.dropped}개)을 잃었다!" : "체력 -1",
                     C3CostMode.Choose => frame.wrongUntil > frame.tick ? "코스트가 부족하다!"
                         : frame.opening ? "코스트가 없다! 초록 점프로 주먹부터 날려 보자" : "자기 색 점프로 공격을 고르자!",
                     C3CostMode.Strike when frame.opening && shown >= C3CostStageController.FleeTick => "보스가 도망간다! 쫓아가자",
