@@ -55,35 +55,35 @@ namespace JumpJumpJumpJump.ChapterC
             shownAttempt = f.attempt;
             float dt = playing ? Time.unscaledDeltaTime : 0, follow = snap ? 1 : 1 - Mathf.Exp(-35 * dt);
             x = Mathf.Lerp(x, ready ? f.x : (float)course.StartX, follow);
-            y = Mathf.Lerp(y, ready ? f.y : (float)course.Route(course.StartX), follow);
+            y = Mathf.Lerp(y, ready ? f.y : (float)course.Route(course.StartX, 0), follow);
             wave = Mathf.Lerp(wave, f.wave, follow);
             clock = snap || Mathf.Abs(clock - f.tick) > 12 ? f.tick : clock + dt / Tick + (f.tick - clock) * Mathf.Min(1, dt * 4);
             float tilt = f.grounded ? f.angle : Mathf.Clamp(f.angle, -16, 16);
             angle = snap ? tilt : Mathf.LerpAngle(angle, tilt, 1 - Mathf.Exp(-17 * dt));
 
-            PlaceCamera(f.grounded, dt, snap);
             DrawCart(f);
             DrawBow(f);
             // 새 길은 화살이 닿는 순간에 보입니다.
             int roads = f.hits;
             if (f.hitIndex >= 0 && (clock - f.hitTick) * Tick < ArrowFlight) roads &= ~(1 << f.hitIndex);
+            PlaceCamera(f.grounded, roads, dt, snap);
             DrawTargets(f, roads);
-            DrawTrack(roads);
+            for (int i = 0; i < layout.tracks.Length; i++) Visible(layout.tracks[i].art, course.Rails[i].Open(roads));
             DrawWave(f);
             DrawHazards(f);
         }
 
-        // 수레를 화면 왼쪽에 두고, 앞 레일의 높낮이에 맞춰 조금 위아래를 봅니다.
+        // 수레를 화면 왼쪽에 두고, 지금 이어진 길의 앞쪽 높낮이만큼 위아래를 봅니다.
         // 떠 있는 동안에는 절반만 따라 올라가 내려앉을 레일이 화면 아래로 사라지지 않게 합니다.
-        private void PlaceCamera(bool grounded, float dt, bool snap)
+        private void PlaceCamera(bool grounded, int roads, float dt, bool snap)
         {
             stageCamera.orthographicSize = CameraSize;
             float height = CameraSize * 2 / Unit, width = height * stageCamera.aspect;
-            float ahead = Mathf.Clamp((float)(course.Route(x + 155) - course.Route(x)) * .32f, -42, 42);
-            look = snap ? ahead : Mathf.Lerp(look, ahead, 1 - Mathf.Exp(-19 * dt));
+            float ahead = Mathf.Clamp((float)(course.Route(x + 420, roads) - course.Route(x, roads)) * .4f, -80, 80);
+            look = snap ? ahead : Mathf.Lerp(look, ahead, 1 - Mathf.Exp(-5 * dt));
             if (snap) ground = y;
             else if (grounded || y > ground) ground = Mathf.Lerp(ground, y, 1 - Mathf.Exp(-12 * dt));
-            Vector3 at = layout.World(Mathf.Min(x + width * (.5f - CartPlace), (float)course.Finish + 170 - width / 2), (y + ground) / 2 - height * .04f + look);
+            Vector3 at = layout.World(Mathf.Min(x + width * (.5f - CartPlace), (float)course.Finish + 170 - width / 2), (y + ground) / 2 + height * .09f + look);
             at.z = depth;
             stageCamera.transform.position = at;
         }
@@ -140,18 +140,12 @@ namespace JumpJumpJumpJump.ChapterC
                 if (roof.art) Visible(roof.art, Open(roof.on, -1, roads));
         }
 
-        private void DrawTrack(int roads)
-        {
-            layout.lava.position = layout.World(x, course.Lava);
-            for (int i = 0; i < layout.tracks.Length; i++) Visible(layout.tracks[i].art, course.Rails[i].Open(roads));
-        }
-
         // 용암 파도는 넘실거리며 지나온 길을 덮습니다.
         private void DrawWave(in C2BowFrame f)
         {
             Visible(layout.wave.gameObject, f.pursued);
             if (!f.pursued) return;
-            layout.wave.position = layout.World(wave, course.Route(wave));
+            layout.wave.position = layout.World(wave, course.Route(wave, f.hits));
             layout.wave.localScale = new Vector3(1, 1 + Mathf.Sin(clock * .13f) * .05f, 1);
         }
 

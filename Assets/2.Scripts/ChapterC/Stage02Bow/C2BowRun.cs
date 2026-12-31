@@ -17,14 +17,13 @@ namespace JumpJumpJumpJump.ChapterC
         internal sealed class Rail
         {
             internal readonly Vector2[] Points;
-            internal readonly bool Upper;
-            internal readonly float Launch, LaunchPace, Pace;
+            internal readonly float Launch, LaunchPace;
             private readonly int on, off;
             internal double Left => Points[0].x;
             internal double Right => Points[^1].x;
 
-            internal Rail(Vector2[] points, bool upper, float launch, float launchPace, float pace, int on, int off)
-                => (Points, Upper, Launch, LaunchPace, Pace, this.on, this.off) = (points, upper, launch, launchPace, pace, on, off);
+            internal Rail(Vector2[] points, float launch, float launchPace, int on, int off)
+                => (Points, Launch, LaunchPace, this.on, this.off) = (points, launch, launchPace, on, off);
 
             internal bool Open(int hits) => C2BowLayout.Open(on, off, hits);
 
@@ -52,7 +51,9 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal sealed class Course
         {
-            internal double StartX, Finish, Lava;
+            internal double StartX, Finish;
+            // 용암마다 왼쪽 끝과 수면 높이입니다.
+            internal Vector2[] Lava;
             internal Rail[] Rails;
             internal (int track, float left, float right, float clearance, float taper, int on)[] Roofs;
             internal (int track, float x, float radius)[] Blocks;
@@ -61,14 +62,21 @@ namespace JumpJumpJumpJump.ChapterC
             internal Vector2[] Refills;
             internal C2BowLayout Layout;
 
-            // 빈틈에서는 앞뒤 레일을 이은 높이를 씁니다.
-            internal double Route(double x, int track = -1)
+            internal double LavaAt(double x)
             {
-                if (track >= 0 && x >= Rails[track].Left && x <= Rails[track].Right) return Rails[track].Height(x);
+                float y = Lava[0].y;
+                foreach (Vector2 pool in Lava)
+                    if (x >= pool.x) y = pool.y;
+                return y;
+            }
+
+            // 맞힌 과녁에 따라 지금 이어진 길의 높이입니다. 빈틈에서는 앞뒤 레일을 이은 높이를 씁니다.
+            internal double Route(double x, int hits)
+            {
                 Rail before = null;
                 foreach (Rail r in Rails)
                 {
-                    if (r.Upper) continue;
+                    if (!r.Open(hits)) continue;
                     if (x < r.Left) return before == null ? r.Height(x)
                         : Mix(before.Height(before.Right), r.Height(r.Left), (x - before.Right) / (r.Left - before.Right));
                     if (x <= r.Right) return r.Height(x);
@@ -77,16 +85,10 @@ namespace JumpJumpJumpJump.ChapterC
                 return before.Height(x);
             }
 
-            // 과녁으로 생기는 천장은 맞힌 과녁을 넘겨야 셈에 들어갑니다.
+            // 천장은 과녁을 놓친 높은 길을 따라가고, 과녁으로 생기는 굴의 천장은 맞혀야 셈에 들어갑니다.
             internal double Ceiling(double x, int hits = 0)
             {
-                double y = Route(x) - 390 + Sin(x / 170) * 9 + Sin(x / 61) * 5;
-                foreach (Rail r in Rails)
-                {
-                    if (!r.Upper || x < r.Left - 150 || x > r.Right + 150) continue;
-                    double blend = 1 - Max(0, Max(r.Left - x, x - r.Right)) / 150;
-                    y = Min(y, Mix(y, r.Height(x) - 275, blend));
-                }
+                double y = Route(x, 0) - 390 + Sin(x / 170) * 9 + Sin(x / 61) * 5;
                 foreach (var roof in Roofs)
                 {
                     if (!C2BowLayout.Open(roof.on, -1, hits)) continue;
@@ -107,6 +109,10 @@ namespace JumpJumpJumpJump.ChapterC
         private bool launched, underRoof;
         // 떠 있다가 아직 내려앉지 않았는지, 그 비행이 저절로 떴거나 과녁을 맞혔는지입니다.
         private bool flying, scored;
+        // 마지막으로 밟은 레일과 그 틱입니다. 굽은 레일에서 접촉이 잠깐 끊겨도 속도는 이어서 바뀝니다.
+        private int railBelow = -1, railTick;
+        private const int RailGrace = 3;
+        private const float RailPress = 1;
 
         internal double X { get; private set; }
         internal double Y { get; private set; }
@@ -178,7 +184,7 @@ namespace JumpJumpJumpJump.ChapterC
             Ride();
             if (Pursued) Wave = Max(Wave + layout.waveSpeed * Step, X - layout.waveGap);
             if (Pursued && X - Wave < WaveReach) Result = Outcome.Wave;
-            else if (Y >= Map.Lava) Result = Outcome.Lava;
+            else if (Y >= Map.LavaAt(X)) Result = Outcome.Lava;
             else if (TouchesBlock()) Result = Outcome.Block;
             if (Result != Outcome.Running) return;
             Collect();
@@ -198,22 +204,23 @@ namespace JumpJumpJumpJump.ChapterC
             if (side) LastBump = Tick;
             RailIndex = support ? layout.TrackOf(support) : -1;
             Grounded = RailIndex >= 0;
+            if (Grounded) (railBelow, railTick) = (RailIndex, Tick);
         }
 
         private void Ride()
         {
-            if (Grounded)
+            if (Grounded || !flying && railBelow >= 0 && Tick - railTick <= RailGrace)
             {
-                Rail r = Map.Rails[RailIndex];
+                Rail r = Map.Rails[railBelow];
                 if (r.Launch == 0) launched = false;
-                if (flying && time >= nextJump)
+                double target = Clamp(layout.cruise + r.Slope(X) * layout.slopeInfluence, layout.minimum, layout.maximum);
+                if (flying && Grounded && time >= nextJump)
                 {
-                    if (!scored) Speed *= layout.landing;
+                    if (!scored) Speed = Min(Speed, Max(layout.minimum, target * layout.landing));
                     flying = scored = false;
                 }
-                double target = r.Pace > 0 ? r.Pace : Clamp(layout.cruise + r.Slope(X) * layout.slopeInfluence, layout.minimum, layout.maximum);
                 Speed = Clamp(Speed + (target - Speed) * (layout.slopeResponse * Step), layout.minimum, layout.maximum);
-                if (!Pursued && RailIndex == 1)
+                if (!Pursued && railBelow == 1)
                 {
                     Pursued = true;
                     Wave = X - layout.waveGap;
@@ -232,9 +239,12 @@ namespace JumpJumpJumpJump.ChapterC
                 }
             }
             actor.Travel(1, Speed / walkSpeed);
+            // 이음매를 지날 때 접촉이 끊겨 점프가 거절되지 않게 레일에 수직으로 눌러 둡니다. 레일을 따라가는 속도는 그대로입니다.
+            if (!flying && railBelow >= 0 && Tick - railTick <= RailGrace)
+                actor.Body.linearVelocity -= new Vector2((float)Map.Rails[railBelow].Slope(X), 1).normalized * RailPress;
         }
 
-        // 떠 있는 동안 같은 색 점프로 몸이 닿아야 맞습니다. 맞히면 빠른 길이 열리고 내려앉을 때 느려지지 않습니다.
+        // 떠 있는 동안 같은 색 점프로 몸이 닿아야 맞습니다. 맞히면 내리막길이 열리고 내려앉을 때 느려지지 않습니다.
         private void HitTargets()
         {
             if (Grounded) return;

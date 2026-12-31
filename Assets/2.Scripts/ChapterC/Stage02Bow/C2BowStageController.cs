@@ -49,7 +49,7 @@ namespace JumpJumpJumpJump.ChapterC
         public bool Equals(C2BowFrame other) => tick == other.tick && attempt == other.attempt && result == other.result;
     }
 
-    // 점프권 없이 수레에 타서 활을 얻고, 색 과녁을 맞혀 빠른 길을 열며 뒤쫓는 용암에서 달아납니다.
+    // 점프권 없이 수레에 타서 활을 얻고, 오르막 끝의 색 과녁을 맞혀 내리막길을 열며 뒤쫓는 용암에서 달아납니다.
     [DefaultExecutionOrder(100)]
     public sealed class C2BowStageController : WeaponStageController
     {

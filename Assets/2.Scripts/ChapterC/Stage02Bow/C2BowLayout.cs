@@ -13,12 +13,10 @@ namespace JumpJumpJumpJump.ChapterC
         {
             public Transform root;
             public Transform[] points;
-            [Tooltip("같은 자리에 기본 길이 따로 있는 갈림길")] public bool upper;
             [Tooltip("끝에서 수레를 저절로 띄우는 힘. 0이면 띄우지 않음")] public float launch;
             [Tooltip("저절로 뜬 뒤의 최소 속도")] public float launchPace;
             [Tooltip("이 과녁을 맞혀야 생기는 길. 없으면 -1")] public int on = -1;
             [Tooltip("이 과녁을 맞히면 사라지는 길. 없으면 -1")] public int off = -1;
-            [Tooltip("과녁이 여는 빠른 길의 속도. 0이면 보통 길")] public float pace;
             [Tooltip("길이 있을 때만 보이는 레일 그림")] public GameObject art;
             public EdgeCollider2D edge;
         }
@@ -71,19 +69,19 @@ namespace JumpJumpJumpJump.ChapterC
 
         [Header("그림")]
         public Transform minecart;
-        [Tooltip("바닥의 용암. 높이는 변하지 않음")] public Transform lava;
+        [Tooltip("계단처럼 낮아지는 용암. 왼쪽 끝과 수면 높이이며 다음 용암까지 이어짐")] public Transform[] lava;
         [Tooltip("뒤에서 쫓아오는 용암 파도")] public Transform wave;
 
         [Header("수레 속도 (도안 단위 / 초)")]
         [Min(1)] public float cruise = 560;
-        [Min(1)] public float minimum = 325, maximum = 880;
+        [Min(1)] public float minimum = 325, maximum = 900;
         [Min(.1f)] public float slopeResponse = 2.9f;
-        [Min(0)] public float slopeInfluence = 850;
-        [Tooltip("점프했다가 내려온 순간 남는 속도 비율. 과녁을 맞힌 비행은 느려지지 않음")] [Range(.1f, 1)] public float landing = .68f;
+        [Tooltip("내리막에서 빨라지고 오르막에서 느려지는 정도")] [Min(0)] public float slopeInfluence = 850;
+        [Tooltip("점프했다가 내려온 순간의 속도. 그 자리 경사의 속도에 대한 비율이라 연달아 뛰어도 겹치지 않음")] [Range(.1f, 1)] public float landing = .72f;
 
         [Header("쫓아오는 용암 (도안 단위)")]
-        [Min(1)] public float waveSpeed = 564;
-        [Tooltip("이보다 멀리 떨어지지 않음")] [Min(1)] public float waveGap = 480;
+        [Min(1)] public float waveSpeed = 524;
+        [Tooltip("이보다 멀리 떨어지지 않음")] [Min(1)] public float waveGap = 620;
 
         private readonly Dictionary<Collider2D, int> trackByEdge = new();
 
@@ -119,8 +117,8 @@ namespace JumpJumpJumpJump.ChapterC
 
         internal C2BowRun.Course Read() => new()
         {
-            StartX = Draft(start).x, Finish = Draft(finish).x, Lava = Draft(lava).y,
-            Rails = Array.ConvertAll(tracks, t => new C2BowRun.Rail(Array.ConvertAll(t.points, Draft), t.upper, t.launch, t.launchPace, t.pace, t.on, t.off)),
+            StartX = Draft(start).x, Finish = Draft(finish).x, Lava = Array.ConvertAll(lava, Draft),
+            Rails = Array.ConvertAll(tracks, t => new C2BowRun.Rail(Array.ConvertAll(t.points, Draft), t.launch, t.launchPace, t.on, t.off)),
             Roofs = Array.ConvertAll(roofs, r => (r.track, Draft(r.left).x, Draft(r.right).x, r.clearance, r.taper, r.on)),
             Blocks = Array.ConvertAll(blocks, b => (b.track, Draft(b.anchor).x, b.radius)),
             Refills = Array.ConvertAll(refills, r => Draft(r.transform)),
