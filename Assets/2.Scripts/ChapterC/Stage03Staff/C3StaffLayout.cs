@@ -8,9 +8,10 @@ namespace JumpJumpJumpJump.ChapterC
     {
         public const float Unit = 4.8f / 245f;
         public enum Element : byte { None, Fire, Ice }
+        // Crate는 늑대가 뛰어넘는 턱, Upper는 병아리만 쓰는 위쪽 선반입니다. 선반은 아래에서 뚫고 올라갑니다.
         public enum SolidKind { Crate, Upper }
         public enum StairKind { Left, Right, Return }
-        [Tooltip("늑대가 달리기 시작하는 때. 그 전에는 제자리를 오감")] public enum Wake { OwnFloor, FirstPad, Start }
+        [Tooltip("늑대가 달리기 시작하는 때. 그 전에는 제자리에 서 있음")] public enum Wake { OwnFloor, FirstPad, Start }
 
         [Serializable] public sealed class SolidLink { public SolidKind kind; public BoxCollider2D collider; }
 
@@ -40,6 +41,7 @@ namespace JumpJumpJumpJump.ChapterC
             public float speed;
             [Tooltip("층을 내려가며 병아리를 따라옴")] public bool pursuer;
             public Wake wake;
+            [Tooltip("이 사이만 오가는 늑대. 층 전체를 달리면 비워 둠")] public Transform laneLeft, laneRight;
         }
 
         [Serializable] public sealed class PadLink
@@ -87,6 +89,9 @@ namespace JumpJumpJumpJump.ChapterC
             return new C3StaffRun.Area(a.x, b.x, b.y, a.y);
         }
 
+        private C3StaffRun.Area LaneOf(WolfLink wolf)
+            => wolf.laneLeft && wolf.laneRight ? new C3StaffRun.Area(Draft(wolf.laneLeft.position).x, Draft(wolf.laneRight.position).x, 0, 0) : default;
+
         internal C3StaffRun.Course Read()
         {
             var rooms = new C3StaffRun.Floor[floors.Length];
@@ -111,7 +116,7 @@ namespace JumpJumpJumpJump.ChapterC
             return new C3StaffRun.Course
             {
                 Floors = rooms, Stairs = paths, Start = Draft(start.position), Exit = AreaOf(exit), Staff = AreaOf(staff),
-                Wolves = Array.ConvertAll(wolves, w => new C3StaffRun.WolfStart(w, Draft(w.spawn.position))),
+                Wolves = Array.ConvertAll(wolves, w => new C3StaffRun.WolfStart(w, Draft(w.spawn.position), LaneOf(w))),
                 Pads = Array.ConvertAll(pads, p => new C3StaffRun.Pad(p.floor, p.element, AreaOf(p.area))),
                 Ambush = Draft(ambush.position)
             };

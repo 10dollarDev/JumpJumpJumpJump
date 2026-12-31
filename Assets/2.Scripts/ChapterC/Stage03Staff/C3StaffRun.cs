@@ -131,7 +131,7 @@ namespace JumpJumpJumpJump.ChapterC
             {
                 X = w.Position.x, Y = w.Position.y, Floor = w.Floor, Direction = w.Direction, Speed = w.Speed, BaseSpeed = w.Speed,
                 Element = w.Element, First = w.First, Last = w.Last, Travel = w.Travel, Pursuer = w.Pursuer, Asleep = w.Wake != Wake.Start, Wake = w.Wake,
-                Home = w.Position.x, HomeDirection = w.Direction
+                HomeDirection = w.Direction, Lane = w.Lane
             });
             bridgeUntil = new int[course.Floors.Length];
             collapseEntry = new int[course.Floors.Length];
@@ -173,6 +173,9 @@ namespace JumpJumpJumpJump.ChapterC
         private void ObservePlayer()
         {
             if (Player.Stair >= 0) return;
+            // 선반을 뚫고 지나갈 때 돌아서지 않도록 막힌 벽에서만 방향을 바꿉니다.
+            actor.Move.CourseControlsDirection = true;
+            actor.TurnAtWall();
             Vector3 local = (Vector3)actor.Feet - layout.transform.position;
             Player.X = local.x / Unit;
             Player.Y = -local.y / Unit;

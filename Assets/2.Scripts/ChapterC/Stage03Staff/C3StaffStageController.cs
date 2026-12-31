@@ -18,7 +18,7 @@ namespace JumpJumpJumpJump.ChapterC
         public Outcome result;
         // 층·발판·늑대마다 한 비트씩 씁니다.
         public ushort bridges, armed, broken, restingPads, facing, asleep, stunned, fallen;
-        public FixedList128Bytes<Vector2> wolves;
+        public FixedList512Bytes<Vector2> wolves;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
@@ -97,7 +97,7 @@ namespace JumpJumpJumpJump.ChapterC
             bool nearby = Nearby(now);
             if (nearby && !wolfNearby) actor.Permissions.PlayApprovedEffect(SoundIds.WolfApproach);
             wolfNearby = nearby;
-            if (before.opened != now.opened || before.bridges != now.bridges) actor.Permissions.PlayApprovedEffect(SoundIds.Gate);
+            if (before.opened != now.opened || ((before.bridges ^ now.bridges) >> run.Player.Floor & 1) != 0) actor.Permissions.PlayApprovedEffect(SoundIds.Gate);
             if (before.broken != now.broken) actor.Permissions.PlayApprovedEffect(SoundIds.Collision);
             if (before.knocks != now.knocks) actor.Permissions.PlayApprovedEffect(SoundIds.Stomp);
             if (before.held != now.held && now.held != Element.None) actor.Permissions.PlayApprovedEffect(SoundIds.Button);

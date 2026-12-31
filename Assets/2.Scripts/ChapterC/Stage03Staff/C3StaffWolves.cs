@@ -4,13 +4,13 @@ using static JumpJumpJumpJump.ChapterC.C3StaffLayout;
 
 namespace JumpJumpJumpJump.ChapterC
 {
-    // 늑대의 움직임과 병아리와의 접촉입니다. 달리기와 계단 추격은 기존 늑대 순찰과 같은 규칙입니다.
+    // 늑대의 움직임과 병아리와의 접촉입니다. 늑대는 가시와 턱, 무너진 바닥을 뛰어넘어 계속 달리고 층의 끝 벽에서만 돌아섭니다.
     internal sealed partial class C3StaffRun
     {
         private const double Gravity = 1850, JumpSpeed = 670, WolfHalf = 18, WolfHeight = 35;
         private const double ContactMargin = 2.5, WolfSpacing = WolfHalf * 2 + 3;
-        // 달리기 전의 늑대는 제자리 양쪽을 천천히 오갑니다.
-        private const double PaceSpeed = 70, PaceRange = 45;
+        // 가시나 턱을 넘을 때와 다른 늑대를 넘을 때의 가로 속도입니다.
+        private const double LeapSpeed = 380, HopSpeed = 300;
 
         internal readonly struct WolfStart
         {
@@ -20,21 +20,24 @@ namespace JumpJumpJumpJump.ChapterC
             internal readonly double Speed;
             internal readonly bool Pursuer;
             internal readonly Vector2 Position;
+            internal readonly Area Lane;
 
-            internal WolfStart(WolfLink link, Vector2 position)
+            internal WolfStart(WolfLink link, Vector2 position, Area lane)
             {
                 Element = link.element; Wake = link.wake; Floor = link.floor; Direction = link.direction; First = link.firstFloor;
-                Last = link.lastFloor; Travel = link.travel; Speed = link.speed; Pursuer = link.pursuer; Position = position;
+                Last = link.lastFloor; Travel = link.travel; Speed = link.speed; Pursuer = link.pursuer; Position = position; Lane = lane;
             }
         }
 
         internal sealed class Runner
         {
-            internal double X, Y, Velocity, Speed, BaseSpeed, Progress, YieldSpeed, Home;
+            internal double X, Y, Velocity, Speed, BaseSpeed, Progress, YieldSpeed;
             internal int Floor, Direction, HomeDirection, Stair = -1, First, Last, Travel, YieldUntil, StunUntil;
             internal Element Element;
             internal Wake Wake;
-            internal bool Grounded = true, Pursuer, OverWolf, Passing, Asleep, Fallen, Knocked;
+            // 선반 위처럼 정해진 사이만 오가는 늑대의 양 끝입니다.
+            internal Area Lane;
+            internal bool Grounded = true, Pursuer, OverWolf, Passing, Leaping, Asleep, Fallen, Knocked;
             internal bool OnFloor(int floor) => Floor == floor && Stair < 0 && !Fallen;
             internal bool Stunned(int tick) => StunUntil > tick;
             // 아직 달리지 않거나, 기절했거나, 바닥과 함께 떨어진 늑대는 아무것도 건드리지 않습니다.
@@ -64,14 +67,6 @@ namespace JumpJumpJumpJump.ChapterC
                 }
         }
 
-        private void Pace(Runner wolf)
-        {
-            Floor f = course.Floors[wolf.Floor];
-            double next = wolf.X + wolf.Direction * PaceSpeed * Step;
-            if (Math.Abs(next - wolf.Home) > PaceRange || next < f.Left + 20 || next > f.Right - 20) wolf.Direction *= -1;
-            else wolf.X = next;
-        }
-
         // 지팡이를 줍는 순간, 한 번도 기절하지 않고 떨어지지도 않은 늑대가 마지막 층에 줄지어 몰려옵니다.
         private void GatherWolves()
         {
@@ -89,7 +84,8 @@ namespace JumpJumpJumpJump.ChapterC
                 wolf.Travel = 0;
                 wolf.Velocity = 0;
                 wolf.Grounded = true;
-                wolf.Asleep = wolf.Pursuer = wolf.Passing = wolf.OverWolf = false;
+                wolf.Lane = default;
+                wolf.Asleep = wolf.Pursuer = wolf.Passing = wolf.OverWolf = wolf.Leaping = false;
             }
         }
 
@@ -103,8 +99,7 @@ namespace JumpJumpJumpJump.ChapterC
                 return true;
             }
             if (!wolf.Out(Tick)) return false;
-            if (wolf.Asleep) Pace(wolf);
-            else if (wolf.Stair < 0 && !wolf.Grounded) Vertical(course.Floors[wolf.Floor], wolf, WolfHeight, WolfHalf);
+            if (!wolf.Asleep && wolf.Stair < 0 && !wolf.Grounded) Vertical(course.Floors[wolf.Floor], wolf, WolfHeight, WolfHalf);
             return true;
         }
 
@@ -144,7 +139,7 @@ namespace JumpJumpJumpJump.ChapterC
         private bool GroundExists(Floor f, double x)
             => !(f.Bridge.Interior(x) && !Has(Bridges, f.Index)) && !(f.Collapse.Interior(x) && Has(Broken, f.Index));
         private static bool Surface(Solid s, double x, double half)
-            => s.Area.Overlaps(x, half);
+            => s.Kind == SolidKind.Crate && s.Area.Overlaps(x, half);
         private bool Supported(Floor f, Runner a, double half)
         {
             if (Math.Abs(a.Y - f.Y) < .1 && GroundExists(f, a.X)) return true;
@@ -154,7 +149,7 @@ namespace JumpJumpJumpJump.ChapterC
         }
 
         private static bool SideOverlap(Solid solid, Runner a, double height)
-            => a.Y > solid.Area.Top + .1 && a.Y - height < solid.Area.Bottom - .1;
+            => solid.Kind == SolidKind.Crate && a.Y > solid.Area.Top + .1 && a.Y - height < solid.Area.Bottom - .1;
         private void Vertical(Floor f, Runner a, double height, double half)
         {
             if (a.Grounded && !Supported(f, a, half)) { a.Grounded = false; a.Velocity = 0; }
@@ -167,7 +162,7 @@ namespace JumpJumpJumpJump.ChapterC
                 if (a.Y < f.Ceiling + height) { a.Y = f.Ceiling + height; a.Velocity = 0; }
                 foreach (Solid s in f.Solids)
                 {
-                    if (!s.Area.Overlaps(a.X, half)) continue;
+                    if (!Surface(s, a.X, half)) continue;
                     double bottom = s.Area.Bottom;
                     if (oldY - height < bottom || a.Y - height >= bottom) continue;
                     a.Y = bottom + height;
@@ -222,42 +217,47 @@ namespace JumpJumpJumpJump.ChapterC
             => f.Upper.Exists && w.X >= f.Upper.Left - WolfHalf && w.X <= f.Upper.Right + WolfHalf;
         // 늑대 앞에 있는 자리의 가까운 끝까지 남은 거리입니다. 이미 지나갔으면 음수입니다.
         private static double Ahead(Runner w, Area area) => ((w.Direction > 0 ? area.Left : area.Right) - w.X) * w.Direction;
+        private static bool Near(Runner w, Area area, double most) => Ahead(w, area) > 8 && Ahead(w, area) < most;
+
+        // 불과 얼음 늑대 모두 가시와 턱, 무너진 바닥, 앞의 늑대를 뛰어넘습니다.
         private void WolfJump(Runner w, Floor f)
         {
-            if (w.Element != Element.Ice || !w.Grounded || Math.Abs(w.Y - f.Y) > .1 || UnderUpper(f, w)) return;
-            double obstacle = f.Crate.Exists ? (f.Crate.Center - w.X) * w.Direction : 0;
-            Area hazard = default;
-            foreach (Area spikes in f.Spikes)
-                if (Ahead(w, spikes) > 0 && (!hazard.Exists || Ahead(w, spikes) < Ahead(w, hazard))) hazard = spikes;
-            if (!hazard.Exists) hazard = f.Bridge.Exists && !Has(Bridges, f.Index) ? f.Bridge : Has(Broken, f.Index) ? f.Collapse : default;
-            double distance = Ahead(w, hazard);
-            Runner ahead = null;
-            double closest = double.PositiveInfinity;
-            if (!w.Passing)
-                foreach (Runner other in Wolves)
-                {
-                    if (other == w || !other.OnFloor(w.Floor) || Math.Abs(other.Y - w.Y) >= 22 ||
-                        (other.Direction == w.Direction && w.Speed <= other.Speed + 3)) continue;
-                    double gap = (other.X - w.X) * w.Direction;
-                    if (gap <= WolfHalf * 2 + 5 || gap >= (w.Direction == other.Direction ? 90 : 125) || gap >= closest) continue;
-                    ahead = other; closest = gap;
-                }
-            if (ahead != null)
+            if (!w.Grounded) return;
+            if (w.Leaping)
             {
-                w.OverWolf = true;
-                if (ahead.Direction == w.Direction)
-                    w.Speed = Math.Max(w.BaseSpeed, Math.Min(ahead.Speed + 165, w.BaseSpeed + 180));
-                else w.Speed = w.BaseSpeed;
+                w.Leaping = false;
+                w.Speed = w.BaseSpeed;
             }
-            if (ahead != null || (obstacle > 43 && obstacle < 82) || (hazard.Exists && distance > 12 && distance < 48))
-                Leap(w);
+            bool obstacle = false, other = false;
+            if (Math.Abs(w.Y - f.Y) < .1)
+            {
+                foreach (Area spikes in f.Spikes) obstacle |= Near(w, spikes, 46);
+                obstacle |= Has(Broken, f.Index) && Near(w, f.Collapse, 40);
+            }
+            foreach (Solid s in f.Solids)
+                obstacle |= s.Kind == SolidKind.Crate && w.Y > s.Area.Top + 1 && Near(w, s.Area, 52);
+            for (int i = 0; i < Wolves.Length && !obstacle; i++)
+            {
+                Runner o = Wolves[i];
+                if (o == w || o.Lane.Exists || !o.OnFloor(w.Floor) || !o.Grounded || Math.Abs(o.Y - w.Y) > 22) continue;
+                double gap = (o.X - w.X) * w.Direction;
+                if (gap <= WolfHalf * 2 + 5) continue;
+                // 마주 오는 둘 가운데서는 앞 번호만 뛰어 서로 부딪히지 않습니다.
+                other |= o.Out(Tick) ? gap < 62
+                    : o.Direction == w.Direction ? gap < 60 && w.Speed > o.Speed + 3
+                    : gap < 125 && Array.IndexOf(Wolves, w) < i;
+            }
+            if (!obstacle && !other) return;
+            Leap(w);
+            w.Leaping = true;
+            w.Speed = Math.Max(w.BaseSpeed, obstacle ? LeapSpeed : HopSpeed);
         }
 
         private void UpdateWolfSpeed(Runner w, Floor f)
         {
             double gap = (Player.X - w.X) * w.Direction;
             bool sameLane = Player.OnFloor(w.Floor) && Player.Direction == w.Direction && w.Grounded;
-            if (!w.OverWolf)
+            if (!w.OverWolf && !w.Leaping)
             {
                 bool pursuit = w.Pursuer && f.Index > 0 && Player.OnFloor(w.Floor) && Player.Direction == w.Direction && gap > 0 && gap < 650;
                 bool following = w.Pursuer && f.Index > 1 && Player.Floor == f.Index + 1 && f.Index < w.Last;
@@ -281,6 +281,13 @@ namespace JumpJumpJumpJump.ChapterC
         {
             if (a.Stair >= 0) { MoveStair(a); return; }
             Floor f = course.Floors[a.Floor];
+            if (a.Lane.Exists)
+            {
+                double step = a.X + a.Direction * a.Speed * Step;
+                if (step < a.Lane.Left || step > a.Lane.Right) a.Direction *= -1;
+                else a.X = step;
+                return;
+            }
             double half = WolfHalf, height = WolfHeight;
             UpdateWolfSpeed(a, f); WolfJump(a, f);
             int direction = a.Direction;
@@ -293,11 +300,18 @@ namespace JumpJumpJumpJump.ChapterC
             }
             foreach (Solid solid in f.Solids)
                 if (SideOverlap(solid, a, height)) Check(solid.Area);
+            // 턱에 막히면 그 자리에서 뛰어넘을 때를 기다리고, 가시와 구덩이에서만 돌아섭니다.
+            double wall = hit;
             foreach (Area spikes in f.Spikes)
                 if (Blocks(f, a, spikes)) Check(spikes);
             if (Blocks(f, a, f.Bridge) && !Has(Bridges, f.Index)) Check(f.Bridge);
             if (Blocks(f, a, f.Collapse) && Has(Broken, f.Index) && f.Index == a.Last) Check(f.Collapse);
-            if (!double.IsPositiveInfinity(hit)) { next = hit; a.Direction = -direction; a.Passing = false; }
+            if (!double.IsPositiveInfinity(hit))
+            {
+                next = hit;
+                a.Passing = false;
+                if (hit != wall) a.Direction = -direction;
+            }
             Stair path = a.Direction == direction && a.Grounded && Math.Abs(a.Y - f.Y) < .1
                 ? ChooseStair(a, f, next) : null;
             if (path != null)
@@ -354,7 +368,7 @@ namespace JumpJumpJumpJump.ChapterC
                     for (int j = i + 1; j < Wolves.Length; j++)
                     {
                         Runner a = Wolves[i], b = Wolves[j];
-                        if (a.Out(Tick) || b.Out(Tick)) continue;
+                        if (a.Out(Tick) || b.Out(Tick) || a.Lane.Exists || b.Lane.Exists || !a.Grounded || !b.Grounded) continue;
                         if (Math.Abs(a.X - b.X) >= WolfHalf * 2 || Math.Abs(a.Y - b.Y) >= WolfHeight ||
                             (a.Stair >= 0 && b.Stair >= 0)) continue;
                         if (a.Stair >= 0 || b.Stair >= 0)

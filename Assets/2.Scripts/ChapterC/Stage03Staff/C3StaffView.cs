@@ -116,7 +116,7 @@ namespace JumpJumpJumpJump.ChapterC
             link.spawn.position = layout.World(wolfAt[i].x, wolfAt[i].y);
             Visible(link.spawn.gameObject, !gone);
             Sprite[] frames = link.element == Element.Fire ? fireWolf : iceWolf;
-            link.art.sprite = frames[stunned ? 0 : f.tick / (asleep ? 12 : 7) % frames.Length];
+            link.art.sprite = frames[stunned || asleep ? 0 : f.tick / 7 % frames.Length];
             link.art.flipX = ready ? Bit(f.facing, i) : link.direction < 0;
             // 기절한 늑대는 뒤집혀 흐려지고, 깨어나기 직전까지 별이 돕니다.
             link.art.flipY = stunned;

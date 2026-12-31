@@ -1,5 +1,6 @@
 using UnityEngine;
 using Unity.Netcode;
+using JumpJumpJumpJump.Audio;
 using JumpJumpJumpJump.Networking;
 
 namespace JumpJumpJumpJump.ChapterC
@@ -96,6 +97,21 @@ namespace JumpJumpJumpJump.ChapterC
             Move.FollowGroundSlope = false;
             Body.gravityScale = gravity;
             SetClipping(true);
+        }
+
+        // CourseControlsDirection을 켠 스테이지에서 씁니다. 통과할 수 있는 얇은 발판은 옆으로 스쳐도 그대로 지나가고, 막힌 벽에서만 돌아섭니다.
+        internal bool TurnAtWall()
+        {
+            int count = Shape.GetContacts(contacts);
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 normal = contacts[i].normal;
+                if (!contacts[i].enabled || Mathf.Abs(normal.x) <= Mathf.Abs(normal.y) || normal.x * Direction >= 0) continue;
+                Travel(-Direction);
+                Permissions.PlayApprovedEffect(SoundIds.Collision);
+                return true;
+            }
+            return false;
         }
 
         internal Collider2D Support(out bool ceiling, out bool side)
