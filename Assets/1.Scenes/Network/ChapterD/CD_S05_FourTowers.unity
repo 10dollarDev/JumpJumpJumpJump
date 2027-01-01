@@ -432,6 +432,7 @@ MonoBehaviour:
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
+  facade: {fileID: 2800000, guid: dcc076882e094090bac4808e3d218180, type: 3}
 --- !u!1001 &301
 PrefabInstance:
   m_ObjectHideFlags: 0

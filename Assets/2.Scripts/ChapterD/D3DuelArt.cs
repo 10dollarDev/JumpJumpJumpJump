@@ -36,35 +36,25 @@ namespace JumpJumpJumpJump.ChapterD
             }
         }
 
-        private void Heart(float x, float y, float scale, int rgb)
-        {
-            Dot(x-9*scale,y-5*scale,11*scale,rgb);
-            Dot(x+9*scale,y-5*scale,11*scale,rgb);
-            int i = mesh.currentVertCount;
-            var c = Tint(rgb);
-            V(x-19*scale,y,c); V(x+19*scale,y,c); V(x,y+20*scale,c);
-            mesh.AddTriangle(i,i+1,i+2);
-        }
-
         private void Hud(D3DuelRun r)
         {
             Round(178,11,924,64,Ink,32);
             Round(183,16,914,54,0xc17848,27);
             Round(186,17,908,45,0xffc47f,22);
             Round(194,24,892,36,0x542432,18);
-            float hp = r.BossHp * 8.84f;
+            const int cells = 10;
+            const float cellWidth = 884f / cells;
+            float hp = r.BossHp * 884f / MaxBossHp;
             if (hp > 0)
             {
                 Round(198,28,hp,28,0xf4234b,Mathf.Min(14,hp/2));
                 if (hp > 20) Round(206,31,hp-16,6,0xff7175,3);
             }
-            float heartY = stage.ShowOrder ? 413 : 137;
-            for (int i=0; i<3; i++)
+            for (int i=1; i<cells; i++)
             {
-                float x=214+i*56;
-                Heart(x,heartY,1.22f,Navy);
-                Heart(x,heartY,1,i<r.Hearts ? 0xff3555 : 0x615985);
-                if (i<r.Hearts) Dot(x-10,heartY-8,4,0xffbcb2);
+                float x=198+i*cellWidth;
+                Box(x-2,26,4,32,0x331826);
+                Box(x+2,28,1,28,0x985051);
             }
             Round(332,657,616,48,Navy,24);
             if (stage.WrongPress)
@@ -83,9 +73,9 @@ namespace JumpJumpJumpJump.ChapterD
             }
             if (!stage.ShowOrder) return;
 
-            for (int i=0; i<r.Length; i++)
+            for (int i=0; i<r.TokenCount; i++)
             {
-                float x=D3DuelStage.CommandX(i,r.Length), y=stage.CommandY(i);
+                float x=D3DuelStage.CommandX(i,r.TokenCount), y=stage.CommandY(i);
                 if (i<r.Cursor)
                 {
                     Dot(x,y,43,Navy);
@@ -96,13 +86,28 @@ namespace JumpJumpJumpJump.ChapterD
                     Dot(corner.x,corner.y,5,Paper);
                     continue;
                 }
-                if (i==r.Cursor && r.State==Phase.Input)
+                int who = r.Slot(i);
+                bool active = i==r.Cursor && r.State==Phase.Input;
+                bool twice = r.NeedsDouble(i);
+                if (twice)
                 {
-                    Dot(x,y,56,Gold);
-                    Dot(x,y,52,Paper);
-                    Dot(x,y+62,5,Gold);
+                    Dot(x,y,57,Navy);
+                    Dot(x,y,54,Colors[who]);
                 }
-                Token(x,y,r.Slot(i));
+                Token(x,y,who);
+                if (active)
+                {
+                    Arc(new Vector2(x,y),44,-Mathf.PI,2*Mathf.PI,4,Paper);
+                    var arrow = new Vector2(x,y+59);
+                    Line(arrow,new Vector2(x-12,y+69),6,Gold);
+                    Line(arrow,new Vector2(x+12,y+69),6,Gold);
+                }
+                if (twice)
+                {
+                    float bx = x+D3DuelStage.BadgeX, by = y+D3DuelStage.BadgeY;
+                    Round(bx-23,by-16,46,32,Paper,12);
+                    Round(bx-21,by-14,42,28,Navy,10);
+                }
             }
 
             if (r.State==Phase.Windup) return;

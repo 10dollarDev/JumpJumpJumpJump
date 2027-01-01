@@ -14,7 +14,7 @@ namespace JumpJumpJumpJump.ChapterD
         [SerializeField] private Image court, chick, outfit, owl;
         [SerializeField] private Sprite jumpBody, jumpOutfit;
         [SerializeField] private RawImage title;
-        [SerializeField] private TMP_Text[] digits;
+        [SerializeField] private TMP_Text[] digits, doubleLabels;
         [SerializeField] private TMP_Text timer, hint, result;
         private readonly System.Random random = new();
         private static readonly Key[] Keys = { Key.A, Key.S, Key.K, Key.L };
@@ -32,7 +32,8 @@ namespace JumpJumpJumpJump.ChapterD
             (Run.State == Phase.Windup && !Run.Failed && Elapsed < .18f);
         internal bool WrongPress => Run.Error == Failure.WrongPlayer && !Run.Finished;
         internal const float ErrorX = 1030, ErrorY = 141;
-        internal static float CommandX(int i, int count) => 640 + (i - (count - 1) * .5f) * 115;
+        internal const float BadgeX = 35, BadgeY = 36;
+        internal static float CommandX(int i, int count) => 640 + (i - (count - 1) * .5f) * 124;
         internal float CommandY(int i) => Run.State == Phase.Input && i == Run.Cursor
             ? 141 - 10 * Mathf.Abs(Mathf.Sin(Elapsed * 6.5f)) : 141;
         internal float Remaining => Mathf.Max(0, (float)Limit - Elapsed);
@@ -100,7 +101,8 @@ namespace JumpJumpJumpJump.ChapterD
                 if (run.State == Phase.Impact)
                     AudioManager.PlayEffect(run.Failed ? SoundIds.Hit : run.Defense ? SoundIds.Rebound : SoundIds.BossHit);
             }
-            else if (run.State == Phase.Input && run.Cursor > Run.Cursor)
+            else if (run.State == Phase.Input && (run.Cursor > Run.Cursor ||
+                (Run.NeedsDouble(Run.Cursor) && !run.NeedsDouble(run.Cursor))))
                 AudioManager.PlayEffect(SoundIds.UiSelect);
             Run = run;
             Elapsed = Mathf.Max(0, (float)(now - run.Started));
@@ -108,19 +110,28 @@ namespace JumpJumpJumpJump.ChapterD
             bool input = run.State == Phase.Input;
             bool showOrder = ShowOrder;
             bool impact = run.State == Phase.Impact;
+            int badges = 0;
             for (int i = 0; i < digits.Length; i++)
             {
                 var label = digits[i];
                 bool mistake = WrongPress && i == 0;
-                label.enabled = mistake || (showOrder && i >= run.Cursor && i < run.Length);
+                label.enabled = mistake || (showOrder && i >= run.Cursor && i < run.TokenCount);
                 if (!label.enabled) continue;
-                label.rectTransform.anchoredPosition = mistake ? Position(ErrorX, ErrorY) :
-                    Position(CommandX(i, run.Length), CommandY(i));
+                float x = mistake ? ErrorX : CommandX(i, run.TokenCount);
+                float y = mistake ? ErrorY : CommandY(i);
+                label.rectTransform.anchoredPosition = Position(x, y);
+                if (!mistake && run.NeedsDouble(i))
+                {
+                    var badge = doubleLabels[badges++];
+                    badge.enabled = true;
+                    badge.rectTransform.anchoredPosition = Position(x+BadgeX, y+BadgeY);
+                }
                 if (!orderChanged) continue;
                 int who = mistake ? run.Offender : run.Slot(i);
                 label.SetText("{0}", who + 1);
                 label.color = who == 2 ? new Color(.27f, .16f, .13f) : Color.white;
             }
+            for (int i = badges; i < doubleLabels.Length; i++) doubleLabels[i].enabled = false;
 
             int move = run.Move + (run.BossActs ? 3 : 0);
             int row = run.Finished ? (run.State == Phase.Won ? 14 : 15) :
@@ -138,7 +149,7 @@ namespace JumpJumpJumpJump.ChapterD
             {
                 result.rectTransform.anchoredPosition = Position(run.BossActs ? 288 : 961, (run.BossActs ? 359 : 226) - Recovery * 49);
                 result.color = run.Failed ? new Color(1,.72f,.58f) : run.Defense ? Color.cyan : Color.yellow;
-                if (run.Failed) result.text = "-1 HP";
+                if (run.Failed) result.text = "K.O.";
                 else if (run.Defense) result.text = "BLOCK!";
                 else result.SetText("-{0}", run.Damage);
             }
@@ -191,10 +202,10 @@ namespace JumpJumpJumpJump.ChapterD
             float chickAngle = 0, owlAngle = 0;
             if (r.BossActs)
             {
-                float knockback = (block ? 11 : 79) * recoil;
-                cx -= knockback;
-                cy -= knockback*.59f;
-                chickAngle = knockback*.44f;
+                float fall = r.State == Phase.Lost ? 1 : retreat;
+                cx -= block ? 11*recoil : 95*fall;
+                cy -= block ? 6*recoil : 86*recoil;
+                chickAngle = block ? 5*recoil : 95*fall;
                 // A successful parry sends the owl away even when it attacked from range.
                 float push = block ? Mathf.Sin(Mathf.PI * Mathf.Sqrt(Recovery)) : 0;
                 ox += -464*lunge + 35*pull + (r.Move == 1 ? 79 : 161)*push;

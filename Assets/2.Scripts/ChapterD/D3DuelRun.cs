@@ -10,12 +10,16 @@ namespace JumpJumpJumpJump.ChapterD
         public Phase State;
         public Failure Error;
         public double Started;
-        public int BossHp, Hearts, Round, Players, Cursor, Offender;
-        private int sequence;
+        public int BossHp, Round, Players, Cursor, Offender;
+        private int sequence, doubleMask;
         public bool Defense;
+        public const int MaxBossHp = 100;
         public const double Limit = 4;
         public int Move => Round % 4 == 0 ? 2 : Round % 2 == 0 ? 1 : 0;
-        public int Length => 4 + Move;
+        // One attack and its defense share a difficulty. Cap the row at six visible tokens.
+        private int Difficulty => Math.Min(Round, 5);
+        public int TokenCount => 4 + (Difficulty - 1) / 2;
+        public bool NeedsDouble(int index) => (doubleMask & (1 << index)) != 0;
         public int Damage => 14 + 10 * Move;
         public bool Failed => Error != Failure.None;
         public bool BossActs => Defense || Failed;
@@ -28,7 +32,7 @@ namespace JumpJumpJumpJump.ChapterD
         public static D3DuelRun Begin(int players, double now, Random random)
         {
             if (players < 2 || players > 4) throw new ArgumentOutOfRangeException(nameof(players));
-            var run = new D3DuelRun { BossHp = 100, Hearts = 3, Round = 1, Players = players, Started = now };
+            var run = new D3DuelRun { BossHp = MaxBossHp, Round = 1, Players = players, Started = now };
             run.Deal(random);
             return run;
         }
@@ -38,20 +42,45 @@ namespace JumpJumpJumpJump.ChapterD
             Error = Failure.None;
             Offender = -1;
             Cursor = 0;
-            sequence = 0;
-            int available = (1 << Players) - 1;
-            for (int i = 0; i < Length; i++)
+            sequence = doubleMask = 0;
+            // Deal every color once per bag. Keep adjacent tokens distinct so only ×2 means repeat.
+            Span<int> bag = stackalloc int[4];
+            Span<int> counts = stackalloc int[4];
+            counts.Clear();
+            for (int i = 0; i < TokenCount; i++)
             {
-                if (available == 0) available = ((1 << Players) - 1) & ~(1 << Slot(i-1));
-                int slot = random.Next(Players);
-                if (Round == 1 && !Defense) slot = (Players - i) % Players;
-                while ((available & (1 << slot)) == 0) slot = (slot + 1) % Players;
+                int j = i % Players;
+                if (j == 0)
+                {
+                    for (int k = 0; k < Players; k++) bag[k] = (Players - k) % Players;
+                    if (Round != 1 || Defense)
+                    {
+                        for (int k = Players-1; k > 0; k--)
+                        {
+                            int pick = random.Next(k+1);
+                            (bag[k], bag[pick]) = (bag[pick], bag[k]);
+                        }
+                    }
+                    if (i > 0 && bag[0] == Slot(i-1))
+                        (bag[0], bag[1]) = (bag[1], bag[0]);
+                }
+                int slot = bag[j];
                 sequence |= slot << (2 * i);
-                available &= ~(1 << slot);
+                counts[slot]++;
+            }
+
+            // Prefer players with fewer presses and give each at most one double per turn.
+            for (int n = 0; n < Difficulty / 2; n++)
+            {
+                int pick = random.Next(TokenCount);
+                for (int i = 0; i < TokenCount; i++)
+                    if (counts[Slot(i)] < counts[Slot(pick)]) pick = i;
+                doubleMask |= 1 << pick;
+                counts[Slot(pick)] = int.MaxValue;
             }
         }
 
-        // An input can only resolve the command. Damage is committed once at contact.
+        // The host consumes a double's outer ring on the first press. The cursor stays put.
         public bool Step(double now, Random random, int slot = -1)
         {
             double elapsed = now - Started;
@@ -69,18 +98,22 @@ namespace JumpJumpJumpJump.ChapterD
                         Error = Failure.WrongPlayer;
                         Offender = slot;
                     }
-                    else if (++Cursor < Length) return true;
+                    else if (NeedsDouble(Cursor))
+                    {
+                        doubleMask &= ~(1 << Cursor);
+                        return true;
+                    }
+                    else if (++Cursor < TokenCount) return true;
                     State = Phase.Windup;
                     break;
                 case Phase.Windup:
                     if (elapsed < Charge + Travel) return false;
-                    if (Failed) Hearts--;
-                    else if (!Defense) BossHp = Math.Max(0, BossHp - Damage);
+                    if (!BossActs) BossHp = Math.Max(0, BossHp - Damage);
                     State = Phase.Impact;
                     break;
                 case Phase.Impact:
                     if (elapsed < Freeze + .95) return false;
-                    if (Hearts == 0) State = Phase.Lost;
+                    if (Failed) State = Phase.Lost;
                     else if (BossHp == 0) State = Phase.Won;
                     else
                     {
