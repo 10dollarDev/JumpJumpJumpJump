@@ -27,7 +27,7 @@ namespace JumpJumpJumpJump.ChapterC
             [Tooltip("0은 조건 없음, 1은 불, 2는 얼음을 두르고 닿아야 함")] public int element;
             [Tooltip("-1은 그냥 놓인 코스트, 0부터는 이 번호의 스위치를 밟아야 철창이 열림")] public int lever = -1;
             [Tooltip("스위치를 밟은 뒤 움직이기까지 걸리는 초")] public float delay;
-            [Tooltip("떨어지는 속도와 사라지는 높이")] public float fallSpeed, endHeight;
+            [Tooltip("떨어지는 속도와 멈추는 높이. 먹을 때까지 그 높이에 매달려 있음")] public float fallSpeed, endHeight;
             [Tooltip("사슬이 매달린 곳. 길이가 0보다 크면 떨어지지 않고 좌우로 흔들림")] public Vector2 hook;
             public float ropeLength, swingPeriod;
             [Tooltip("흔들리는 폭. 양수면 오른쪽, 음수면 왼쪽에서 시작함")] public float swingWidth;
@@ -55,7 +55,7 @@ namespace JumpJumpJumpJump.ChapterC
         {
             public Transform body;
             [Tooltip("1은 불, 2는 얼음")] public int element;
-            public float left, right, top;
+            [Tooltip("자리는 body를 따라가고, left와 right의 차이는 밟는 폭으로만 씀")] public float left, right, top;
             public bool floating;
         }
 
@@ -134,8 +134,8 @@ namespace JumpJumpJumpJump.ChapterC
                 return open;
             }
             if (!open) return false;
-            at.y -= coin.fallSpeed * moved;
-            return at.y >= coin.endHeight;
+            at.y = Mathf.Max(coin.endHeight, at.y - coin.fallSpeed * moved);
+            return true;
         }
 
         internal bool FootholdReady(int index, int startedAt, float time)

@@ -161,7 +161,6 @@ namespace JumpJumpJumpJump.ChapterC
                 return;
             }
             art.localPosition = at - rest;
-            art.localScale = Vector3.one * (coin.Swings ? 1 : Mathf.Clamp01((at.y - coin.endHeight) * 2.5f));
 
             Color tint = coin.cage.color;
             tint.a = held ? 1 : Mathf.MoveTowards(tint.a, 0, Time.deltaTime * 5);

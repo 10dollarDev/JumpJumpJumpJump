@@ -56,6 +56,7 @@ namespace JumpJumpJumpJump.ChapterC
             Vector2 origin = map.transform.position;
             foreach (var spike in map.spikes)
             {
+                if (!spike) continue; // 씬에서 지운 가시의 빈 칸
                 Bounds area = spike.bounds;
                 if (Overlaps(feet, area.min.x - origin.x, area.min.y - origin.y, area.max.x - origin.x, area.max.y - origin.y)) return true;
             }
@@ -155,8 +156,8 @@ namespace JumpJumpJumpJump.ChapterC
             for (int i = 0; i < map.pads.Length; i++)
             {
                 var pad = map.pads[i];
-                float reach = pad.floating ? .22f : .28f;
-                if (Mathf.Abs(feet.y - pad.top) > .1f || feet.x <= pad.left - reach || feet.x >= pad.right + reach) continue;
+                float reach = (pad.right - pad.left) * .5f + (pad.floating ? .22f : .28f);
+                if (Mathf.Abs(feet.y - pad.top) > .1f || Mathf.Abs(feet.x - pad.body.localPosition.x) >= reach) continue;
                 if (current.attribute != pad.element) actor.Permissions.PlayApprovedEffect(SoundIds.Button);
                 current.attribute = (byte)pad.element;
                 if (time < padAt[i]) return;

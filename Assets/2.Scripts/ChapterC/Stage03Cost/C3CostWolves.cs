@@ -131,6 +131,7 @@ namespace JumpJumpJumpJump.ChapterC
             float floor = Home(map.wolves[index]).y;
             foreach (var spike in map.spikes)
             {
+                if (!spike) continue;
                 Vector2 at = spike.transform.localPosition, half = spike.size * .5f;
                 float gap = (at.x - x) * direction - half.x;
                 if (Mathf.Abs(at.y - half.y - floor) < .1f && gap > .16f && gap < .9f) return true;
