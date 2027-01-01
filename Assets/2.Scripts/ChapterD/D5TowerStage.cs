@@ -82,8 +82,11 @@ namespace JumpJumpJumpJump.ChapterD
         internal bool Joined => ShowingResult && HoldTime >= 0;
         internal bool ResultOver => Joined && HoldTime >= resultHoldSeconds;
         internal bool Revealed(int slot) => ShowingResult && slot < Players && ResultTime >= slot * RevealInterval;
+        // Keep the assembled facade and score cards aligned without changing drop distances.
+        internal float ResultWidth => Mathf.Min(Width, 400f / Mathf.Max(1, Players));
+        internal float CardWidth => ResultWidth - 12;
         internal float Offset(int slot) => (slot - (Players - 1) * .5f) *
-            Mathf.SmoothStep(236, Width, (ResultTime - MergeStart) / MergeSeconds);
+            Mathf.SmoothStep(236, ResultWidth, (ResultTime - MergeStart) / MergeSeconds);
         internal float Lift(int slot) => Mathf.SmoothStep(24, 0, (ResultTime - slot * RevealInterval) / .25f);
         internal int Tallest { get; private set; }
         private static bool Online => NetworkManager.Singleton && NetworkManager.Singleton.IsListening;
@@ -174,6 +177,7 @@ namespace JumpJumpJumpJump.ChapterD
                 label.enabled = Revealed(i);
                 if (!label.enabled) continue;
                 label.rectTransform.localScale = Vector3.one * unit;
+                label.rectTransform.sizeDelta = new Vector2(CardWidth - 4, 70);
                 label.rectTransform.anchoredPosition = new Vector2(Offset(i), -284 + Lift(i)) * unit;
                 label.SetText("{0}P    {1}F\nPERFECT  {2}", i + 1, Lanes[i].Count, Lanes[i].PerfectCount);
             }

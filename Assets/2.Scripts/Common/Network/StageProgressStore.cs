@@ -94,7 +94,11 @@ namespace JumpJumpJumpJump.Networking
             if (data == null || data.version != 1 || data.clearedStageIds == null)
                 throw new IOException("클리어 기록의 형식이나 버전을 읽을 수 없습니다.");
             foreach (string id in data.clearedStageIds)
-                if (!string.IsNullOrWhiteSpace(id)) result.Add(id);
+            {
+                if (string.IsNullOrWhiteSpace(id)) continue;
+                // B-5에서 D-4로 이동한 브레인 테스트의 기존 클리어 기록을 유지한다.
+                result.Add(id == "CB_S05_BrainTest" ? "CD_S04_BrainTest" : id);
+            }
             return result;
         }
 

@@ -28,11 +28,11 @@ MonoBehaviour:
   - CB_S02_GravityRelay
   - CB_S03_ColorLink
   - CB_S04_RotationChamber
-  - CB_S05_BrainTest
   - CC_S01_RiddleDungeon
   - CC_S02_WolfPatrol
   - CC_S03_RisingLava
   - CC_S04_BossChase
+  - CD_S04_BrainTest
   jumpSets:
   - {fileID: 11400000, guid: 4fcc17bcfbab8609619f2bfa6c6c2746, type: 2}
   - {fileID: 11400000, guid: bffa6f30ce0a3a1a8f72a1f89bc877e2, type: 2}

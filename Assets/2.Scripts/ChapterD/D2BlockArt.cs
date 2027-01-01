@@ -93,7 +93,7 @@ namespace JumpJumpJumpJump.ChapterD
                     for(int k=0;k<3;k++) Box(x+7+k*22,y+10+j*34,15,21,0x87b8c6);
             }
             for(int j=0;j<30;j++) Dot(j*48,660+j*21%31,54,0x79b599);
-            Box(-2000,680,5280,48,0xe4ae70,3);
+            Box(-2000,680,5280,920,0xe4ae70,3);
             Box(-2000,680,5280,12,0xffd98d,2);
         }
 

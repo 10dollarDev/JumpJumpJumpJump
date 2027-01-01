@@ -1248,7 +1248,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4854849617dd08247b651d5c2979b3a9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterB.LabBrainTestStage
+  m_EditorClassIdentifier: Assembly-CSharp::JumpJumpJumpJump.ChapterD.LabBrainTestStage
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!114 &1764419369
 MonoBehaviour:

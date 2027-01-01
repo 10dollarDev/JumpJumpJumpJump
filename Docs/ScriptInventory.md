@@ -9,8 +9,9 @@
 | [Common](#group0) | 39 | 캐릭터와 점프, 카메라, 네트워크, UI, 오디오, 빌드 검사 |
 | [Chapter01](#group1) | 3 | 농장 연출과 4스테이지 코스·카메라 |
 | [ChapterA](#group2) | 12 | 택배, 햄버거, 창문 청소, 컨베이어 |
-| [ChapterB](#group3) | 7 | 역할 선택 UI, 셔터, 중력, 색상 연동, 회전 방, 기억력 시험 |
+| [ChapterB](#group3) | 5 | 역할 선택 UI, 셔터, 중력, 색상 연동, 회전 방 |
 | [ChapterC](#group4) | 19 | 던전, 늑대 추격, 보스전, 수레 탈출 |
+| [ChapterD · Stage04](#group5) | 2 | 브레인 테스트 |
 
 ## 조작과 진행을 수정할 때
 
@@ -21,7 +22,7 @@
 | 회복과 표시 | [`JumpPermissionPickup`](../Assets/2.Scripts/Common/Player/JumpPermissionPickup.cs) · [`JumpPermissionHud`](../Assets/2.Scripts/Common/Player/JumpPermissionHud.cs) | 물리 아이템과 HUD가 동일한 지급 대상을 사용한다. 챕터 C는 기믹 진행에 맞춰 아이템 획득 시점을 판정한다. |
 | 점프 높이 | [`PlayerJump`](../Assets/2.Scripts/Common/Player/PlayerJump.cs) | JumpHold가 키를 누른 사람과 누른 시간을 관리한다. A4는 컨베이어 프레임에 맞춰 중력을 바꾸고 챕터 C는 PlayerMove와 PlayerJump로 이동하고 점프한다. |
 | 챕터 B 역할 | [`LabShutterStage`](../Assets/2.Scripts/ChapterB/Stage01/LabShutterStage.cs) · [`LabRotationChamberStage`](../Assets/2.Scripts/ChapterB/Stage04/LabRotationChamberStage.cs) | B1과 B4는 조작 담당 슬롯을 알려 주고, 공용 관리자가 나머지 참가자에게 점프권을 나눈다. |
-| 입력을 쓰는 특수 조작 | [`LabGravityStage`](../Assets/2.Scripts/ChapterB/Stage02/LabGravityStage.cs) · [`LabBrainTestStage`](../Assets/2.Scripts/ChapterB/Stage05/LabBrainTestStage.cs) | B2는 중력 전환, B5는 답 입력 규칙을 담당한다. |
+| 입력을 쓰는 특수 조작 | [`LabGravityStage`](../Assets/2.Scripts/ChapterB/Stage02/LabGravityStage.cs) · [`LabBrainTestStage`](../Assets/2.Scripts/ChapterD/Stage04/LabBrainTestStage.cs) | B2는 중력 전환, D4는 답 입력 규칙을 담당한다. |
 
 파일을 이동할 때 Unity의 `.cs`와 `.cs.meta`를 함께 옮겨야 씬과 프리팹의 참조가 유지된다. 네트워크 컴포넌트가 바뀐 뒤에는 모든 참가자가 같은 버전으로 접속해야 한다.
 
@@ -226,15 +227,6 @@
 |---|---|
 | [LabRotationChamberStage.cs](../Assets/2.Scripts/ChapterB/Stage04/LabRotationChamberStage.cs) | 좌우 조작 역할을 배정하고 벽·버튼·회전 레이저 판정과 보스 피해를 처리한다. |
 
-### Stage05 · 기억력 시험 (2)
-
-`Assets/2.Scripts/ChapterB/Stage05`
-
-| 파일 | 역할 |
-|---|---|
-| [LabBrainTestHud.cs](../Assets/2.Scripts/ChapterB/Stage05/LabBrainTestHud.cs) | 기억할 색상과 참가자별 입력 상태, 남은 시간을 퀴즈 화면에 표시한다. |
-| [LabBrainTestStage.cs](../Assets/2.Scripts/ChapterB/Stage05/LabBrainTestStage.cs) | 색상 시범·암기·입력·재도전 순서를 진행하고 참가자의 정답과 통과를 판정한다. |
-
 <a id="group4"></a>
 
 ## 챕터 C
@@ -333,3 +325,16 @@
 | [C4EscapeRun.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeRun.cs) | 용암 상승, 수레 탑승과 경사 가감속, 자동 도약, 천장 접촉 후 속도 보정과 탈출을 처리한다. |
 | [C4EscapeStageController.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeStageController.cs) | 탈출 입력을 호스트에서 처리하고 수레·캐릭터·붕괴·장애물 상태와 효과음을 동기화한다. |
 | [C4EscapeView.cs](../Assets/2.Scripts/ChapterC/Stage04/C4EscapeView.cs) | 등반과 탑승 상태에 맞춰 카메라, 캐릭터와 수레, 함정, 낙하 잔해를 그린다. |
+
+<a id="group5"></a>
+
+## 챕터 D
+
+### Stage04 · 브레인 테스트 (2)
+
+`Assets/2.Scripts/ChapterD/Stage04`
+
+| 파일 | 역할 |
+|---|---|
+| [LabBrainTestHud.cs](../Assets/2.Scripts/ChapterD/Stage04/LabBrainTestHud.cs) | 기억할 색상과 참가자별 입력 상태, 남은 시간을 퀴즈 화면에 표시한다. |
+| [LabBrainTestStage.cs](../Assets/2.Scripts/ChapterD/Stage04/LabBrainTestStage.cs) | 색상 시범·암기·입력·재도전 순서를 진행하고 참가자의 정답과 통과를 판정한다. |
