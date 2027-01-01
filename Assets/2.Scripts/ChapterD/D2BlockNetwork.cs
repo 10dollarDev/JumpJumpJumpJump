@@ -81,7 +81,8 @@ namespace JumpJumpJumpJump.ChapterD
 
         void IStageRules.ResetForAttempt() => resetPending = true;
         string IStageRules.GetStatus(SharedGamePhase phase, int localSlot) => null;
-        bool IStageJumpInput.CanAcceptJump => running && !resetPending && stage.Run?.State == Phase.Aim;
+        bool IStageJumpInput.CanAcceptJump => running && !resetPending &&
+            character.IsStageGameplayRunning && stage.Run?.State == Phase.Aim;
 
         void IStageJumpInput.QueueJumpInput(int slot, bool pressed)
         {
@@ -135,7 +136,8 @@ namespace JumpJumpJumpJump.ChapterD
             stage.LocalSlot = character.LocalPlayerSlot;
             if (!character.IsStageGameplayRunning)
             {
-                running = false;
+                // A menu pause freezes StageClock; resuming must not start another input window.
+                if (!character.IsMenuPaused) running = false;
                 return;
             }
             double now = character.StageClock;

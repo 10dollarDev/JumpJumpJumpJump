@@ -77,7 +77,8 @@ namespace JumpJumpJumpJump.ChapterD
 
         void IStageRules.ResetForAttempt() => resetPending = true;
         string IStageRules.GetStatus(SharedGamePhase phase, int localSlot) => null;
-        bool IStageJumpInput.CanAcceptJump => running && !resetPending && tower.State == Phase.Moving;
+        bool IStageJumpInput.CanAcceptJump => running && !resetPending &&
+            character.IsStageGameplayRunning && tower.State == Phase.Moving;
 
         void IStageJumpInput.QueueJumpInput(int slot, bool pressed)
         {
@@ -113,8 +114,10 @@ namespace JumpJumpJumpJump.ChapterD
             if (!IsSpawned) return;
             if (!character.IsStageGameplayRunning)
             {
+                // StageClock already excludes menu time. Re-basing here would rewind the crane.
+                if (character.IsMenuPaused) return;
                 running = false;
-                if (!character.IsMenuPaused && tower.Count >= 0 && tower.State == Phase.Cleared)
+                if (tower.Count >= 0 && tower.State == Phase.Cleared)
                     tower.Pose(tower.Elapsed + Time.deltaTime);
                 return;
             }

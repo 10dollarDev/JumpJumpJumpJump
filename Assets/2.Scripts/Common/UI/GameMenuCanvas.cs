@@ -107,6 +107,11 @@ namespace JumpJumpJumpJump.Networking
         private void OnSceneChanged(Scene previous, Scene current)
         {
             character = null;
+            // D's floor counters occupy the top left. Keep the host shortcut above the crane rail.
+            bool chapterD = current.name.StartsWith("CD_", System.StringComparison.Ordinal);
+            var hint = (RectTransform)restartHint.transform;
+            hint.anchorMin = hint.anchorMax = hint.pivot = new Vector2(chapterD ? 1 : 0, 1);
+            hint.anchoredPosition = chapterD ? new Vector2(-32, -10) : new Vector2(32, -27);
             colorPanel?.Hide();
             CloseSettings();
             Refresh();
