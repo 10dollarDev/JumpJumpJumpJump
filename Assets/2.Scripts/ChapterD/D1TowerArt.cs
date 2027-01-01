@@ -140,7 +140,14 @@ namespace JumpJumpJumpJump.ChapterD
 
         protected void Background(float p, float time)
         {
-            RectFill(-2000, -8, 5280, 736, Blend(SkyTop, p), Blend(SkyBottom, p));
+            Color32 top = Blend(SkyTop, p), bottom = Blend(SkyBottom, p);
+            float margin = scale > 0 ? (rectTransform.rect.height / scale - 736) * .5f : 0;
+            if (margin > 0)
+            {
+                RectFill(-2000, -8-margin, 5280, margin, top, top);
+                RectFill(-2000, 728, 5280, margin, bottom, bottom);
+            }
+            RectFill(-2000, -8, 5280, 736, top, bottom);
             if (p < .5f) Circle(170, 211 + p * 1200, 52, 0xfff2a7);
             if (p > .52f && p < .9f)
             {

@@ -7,7 +7,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
-namespace JumpJumpJumpJump.ChapterB
+namespace JumpJumpJumpJump.ChapterD
 {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(SharedCharacterNetworkController))]
@@ -282,7 +282,7 @@ namespace JumpJumpJumpJump.ChapterB
         internal int ExtraSlot => character.ExtraPlayerSlot;
         internal int LocalSlot => character.LocalPlayerSlot;
         internal bool CanStartRound => IsSpawned && NetworkManager.IsHost;
-        internal double Clock => IsSpawned ? NetworkManager.ServerTime.Time : Time.unscaledTimeAsDouble;
+        internal double Clock => IsSpawned ? character.StageClock : Time.unscaledTimeAsDouble;
         internal Frame View => published.Value;
         internal string Status => !IsSpawned ? "Join a room to play."
             : character.IsStageGameplayRunning ? Describe(View) : character.Status;

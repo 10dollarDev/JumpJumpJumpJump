@@ -32,7 +32,8 @@ namespace JumpJumpJumpJump.ChapterD
         void IStageRules.ResetForAttempt() => resetPending = IsServer;
         string IStageRules.GetStatus(SharedGamePhase phase, int localSlot) =>
             phase == SharedGamePhase.Playing ? string.Empty : null;
-        bool IStageJumpInput.CanAcceptJump => running && !resetPending && snapshot.Value.Run.State == Phase.Input;
+        bool IStageJumpInput.CanAcceptJump => running && !resetPending &&
+            character.IsStageGameplayRunning && snapshot.Value.Run.State == Phase.Input;
 
         void IStageJumpInput.QueueJumpInput(int slot, bool pressed)
         {
@@ -52,7 +53,8 @@ namespace JumpJumpJumpJump.ChapterD
             if (!IsSpawned) return;
             if (!character.IsStageGameplayRunning)
             {
-                running = false;
+                // Keep the command deadline on the shared, pause-adjusted stage clock.
+                if (!character.IsMenuPaused) running = false;
                 return;
             }
 

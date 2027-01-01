@@ -2,10 +2,10 @@ using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using Mode = JumpJumpJumpJump.ChapterB.LabBrainTestStage.Mode;
-using Frame = JumpJumpJumpJump.ChapterB.LabBrainTestStage.Frame;
+using Mode = JumpJumpJumpJump.ChapterD.LabBrainTestStage.Mode;
+using Frame = JumpJumpJumpJump.ChapterD.LabBrainTestStage.Frame;
 
-namespace JumpJumpJumpJump.ChapterB
+namespace JumpJumpJumpJump.ChapterD
 {
     public sealed class LabBrainTestHud : MonoBehaviour
     {
@@ -79,9 +79,9 @@ namespace JumpJumpJumpJump.ChapterB
             DrawTimer(view);
             UpdateRoster(stage.Clock);
 
-            if (slide > 0f)
+            if (slide > 0f && !view.Paused)
             {
-                slide = Mathf.MoveTowards(slide, 0f, Time.unscaledDeltaTime * 900f);
+                slide = Mathf.MoveTowards(slide, 0f, Time.deltaTime * 900f);
                 queue.anchoredPosition = queueRest + Vector2.right * slide;
             }
             previous = view;
