@@ -52,6 +52,9 @@ namespace JumpJumpJumpJump.Networking
         private NetworkSceneManager networkScenes;
         private string loadingSceneName;
         private bool lobbyReturnPending;
+        private bool fullTeamStage;
+        internal override bool NeedsTeamRegroup => fullTeamStage && State == RoomState.Playing
+            && manager && manager.IsHost && connectedPlayers.Count < MaxPlayers;
         private bool destroyed;
         private bool stopping;
         private string connectionError;
@@ -147,7 +150,7 @@ namespace JumpJumpJumpJump.Networking
             }
             if (!lobbyReturnPending) return;
             lobbyReturnPending = false;
-            if (!CanLoadRoomScene || !CanAutoReturnToLobby || connectedPlayers.Count != 1
+            if (!CanLoadRoomScene || !CanAutoReturnToLobby || (connectedPlayers.Count != 1 && !NeedsTeamRegroup)
                 || !connectedPlayers.Contains(manager.LocalClientId)) return;
             LoadRoomScene(lobbySceneName, RoomState.ReturningToLobby);
         }
@@ -468,6 +471,11 @@ namespace JumpJumpJumpJump.Networking
                 SetState(State, "This stage is locked or unavailable.", ConnectionInfo, playErrorSound: true);
                 return Task.CompletedTask;
             }
+            if (!stage.SupportsParty(connectedPlayers.Count))
+            {
+                SetState(State, "This stage requires four players.", ConnectionInfo, playErrorSound: true);
+                return Task.CompletedTask;
+            }
             LoadRoomScene(stage.SceneName, RoomState.LoadingGame, stage.Id);
             return Task.CompletedTask;
         }
@@ -482,8 +490,9 @@ namespace JumpJumpJumpJump.Networking
         // 같은 챕터의 다음 스테이지를 열고, 챕터가 끝났거나 열 수 없으면 선택 화면으로 돌아갑니다.
         internal override void ContinueAfterStageClear()
         {
-            if (!CanReturnToStageSelection || !IsGameReady) return;
+            if (!CanReturnToStageSelection || !IsGameReady || NeedsTeamRegroup) return;
             if (Catalog && Catalog.TryGetNextStageInChapter(ActiveStageId, out var next)
+                && next.SupportsParty(connectedPlayers.Count)
                 && IsStageUnlocked(next.Id) && LoadRoomScene(next.SceneName, RoomState.LoadingGame, next.Id)) return;
             _ = OpenStageSelectionAsync();
         }
@@ -501,6 +510,10 @@ namespace JumpJumpJumpJump.Networking
             }
 
             string previousStageId = ActiveStageId;
+            bool previousFullTeam = fullTeamStage;
+            // Only a confirmed departure breaks a four-player D run. Heartbeat stalls can recover in place.
+            fullTeamStage = connectedPlayers.Count == MaxPlayers
+                && stageId != null && stageId.StartsWith("CD_", StringComparison.Ordinal);
             bool previousReady = IsGameReady;
             string failure;
             SetActiveStage(stageId);
@@ -523,6 +536,7 @@ namespace JumpJumpJumpJump.Networking
             }
             // 로딩 요청이 거절되면 방과 현재 스테이지의 준비 상태를 함께 복원합니다.
             SetActiveStage(previousStageId);
+            fullTeamStage = previousFullTeam;
             if (previousState == RoomState.Hosting) steamLobby?.SetJoinable(true, admittedClients.Count < MaxPlayers);
             SetState(previousState, failure, ConnectionInfo, previousReady, playErrorSound: true);
             return false;

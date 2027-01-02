@@ -20,6 +20,17 @@ namespace JumpJumpJumpJump.Networking
             private string sceneName;
             [SerializeField] private string displayName;
             [SerializeField] private Sprite thumbnail;
+            [SerializeField] private bool requiresFourPlayers;
+            public bool SupportsParty(int count)
+            {
+                if (!requiresFourPlayers || count == 4) return true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || JJJJ_DIRECT_TEST
+                // Multiplayer Play Mode can run a smaller party on one machine.
+                return count == 2 || count == 3;
+#else
+                return false;
+#endif
+            }
             [SerializeField] private BgmMode bgmMode;
             [SerializeField] private AudioClip bgm;
             [SerializeField] private StageAudioProfile audioProfile;

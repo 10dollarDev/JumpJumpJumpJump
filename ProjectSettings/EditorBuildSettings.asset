@@ -77,6 +77,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/1.Scenes/Network/ChapterD/CD_S05_FourTowers.unity
     guid: 07ea55ea9a034bafa334dc1d4c249132
+  - enabled: 1
+    path: Assets/1.Scenes/Network/ChapterD/CD_S06_ChickMerge.unity
+    guid: 2dcac9da476c443c99ed72db0b294dc2
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

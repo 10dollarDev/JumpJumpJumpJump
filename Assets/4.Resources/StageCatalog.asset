@@ -118,6 +118,11 @@ MonoBehaviour:
       sceneName: CD_S05_FourTowers
       displayName: D-5 · 병아리 합동 사옥
       thumbnail: {fileID: 0}
+    - id: CD_S06_ChickMerge
+      sceneName: CD_S06_ChickMerge
+      displayName: D-6 · Crown Hatchery
+      requiresFourPlayers: 1
+      thumbnail: {fileID: 0}
   menuBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
   lobbyBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}
   stageSelectionBgm: {fileID: 8300000, guid: a83f047cfc59ddba714a5b182003bcf5, type: 3}

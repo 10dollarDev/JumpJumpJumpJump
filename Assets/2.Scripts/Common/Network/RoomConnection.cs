@@ -63,6 +63,8 @@ namespace JumpJumpJumpJump.Networking
         public string ConnectionInfo { get; private set; } = string.Empty;
         public bool IsGameReady { get; private set; }
         internal string ActiveStageId { get; private set; }
+        internal virtual bool NeedsTeamRegroup => false;
+        internal bool HasClearedStage(string stageId) => progress != null && progress.HasCleared(stageId);
         internal int UnlockedStageCount => stageCatalog ? stageCatalog.GetUnlockedStageCount(progress, AllStagesUnlockedForRoom) : 0;
         public bool AllStagesUnlockedForRoom { get; private set; }
         public bool CanUnlockAllStages => State == RoomState.Hosting && IsLocalHost && stageCatalog && !AllStagesUnlockedForRoom;

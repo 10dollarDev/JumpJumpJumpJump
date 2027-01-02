@@ -46,6 +46,8 @@ namespace JumpJumpJumpJump.Networking
         // 호스트 기록으로 열린 범위만 공유하며 각 참가자의 파일은 로컬에 둡니다.
         private readonly NetworkVariable<int> unlockedStageCount = new(0,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        // One bit per visible card. A room unlock override never grants a clear.
+        private readonly NetworkVariable<int> clearedCards = new(0);
         private readonly List<(Button Button, UnityAction Action)> bindings = new();
         private (GameObject LockIcon, TMP_Text Label, TMP_FontAsset Font)[] chapterButtonVisuals;
         private RoomReturnController session;
@@ -62,6 +64,7 @@ namespace JumpJumpJumpJump.Networking
             selectedStage.OnValueChanged += OnSelectionChanged;
             selectedChapterPage.OnValueChanged += OnSelectionChanged;
             unlockedStageCount.OnValueChanged += OnSelectionChanged;
+            clearedCards.OnValueChanged += OnSelectionChanged;
 
             chapterButtonVisuals = BindSelectionButtons(chapterButtons, SelectChapter);
             Bind(nextChapterPageButton, () => SelectChapterPage(1));
@@ -82,6 +85,7 @@ namespace JumpJumpJumpJump.Networking
             selectedStage.OnValueChanged -= OnSelectionChanged;
             selectedChapterPage.OnValueChanged -= OnSelectionChanged;
             unlockedStageCount.OnValueChanged -= OnSelectionChanged;
+            clearedCards.OnValueChanged -= OnSelectionChanged;
             foreach (var binding in bindings)
                 if (binding.Button) binding.Button.onClick.RemoveListener(binding.Action);
             bindings.Clear();
@@ -180,15 +184,18 @@ namespace JumpJumpJumpJump.Networking
             var chapter = GetChapter(chapterIndex);
             if (chapterIndex != -1 && !HasUnlockedStage(chapter)) return;
             int firstUnlocked = -1;
+            int clears = 0;
             if (chapter != null)
             {
                 for (int i = 0; i < chapter.Stages.Count; i++)
                 {
-                    if (!IsStageUnlocked(chapter.Stages[i])) continue;
-                    firstUnlocked = i;
-                    break;
+                    var stage = chapter.Stages[i];
+                    if (stage == null) continue;
+                    if (i < 32 && room.HasClearedStage(stage.Id)) clears |= 1 << i;
+                    if (firstUnlocked < 0 && IsStageUnlocked(stage)) firstUnlocked = i;
                 }
             }
+            clearedCards.Value = clears;
             selectedStage.Value = firstUnlocked;
             selectedChapter.Value = chapterIndex;
         }
@@ -231,7 +238,10 @@ namespace JumpJumpJumpJump.Networking
                 card.gameObject.SetActive(stage != null);
                 if (stage == null) continue;
                 bool hasTitle = !string.IsNullOrWhiteSpace(stage.DisplayName);
-                card.Show(hasTitle ? stage.DisplayName : $"{selectedChapter.Value + 1}-{i + 1}",
+                string title = hasTitle ? stage.DisplayName : $"{selectedChapter.Value + 1}-{i + 1}";
+                if (!stage.SupportsParty(room.Players.Count)) title += " [4P]";
+                if (i < 32 && (clearedCards.Value & (1 << i)) != 0) title += " <size=70%>[CLEAR]</size>";
+                card.Show(title,
                     stage.Thumbnail, IsStageUnlocked(stage), i == selectedStage.Value, canChoose,
                     hasTitle && stageSelectionKoreanFont && stageSelectionKoreanFont.HasCharacters(stage.DisplayName)
                         ? stageSelectionKoreanFont : null);
@@ -273,7 +283,8 @@ namespace JumpJumpJumpJump.Networking
             if (playButton)
             {
                 playButton.gameObject.SetActive(isHost && currentChapter != null);
-                playButton.interactable = canChoose && IsStageUnlocked(GetStage(currentChapter, selectedStage.Value));
+                var selected = GetStage(currentChapter, selectedStage.Value);
+                playButton.interactable = canChoose && IsStageUnlocked(selected) && selected.SupportsParty(room.Players.Count);
             }
             if (backToChaptersButton)
             {

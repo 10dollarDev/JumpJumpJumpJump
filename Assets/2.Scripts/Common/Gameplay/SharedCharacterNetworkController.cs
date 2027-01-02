@@ -274,6 +274,7 @@ namespace JumpJumpJumpJump.Networking
             if (IsServer)
             {
                 if (!connection || !connection.IsInRoom) SetPhase(SharedGamePhase.Disconnected);
+                else if (connection.NeedsTeamRegroup) SetPhase(SharedGamePhase.WaitingForPlayers);
                 else if (connection.State == RoomState.Playing && !connection.IsGameReady) SetPhase(SharedGamePhase.LoadFailed);
                 else if (connection.IsGameReady && (!started || !RosterMatches()))
                 {
